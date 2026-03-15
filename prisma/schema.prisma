@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      String   @default("CLIENT") // CLIENT | ADMIN | COLLABORATOR
+  avatar           String?
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contents          Content[]            @relation("ContentOwner")
+  comments          Comment[]
+  bufferIntegration BufferIntegration?
+  assignedContents  Content[]            @relation("ContentCollaborator")
+  notifications     Notification[]
+
+  collaboratorOf ClientCollaborator[] @relation("CollaboratorUser")
+  clientOf       ClientCollaborator[] @relation("ClientUser")
+}
+
+model ClientCollaborator {
+  id             String   @id @default(cuid())
+  clientId       String
+  collaboratorId String
+  createdAt      DateTime @default(now())
+
+  client       User @relation("ClientUser",       fields: [clientId],       references: [id], onDelete: Cascade)
+  collaborator User @relation("CollaboratorUser", fields: [collaboratorId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, collaboratorId])
+}
+
+model Content {
+  id       String   @id @default(cuid())
+  lc       String?
+  date     DateTime
+  title    String
+  pillar   String?
+  type     String?
+  networks String   @default("Instagram")
+  brief    String?
+  notes    String?
+
+  mediaUrl   String?
+  mediaFiles String  @default("[]")
+
+  caption           String?
+  captionEditedById String?
+  captionEditedAt   DateTime?
+  captionEditedRole String?
+
+  status       String    @default("PENDING")
+  scheduledAt  DateTime?
+  bufferId     String?
+  reminderSent Boolean   @default(false)
+
+  userId         String
+  collaboratorId String?
+
+  user          User           @relation("ContentOwner",        fields: [userId],         references: [id], onDelete: Cascade)
+  collaborator  User?          @relation("ContentCollaborator", fields: [collaboratorId], references: [id])
+  comments      Comment[]
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  text      String
+  contentId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId],    references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // REJECTION | REMINDER | REVISED | APPROVED
+  title     String
+  message   String
+  contentId String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+}
+
+model BufferIntegration {
+  id          String   @id @default(cuid())
+  accessToken String
+  profileIds  String   @default("[]")
+  userId      String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

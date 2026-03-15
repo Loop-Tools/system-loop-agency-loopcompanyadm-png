@@ -1,0 +1,51 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { notifyReminder } from "@/lib/notify";
+
+// Called by Vercel Cron (or any scheduler) — protected by a shared secret
+export async function GET(req: NextRequest) {
+  const secret = req.headers.get("x-cron-secret");
+  if (secret !== process.env.CRON_SECRET) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const now = new Date();
+  const in48h = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+  const in47h = new Date(now.getTime() + 47 * 60 * 60 * 1000);
+
+  // Find contents scheduled between 47h and 48h from now, still PENDING, reminder not yet sent
+  const pending = await prisma.content.findMany({
+    where: {
+      status: "PENDING",
+      reminderSent: false,
+      scheduledAt: {
+        gte: in47h,
+        lte: in48h,
+      },
+    },
+    include: {
+      user: { select: { id: true, name: true, email: true } },
+    },
+  });
+
+  let sent = 0;
+  for (const content of pending) {
+    try {
+      await notifyReminder({
+        contentId: content.id,
+        contentTitle: content.title,
+        client: content.user,
+        scheduledAt: content.scheduledAt!,
+      });
+      await prisma.content.update({
+        where: { id: content.id },
+        data: { reminderSent: true },
+      });
+      sent++;
+    } catch (err) {
+      console.error(`Reminder notify failed for ${content.id}:`, err);
+    }
+  }
+
+  return NextResponse.json({ checked: pending.length, sent });
+}

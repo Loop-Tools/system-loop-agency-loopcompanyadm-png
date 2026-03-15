@@ -1,0 +1,174 @@
+"use client";
+import { useState } from "react";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff, X, CheckCircle2 } from "lucide-react";
+
+function LoopLogoLarge() {
+  return (
+    <div className="flex items-center justify-center gap-1">
+      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 900, fontSize: 42, color: "#1a0d2c", letterSpacing: 4 }}>L</span>
+      <svg viewBox="0 0 72 28" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 38 }}>
+        <path
+          d="M54 14 C54 7, 43 2.5, 36 7 C31 10, 28 16, 22 19.5 C16 23, 9 21, 9 14 C9 7, 16 4, 22 4 C28 4, 31 10, 36 13.5 C41 17, 48 21.5, 54 14Z"
+          fill="none" stroke="#e67efa" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"
+        />
+      </svg>
+      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 900, fontSize: 42, color: "#1a0d2c", letterSpacing: 4 }}>P</span>
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
+  const router = useRouter();
+
+  // Forgot password
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotDone, setForgotDone] = useState(false);
+  const [forgotError, setForgotError] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true); setError("");
+    const result = await signIn("credentials", { email, password, redirect: false });
+    if (result?.error) { setError("Email ou senha incorretos"); setLoading(false); }
+    else router.push("/dashboard");
+  }
+
+  async function handleForgot(e: React.FormEvent) {
+    e.preventDefault();
+    setForgotLoading(true);
+    setForgotError("");
+    try {
+      const res = await fetch("/api/forgot-password", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setForgotDone(true);
+    } catch (err: any) {
+      setForgotError(err.message || "Erro ao enviar. Tenta novamente.");
+    } finally { setForgotLoading(false); }
+  }
+
+  return (
+    <div className="min-h-screen flex" style={{ background: "#f7f4fc" }}>
+      {/* Left panel */}
+      <div className="hidden lg:flex lg:w-1/2 flex-col items-center justify-center p-12" style={{ background: "#1a0d2c" }}>
+        <LoopLogoLarge />
+        <p className="mt-6 text-center text-lg" style={{ color: "rgba(255,255,255,0.55)", maxWidth: 320, lineHeight: 1.7 }}>
+          Aprovação de conteúdo simplificada.<br />Conecte sua equipe aos clientes.
+        </p>
+        <div className="mt-12 flex gap-3">
+          {["Aprovar", "Agendar", "Publicar"].map((label) => (
+            <span key={label} className="text-xs px-3 py-1.5 rounded-full font-semibold"
+              style={{ background: "rgba(230,127,250,0.15)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.3)" }}>
+              {label}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Right panel */}
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="w-full max-w-sm">
+          <div className="lg:hidden flex justify-center mb-8"><LoopLogoLarge /></div>
+
+          <h2 className="text-2xl font-bold mb-1" style={{ color: "#1a0d2c" }}>Bem-vindo</h2>
+          <p className="text-sm mb-8" style={{ color: "#94a3b8" }}>Faça login para acessar o painel</p>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">{error}</div>
+            )}
+            <div>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: "#1a0d2c" }}>Email</label>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
+                className="w-full px-4 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none"
+                style={{ transition: "box-shadow 0.15s" }}
+                onFocus={(e) => (e.target.style.boxShadow = "0 0 0 3px rgba(230,127,250,0.25)")}
+                onBlur={(e) => (e.target.style.boxShadow = "none")}
+                placeholder="seu@email.com" />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm font-medium" style={{ color: "#1a0d2c" }}>Senha</label>
+                <button type="button" onClick={() => { setForgotOpen(true); setForgotDone(false); setForgotEmail(""); }}
+                  className="text-xs font-medium transition-opacity hover:opacity-70" style={{ color: "#e67efa" }}>
+                  Esqueceu a senha?
+                </button>
+              </div>
+              <div className="relative">
+                <input type={showPwd ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required
+                  className="w-full px-4 py-2.5 pr-11 border border-slate-200 rounded-lg text-sm focus:outline-none"
+                  onFocus={(e) => (e.target.style.boxShadow = "0 0 0 3px rgba(230,127,250,0.25)")}
+                  onBlur={(e) => (e.target.style.boxShadow = "none")}
+                  placeholder="••••••••" />
+                <button type="button" onClick={() => setShowPwd(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
+                  {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+            <button type="submit" disabled={loading}
+              className="w-full font-bold py-3 rounded-lg text-sm transition-opacity disabled:opacity-50"
+              style={{ background: "#e67efa", color: "#1a0d2c" }}>
+              {loading ? "Entrando..." : "Entrar"}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {/* Forgot password modal */}
+      {forgotOpen && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-bold text-[#1a0d2c] text-lg">Recuperar senha</h2>
+              <button onClick={() => setForgotOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
+            </div>
+
+            {forgotDone ? (
+              <div className="text-center py-4">
+                <CheckCircle2 className="w-12 h-12 mx-auto mb-3" style={{ color: "#e67efa" }} />
+                <p className="font-semibold text-[#1a0d2c] mb-2">Email enviado!</p>
+                <p className="text-sm text-slate-500">Verifica a tua caixa de entrada. Enviámos um link para redefinires a senha.</p>
+                <button onClick={() => setForgotOpen(false)}
+                  className="mt-5 w-full font-bold py-2.5 rounded-lg text-sm"
+                  style={{ background: "#e67efa", color: "#1a0d2c" }}>
+                  Fechar
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleForgot} className="space-y-4">
+                <p className="text-sm text-slate-500">Introduz o teu email e enviaremos um link para redefinires a senha.</p>
+                {forgotError && (
+                  <div className="bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded-lg text-sm">{forgotError}</div>
+                )}
+                <div>
+                  <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Email</label>
+                  <input type="email" value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} required
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+                    placeholder="seu@email.com" />
+                </div>
+                <button type="submit" disabled={forgotLoading}
+                  className="w-full font-bold py-2.5 rounded-lg text-sm disabled:opacity-50 transition-opacity"
+                  style={{ background: "#e67efa", color: "#1a0d2c" }}>
+                  {forgotLoading ? "Enviando..." : "Enviar pedido"}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

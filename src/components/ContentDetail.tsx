@@ -1,0 +1,622 @@
+"use client";
+import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { STATUS_LABELS, STATUS_COLORS } from "@/lib/utils";
+import {
+  Calendar, Clock, CheckCircle2, XCircle, MessageSquare,
+  ChevronLeft, ChevronUp, ChevronDown, Edit3, Save, X, RefreshCw, AlertCircle, Trash2, CalendarClock,
+  ImagePlus, Link2, Upload, Plus, Loader2,
+} from "lucide-react";
+import Link from "next/link";
+import MediaPreview, { MediaFile } from "@/components/MediaPreview";
+import { detectMediaSource } from "@/lib/media";
+
+interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; }
+interface Content {
+  id: string; lc: string | null; date: string; title: string; pillar: string | null;
+  type: string | null; networks: string; brief: string | null; notes: string | null;
+  mediaUrl: string | null; mediaFiles: string; caption: string | null;
+  captionEditedById: string | null; captionEditedAt: string | null; captionEditedRole: string | null;
+  status: string; scheduledAt: string | null; bufferId: string | null;
+  user: { id: string; name: string; email: string };
+  collaborator: { id: string; name: string } | null;
+  comments: Comment[];
+}
+interface Props { content: Content; currentUser: { id: string; role: string; name: string }; isAdmin: boolean; }
+
+export default function ContentDetail({ content, currentUser, isAdmin }: Props) {
+  const router = useRouter();
+  const isCollaborator = currentUser.role === "COLLABORATOR";
+  const canSeeInternal = isAdmin || isCollaborator;
+
+  const [status, setStatus] = useState(content.status);
+  const [caption, setCaption] = useState(content.caption || "");
+  const [captionMeta, setCaptionMeta] = useState({ editedAt: content.captionEditedAt, editedRole: content.captionEditedRole });
+  const [editingCaption, setEditingCaption] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [comments, setComments] = useState<Comment[]>(content.comments);
+  const [loading, setLoading] = useState(false);
+  const [rejectMode, setRejectMode] = useState(false);
+  const [rejectComment, setRejectComment] = useState("");
+  const [bufferId, setBufferId] = useState(content.bufferId);
+  const [markingRevised, setMarkingRevised] = useState(false);
+
+  // Delete
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // Edit media
+  const [editMediaMode, setEditMediaMode] = useState(false);
+  type MediaEntry = { url: string; label: string; inputType: "link" | "upload"; uploading?: boolean };
+  const [editedMedia, setEditedMedia] = useState<MediaEntry[]>(() => {
+    try {
+      const p = JSON.parse(content.mediaFiles || "[]");
+      if (Array.isArray(p) && p.length > 0) return p.map((f: any) => ({ ...f, inputType: "link" as const }));
+    } catch {}
+    return [{ url: "", label: "", inputType: "link" as const }];
+  });
+  const [savingMedia, setSavingMedia] = useState(false);
+  const fileRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  function setMediaEntry(i: number, patch: Partial<MediaEntry>) {
+    setEditedMedia((p) => p.map((e, idx) => (idx === i ? { ...e, ...patch } : e)));
+  }
+  function moveMedia(i: number, dir: -1 | 1) {
+    setEditedMedia((p) => {
+      const arr = [...p];
+      const j = i + dir;
+      if (j < 0 || j >= arr.length) return arr;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      return arr;
+    });
+  }
+  async function handleMediaFileUpload(i: number, file: File) {
+    setMediaEntry(i, { uploading: true });
+    const fd = new FormData(); fd.append("file", file);
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setMediaEntry(i, { url: data.url, uploading: false });
+    } catch { setMediaEntry(i, { uploading: false }); }
+  }
+  async function handleSaveMedia() {
+    setSavingMedia(true);
+    try {
+      const valid = editedMedia.filter((f) => f.url.trim()).map(({ url, label }) => ({ url, label }));
+      await fetch(`/api/content/${content.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mediaFiles: JSON.stringify(valid), mediaUrl: valid[0]?.url || null }),
+      });
+      mediaFiles = valid;
+      setEditMediaMode(false);
+      router.refresh();
+    } finally { setSavingMedia(false); }
+  }
+
+  // Reschedule
+  const [rescheduleMode, setRescheduleMode] = useState(false);
+  const [newDate, setNewDate] = useState(content.date ? new Date(content.date).toISOString().slice(0, 10) : "");
+  const [newTime, setNewTime] = useState(content.scheduledAt ? new Date(content.scheduledAt).toISOString().slice(11, 16) : "");
+  const [rescheduling, setRescheduling] = useState(false);
+
+  const canEdit = !["PUBLISHED", "SCHEDULED"].includes(status);
+
+  // Auto-refresh every 5s to keep all users in sync
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/content/${content.id}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        setStatus(data.status);
+        setComments(data.comments || []);
+        setBufferId(data.bufferId);
+        if (!editingCaption) {
+          setCaption(data.caption || "");
+          setCaptionMeta({ editedAt: data.captionEditedAt, editedRole: data.captionEditedRole });
+        }
+      } catch {}
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [content.id, editingCaption]);
+
+  let mediaFiles: MediaFile[] = [];
+  try { const p = JSON.parse(content.mediaFiles || "[]"); if (Array.isArray(p) && p.length > 0) mediaFiles = p; } catch {}
+
+  async function handleApprove() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/content/${content.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED", caption }) });
+      const data = await res.json(); setStatus(data.status); setBufferId(data.bufferId); router.refresh();
+    } finally { setLoading(false); }
+  }
+
+  async function handleReject() {
+    if (!rejectComment.trim()) return;
+    setLoading(true);
+    try {
+      const [cr, res] = await Promise.all([
+        fetch(`/api/content/${content.id}/comment`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: rejectComment }) }),
+        fetch(`/api/content/${content.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "REJECTED", rejectReason: rejectComment }) }),
+      ]);
+      const [newComment, data] = await Promise.all([cr.json(), res.json()]);
+      setComments((p) => [...p, newComment]);
+      setStatus(data.status);
+      setRejectMode(false);
+      setRejectComment("");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSaveCaption() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/content/${content.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caption }) });
+      const data = await res.json(); setCaptionMeta({ editedAt: data.captionEditedAt, editedRole: data.captionEditedRole }); setEditingCaption(false);
+    } finally { setLoading(false); }
+  }
+
+  async function handleAddComment() {
+    if (!commentText.trim()) return; setLoading(true);
+    try {
+      const res = await fetch(`/api/content/${content.id}/comment`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: commentText }) });
+      const addedComment = await res.json();
+      setComments((p) => [...p, addedComment]); setCommentText("");
+    } finally { setLoading(false); }
+  }
+
+  async function handleMarkRevised() {
+    setMarkingRevised(true);
+    try { const res = await fetch(`/api/content/${content.id}/mark-revised`, { method: "POST" }); if (res.ok) { setStatus("PENDING"); router.refresh(); } }
+    finally { setMarkingRevised(false); }
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    try {
+      await fetch(`/api/content/${content.id}`, { method: "DELETE" });
+      router.push("/dashboard/content"); router.refresh();
+    } finally { setDeleting(false); }
+  }
+
+  async function handleReschedule() {
+    if (!newDate) return; setRescheduling(true);
+    try {
+      const scheduledAt = newDate && newTime ? new Date(`${newDate}T${newTime}:00`).toISOString() : undefined;
+      const date = new Date(`${newDate}T00:00:00`).toISOString();
+      await fetch(`/api/content/${content.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, scheduledAt }) });
+      setRescheduleMode(false); router.refresh();
+    } finally { setRescheduling(false); }
+  }
+
+  return (
+    <div className="p-4 sm:p-8 max-w-4xl mx-auto">
+      <Link href="/dashboard/content" className="flex items-center gap-2 text-slate-400 hover:text-[#1a0d2c] mb-6 text-sm transition-colors">
+        <ChevronLeft className="w-4 h-4" /> Voltar para conteúdos
+      </Link>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6 lg:order-1 order-2">
+
+          {/* Header */}
+          <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
+            <div className="flex items-start justify-between mb-4">
+              <span className={`text-sm font-medium px-3 py-1 rounded-full border ${STATUS_COLORS[status]}`}>{STATUS_LABELS[status]}</span>
+              <div className="flex items-center gap-2">
+                {bufferId && <span className="text-xs text-green-600 bg-green-50 px-2 py-1 rounded-full flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Agendado no Buffer</span>}
+                {canSeeInternal && (
+                  <>
+                    <button onClick={() => setRescheduleMode(true)} title="Reagendar"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#1a0d2c] hover:bg-slate-100 transition-colors">
+                      <CalendarClock className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setConfirmDelete(true)} title="Excluir"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            <h1 className="text-xl font-bold text-[#1a0d2c] mb-2">{content.title}</h1>
+            {content.pillar && <span className="text-sm text-[#e67efa] bg-purple-50 px-2 py-0.5 rounded-full font-medium">{content.pillar}</span>}
+            <div className="grid grid-cols-2 gap-4 mt-4 text-sm">
+              <div className="flex items-center gap-2 text-slate-500">
+                <Calendar className="w-4 h-4" />
+                <span>{format(new Date(content.date), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}</span>
+              </div>
+              {content.scheduledAt && (
+                <div className="flex items-center gap-2 text-slate-500">
+                  <Clock className="w-4 h-4" />
+                  <span>Publicar às {format(new Date(content.scheduledAt), "HH:mm", { locale: ptBR })}</span>
+                </div>
+              )}
+              <div className="flex items-start gap-2 text-slate-500 col-span-2 flex-wrap">
+                {content.networks.split(",").map((n) => (
+                  <span key={n} className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{n.trim()}</span>
+                ))}
+              </div>
+              {content.type && <div className="text-slate-500"><span className="font-medium">Tipo:</span> {content.type}</div>}
+            </div>
+          </div>
+
+          {/* Media */}
+          <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-semibold text-[#1a0d2c]">Prévia do Conteúdo</h2>
+              {canSeeInternal && (mediaFiles.length > 0 || content.mediaUrl) && (
+                <button onClick={() => setEditMediaMode(true)}
+                  className="flex items-center gap-1 text-[#e67efa] hover:opacity-75 text-sm">
+                  <ImagePlus className="w-3.5 h-3.5" /> Alterar mídia
+                </button>
+              )}
+            </div>
+            {mediaFiles.length > 0 || content.mediaUrl ? (
+              <MediaPreview url={content.mediaUrl || undefined} mediaFiles={mediaFiles.length > 0 ? mediaFiles : undefined} title={content.title} />
+            ) : canSeeInternal ? (
+              <div>
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  className="hidden"
+                  ref={(el) => { fileRefs.current[99] = el; }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setSavingMedia(true);
+                    const fd = new FormData(); fd.append("file", file);
+                    try {
+                      const res = await fetch("/api/upload", { method: "POST", body: fd });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error);
+                      const newEntry = [{ url: data.url, label: "" }];
+                      await fetch(`/api/content/${content.id}`, {
+                        method: "PUT", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ mediaFiles: JSON.stringify(newEntry), mediaUrl: data.url }),
+                      });
+                      router.refresh();
+                    } finally { setSavingMedia(false); }
+                  }}
+                />
+                <button
+                  onClick={() => fileRefs.current[99]?.click()}
+                  disabled={savingMedia}
+                  className="w-full border-2 border-dashed border-slate-200 rounded-xl py-10 flex flex-col items-center gap-3 hover:border-[#e67efa] hover:bg-[rgba(230,127,250,0.03)] transition-colors group disabled:opacity-50">
+                  {savingMedia ? (
+                    <span className="text-sm text-slate-400">A carregar...</span>
+                  ) : (
+                    <>
+                      <ImagePlus className="w-8 h-8 text-slate-300 group-hover:text-[#e67efa] transition-colors" />
+                      <div className="text-center">
+                        <p className="text-sm font-medium text-slate-500 group-hover:text-[#1a0d2c] transition-colors">Clique para adicionar ficheiro</p>
+                        <p className="text-xs text-slate-400 mt-0.5">Imagem ou vídeo</p>
+                      </div>
+                    </>
+                  )}
+                </button>
+                <button onClick={() => setEditMediaMode(true)}
+                  className="mt-2 w-full text-center text-xs text-slate-400 hover:text-[#e67efa] transition-colors py-1">
+                  Ou adicionar via link (Drive, YouTube...)
+                </button>
+              </div>
+            ) : (
+              <p className="text-slate-400 text-sm text-center py-8">Nenhuma mídia adicionada</p>
+            )}
+          </div>
+
+          {/* Caption */}
+          <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="font-semibold text-[#1a0d2c]">Legenda / Descrição</h2>
+              {canEdit && !editingCaption && (
+                <button onClick={() => setEditingCaption(true)} className="flex items-center gap-1 text-[#e67efa] hover:opacity-75 text-sm">
+                  <Edit3 className="w-3.5 h-3.5" /> Editar
+                </button>
+              )}
+            </div>
+            {captionMeta.editedAt && captionMeta.editedRole && (
+              <div className={`flex items-center gap-1.5 text-xs mb-3 px-2 py-1 rounded-md w-fit ${captionMeta.editedRole === "CLIENT" ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-slate-50 text-slate-500"}`}>
+                <AlertCircle className="w-3 h-3" />
+                {captionMeta.editedRole === "CLIENT" ? `Editado pelo cliente em ${format(new Date(captionMeta.editedAt!), "dd/MM 'às' HH:mm")}` : `Editado pela equipe em ${format(new Date(captionMeta.editedAt!), "dd/MM 'às' HH:mm")}`}
+              </div>
+            )}
+            {editingCaption ? (
+              <div>
+                <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={6}
+                  className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] resize-none" placeholder="Legenda do post..." />
+                <div className="flex gap-2 mt-2">
+                  <button onClick={handleSaveCaption} disabled={loading}
+                    className="flex items-center gap-1 font-semibold text-sm px-4 py-2 rounded-lg transition-opacity"
+                    style={{ background: "#e67efa", color: "#1a0d2c" }}>
+                    <Save className="w-3.5 h-3.5" /> Salvar
+                  </button>
+                  <button onClick={() => { setEditingCaption(false); setCaption(content.caption || ""); }}
+                    className="flex items-center gap-1 text-slate-500 hover:text-slate-700 text-sm px-4 py-2 rounded-lg border border-slate-200">
+                    <X className="w-3.5 h-3.5" /> Cancelar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-slate-600 text-sm whitespace-pre-wrap break-all overflow-hidden">{caption || <span className="text-slate-400 italic">Sem legenda</span>}</p>
+            )}
+          </div>
+
+          {/* Brief/Notes — internal */}
+          {canSeeInternal && (content.brief || content.notes) && (
+            <div className="rounded-xl p-6 space-y-4" style={{ background: "rgba(26,13,44,0.04)", border: "1px solid rgba(26,13,44,0.1)" }}>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wide" style={{ background: "#1a0d2c", color: "#e67efa" }}>Interno</span>
+                <span className="text-xs text-slate-400">Visível apenas para a equipe</span>
+              </div>
+              {content.brief && <div><h2 className="font-semibold text-[#1a0d2c] mb-2">Briefing Criativo</h2><p className="text-slate-600 text-sm whitespace-pre-wrap">{content.brief}</p></div>}
+              {content.notes && <div><h2 className="font-semibold text-[#1a0d2c] mb-2">Notas</h2><p className="text-slate-600 text-sm whitespace-pre-wrap">{content.notes}</p></div>}
+            </div>
+          )}
+
+          {/* Comments */}
+          <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
+            <h2 className="font-semibold text-[#1a0d2c] mb-4 flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Comentários ({comments.length})</h2>
+            <div className="space-y-3 mb-4">
+              {comments.map((c) => (
+                <div key={c.id} className="flex gap-3">
+                  <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0" style={{ background: "#1a0d2c", color: "#e67efa" }}>
+                    {c.user.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 bg-slate-50 rounded-lg p-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-xs font-semibold text-slate-700">{c.user.name}</span>
+                      <span className="text-xs text-slate-400">{format(new Date(c.createdAt), "dd/MM 'às' HH:mm")}</span>
+                    </div>
+                    <p className="text-sm text-slate-600">{c.text}</p>
+                  </div>
+                </div>
+              ))}
+              {comments.length === 0 && <p className="text-slate-400 text-sm text-center py-2">Nenhum comentário ainda</p>}
+            </div>
+            <div className="flex gap-2">
+              <input type="text" value={commentText} onChange={(e) => setCommentText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleAddComment()}
+                placeholder="Adicionar comentário..."
+                className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+              <button onClick={handleAddComment} disabled={loading || !commentText.trim()}
+                className="px-4 py-2 rounded-lg text-sm transition-opacity disabled:opacity-40 text-white"
+                style={{ background: "#1a0d2c" }}>Enviar</button>
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-4 lg:order-2 order-1">
+          {/* Approval */}
+          {canEdit && (status === "PENDING" || status === "REJECTED") && (
+            <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+              <h3 className="font-semibold text-[#1a0d2c] mb-4">Ação de Aprovação</h3>
+              {!rejectMode ? (
+                <div className="space-y-3">
+                  <button onClick={handleApprove} disabled={loading}
+                    className="w-full flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-lg transition-colors disabled:opacity-50">
+                    <CheckCircle2 className="w-5 h-5" /> Aprovar Conteúdo
+                  </button>
+                  <button onClick={() => setRejectMode(true)} disabled={loading}
+                    className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 font-semibold py-3 rounded-lg border border-red-200">
+                    <XCircle className="w-5 h-5" /> Reprovar Conteúdo
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-sm text-slate-600 mb-2">Motivo da reprovação:</p>
+                  <textarea value={rejectComment} onChange={(e) => setRejectComment(e.target.value)} rows={4}
+                    placeholder="Ex: A legenda precisa ser ajustada..."
+                    className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none mb-3" />
+                  <div className="space-y-2">
+                    <button onClick={handleReject} disabled={loading || !rejectComment.trim()}
+                      className="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2.5 rounded-lg disabled:opacity-50">
+                      Confirmar Reprovação
+                    </button>
+                    <button onClick={() => { setRejectMode(false); setRejectComment(""); }}
+                      className="w-full text-slate-500 text-sm py-2 rounded-lg border border-slate-200 hover:bg-slate-50">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Mark revised */}
+          {canSeeInternal && status === "REJECTED" && (
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(230,127,250,0.3)" }}>
+              <div className="px-5 py-4" style={{ background: "rgba(230,127,250,0.06)" }}>
+                <div className="flex items-center gap-2 mb-1">
+                  <RefreshCw className="w-4 h-4 flex-shrink-0" style={{ color: "#e67efa" }} />
+                  <h3 className="font-bold text-sm" style={{ color: "#1a0d2c" }}>Conteúdo Reprovado</h3>
+                </div>
+                <p className="text-xs text-slate-500">Após corrigir, notifique o cliente para revisar novamente.</p>
+              </div>
+              <div className="px-5 py-4 bg-white">
+                <button onClick={handleMarkRevised} disabled={markingRevised}
+                  className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
+                  style={{ background: "linear-gradient(135deg, #1a0d2c 0%, #2d1650 100%)", color: "#e67efa", boxShadow: "0 4px 14px rgba(26,13,44,0.25)" }}>
+                  {markingRevised
+                    ? <><RefreshCw className="w-4 h-4 animate-spin" /> Notificando...</>
+                    : <><RefreshCw className="w-4 h-4" /> Notificar cliente</>}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Approved/Scheduled */}
+          {["APPROVED", "SCHEDULED", "PUBLISHED"].includes(status) && (
+            <div className="bg-green-50 border border-green-200 rounded-xl p-5">
+              <div className="flex items-center gap-2 text-green-700 font-semibold mb-2"><CheckCircle2 className="w-5 h-5" /> {STATUS_LABELS[status]}</div>
+              {bufferId && <p className="text-sm text-green-600">Enviado ao Buffer e programado.</p>}
+              {content.scheduledAt && <p className="text-sm text-green-600 mt-1">Publicação: {format(new Date(content.scheduledAt), "dd/MM/yyyy 'às' HH:mm")}</p>}
+            </div>
+          )}
+
+          {/* Info */}
+          <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+            <h3 className="font-semibold text-[#1a0d2c] mb-3">Informações</h3>
+            <dl className="space-y-2 text-sm">
+              {content.lc && <div className="flex justify-between"><dt className="text-slate-500">LC</dt><dd className="font-medium">{content.lc}</dd></div>}
+              <div className="flex justify-between"><dt className="text-slate-500">Cliente</dt><dd className="font-medium">{content.user.name}</dd></div>
+              {content.collaborator && canSeeInternal && <div className="flex justify-between"><dt className="text-slate-500">Responsável</dt><dd className="font-medium">{content.collaborator.name}</dd></div>}
+              <div className="flex justify-between"><dt className="text-slate-500">Data</dt><dd className="font-medium">{format(new Date(content.date), "dd/MM/yyyy")}</dd></div>
+              {content.scheduledAt && <div className="flex justify-between"><dt className="text-slate-500">Horário</dt><dd className="font-medium">{format(new Date(content.scheduledAt), "HH:mm")}</dd></div>}
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      {/* Reschedule modal */}
+      {rescheduleMode && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-bold text-[#1a0d2c] text-lg">Reagendar Publicação</h2>
+              <button onClick={() => setRescheduleMode(false)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Nova data *</label>
+                <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Novo horário</label>
+                <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button onClick={handleReschedule} disabled={rescheduling || !newDate}
+                  className="flex-1 font-bold py-2.5 rounded-lg disabled:opacity-50 transition-opacity"
+                  style={{ background: "#e67efa", color: "#1a0d2c" }}>
+                  {rescheduling ? "Salvando..." : "Confirmar"}
+                </button>
+                <button onClick={() => setRescheduleMode(false)}
+                  className="flex-1 py-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit media modal */}
+      {editMediaMode && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-bold text-[#1a0d2c] text-lg">Alterar Mídia</h2>
+              <button onClick={() => setEditMediaMode(false)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="space-y-3 mb-4">
+              {editedMedia.map((entry, i) => (
+                <div key={i} className="border border-slate-200 rounded-xl p-3 bg-slate-50">
+                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                    {/* Reorder arrows */}
+                    {editedMedia.length > 1 && (
+                      <div className="flex flex-col gap-0.5">
+                        <button type="button" onClick={() => moveMedia(i, -1)} disabled={i === 0}
+                          className="p-0.5 rounded text-slate-400 hover:text-[#1a0d2c] disabled:opacity-20 transition-colors">
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => moveMedia(i, 1)} disabled={i === editedMedia.length - 1}
+                          className="p-0.5 rounded text-slate-400 hover:text-[#1a0d2c] disabled:opacity-20 transition-colors">
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                    <span className="text-xs font-bold text-slate-400 w-4 text-center">{i + 1}</span>
+                    <input type="text" value={entry.label} onChange={(e) => setMediaEntry(i, { label: e.target.value })}
+                      placeholder="Rótulo (Capa, Slide 1…)"
+                      className="w-28 border border-slate-200 rounded-lg px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+                    <div className="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
+                      <button type="button" onClick={() => setMediaEntry(i, { inputType: "link", url: "" })}
+                        className={`flex items-center gap-1 px-2.5 py-1.5 transition-colors ${entry.inputType === "link" ? "text-white" : "bg-white text-slate-500"}`}
+                        style={entry.inputType === "link" ? { background: "#1a0d2c" } : undefined}>
+                        <Link2 className="w-3 h-3" /> Link
+                      </button>
+                      <button type="button" onClick={() => setMediaEntry(i, { inputType: "upload", url: "" })}
+                        className={`flex items-center gap-1 px-2.5 py-1.5 transition-colors ${entry.inputType === "upload" ? "text-white" : "bg-white text-slate-500"}`}
+                        style={entry.inputType === "upload" ? { background: "#1a0d2c" } : undefined}>
+                        <Upload className="w-3 h-3" /> Upload
+                      </button>
+                    </div>
+                    {editedMedia.length > 1 && (
+                      <button type="button" onClick={() => setEditedMedia((p) => p.filter((_, idx) => idx !== i))} className="ml-auto text-slate-400 hover:text-red-500">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  {entry.inputType === "link" ? (
+                    <input type="url" value={entry.url} onChange={(e) => setMediaEntry(i, { url: e.target.value })}
+                      placeholder="https://drive.google.com/... ou youtube.com/..."
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+                  ) : (
+                    <div>
+                      <input ref={(el) => { fileRefs.current[i] = el; }} type="file" accept="image/*,video/*" className="hidden"
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleMediaFileUpload(i, f); }} />
+                      {entry.url ? (
+                        <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 px-3 py-2 rounded-lg">
+                          <span className="flex-1 truncate">{entry.url}</span>
+                          <button type="button" onClick={() => setMediaEntry(i, { url: "" })} className="text-slate-400 hover:text-red-500"><X className="w-3.5 h-3.5" /></button>
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => fileRefs.current[i]?.click()} disabled={entry.uploading}
+                          className="w-full border-2 border-dashed border-slate-200 rounded-lg py-4 text-sm text-slate-500 hover:border-[#e67efa] hover:text-[#e67efa] transition-colors flex items-center justify-center gap-2">
+                          {entry.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</> : <><Upload className="w-4 h-4" /> Clique para selecionar</>}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {entry.url && entry.inputType === "link" && (
+                    <p className="text-xs mt-1 text-slate-400">Fonte: <span className="font-medium text-[#1a0d2c]">{detectMediaSource(entry.url)}</span></p>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => setEditedMedia((p) => [...p, { url: "", label: `Arquivo ${p.length + 1}`, inputType: "link" }])}
+              className="flex items-center gap-1 text-[#e67efa] hover:opacity-75 text-sm font-medium mb-4">
+              <Plus className="w-3.5 h-3.5" /> Adicionar arquivo
+            </button>
+            <div className="flex gap-2">
+              <button onClick={handleSaveMedia} disabled={savingMedia}
+                className="flex-1 flex items-center justify-center gap-2 font-bold py-2.5 rounded-lg disabled:opacity-50"
+                style={{ background: "#e67efa", color: "#1a0d2c" }}>
+                {savingMedia ? <><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</> : <><Save className="w-4 h-4" /> Salvar mídia</>}
+              </button>
+              <button onClick={() => setEditMediaMode(false)} className="flex-1 py-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirm modal */}
+      {confirmDelete && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <h2 className="font-bold text-[#1a0d2c] text-lg mb-2">Excluir Conteúdo?</h2>
+            <p className="text-slate-500 text-sm mb-6">Esta ação não pode ser desfeita. O conteúdo e todos os comentários serão removidos.</p>
+            <div className="flex gap-2">
+              <button onClick={handleDelete} disabled={deleting}
+                className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-2.5 rounded-lg disabled:opacity-50">
+                {deleting ? "Excluindo..." : "Excluir"}
+              </button>
+              <button onClick={() => setConfirmDelete(false)}
+                className="flex-1 py-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
