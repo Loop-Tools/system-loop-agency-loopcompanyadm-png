@@ -30,7 +30,9 @@ model User {
 
   clientTasks       Task[]       @relation("ClientTasks")
   collaboratorTasks Task[]       @relation("CollaboratorTasks")
+  reviewerTasks     Task[]       @relation("TaskReviewer")
   taskComments      TaskComment[]
+  clientGroups      TaskGroup[]  @relation("ClientGroups")
 }
 
 model ClientCollaborator {
@@ -127,27 +129,46 @@ model Task {
   id             String    @id @default(cuid())
   clientId       String
   collaboratorId String?
+  reviewerId     String?
   contentId      String?
+  groupId        String?
 
-  title      String
-  type       String    // GRAVACAO | EDICAO_VIDEO | BLOG | DESIGN | COPY | SOCIAL_MEDIA | OUTRO
-  status     String    @default("PENDING") // PENDING | IN_PROGRESS | DONE
+  title       String
+  type        String    @default("OUTRO") // GRAVACAO | EDICAO_VIDEO | BLOG | DESIGN | COPY | SOCIAL_MEDIA | OUTRO
+  status      String    @default("PENDING") // PENDING | IN_PROGRESS | IN_REVIEW | DONE | FINALIZADO | BLOCKED
 
-  startDate  DateTime?
-  endDate    DateTime?
-  notes      String?
-  address    String?
-  videoCount Int?
-  briefFile  String?   // URL to uploaded brief/script file
+  startDate   DateTime?
+  endDate     DateTime?
+  notes       String?
+  address     String?
+  videoCount  Int?
+  briefFile   String?   // URL to uploaded brief/script file
+  contentFile String?   // Uploaded media file for task output
+  contentUrl  String?   // External link for task output
 
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  client       User     @relation("ClientTasks",       fields: [clientId],       references: [id], onDelete: Cascade)
-  collaborator User?    @relation("CollaboratorTasks", fields: [collaboratorId], references: [id])
-  content      Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  client       User       @relation("ClientTasks",       fields: [clientId],       references: [id], onDelete: Cascade)
+  collaborator User?      @relation("CollaboratorTasks", fields: [collaboratorId], references: [id])
+  reviewer     User?      @relation("TaskReviewer",      fields: [reviewerId],     references: [id])
+  content      Content?   @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  group        TaskGroup? @relation(fields: [groupId],   references: [id], onDelete: SetNull)
 
   taskComments TaskComment[]
+}
+
+model TaskGroup {
+  id        String   @id @default(cuid())
+  clientId  String
+  name      String
+  color     String   @default("#9D99FF")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client User   @relation("ClientGroups", fields: [clientId], references: [id], onDelete: Cascade)
+  tasks  Task[]
 }
 
 model TaskComment {

@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+
+export async function GET(req: NextRequest) {
+  const session = await auth();
+  if (!session?.user || (session.user as any).role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const clientId = req.nextUrl.searchParams.get("clientId");
+  const groups = await prisma.taskGroup.findMany({
+    where: clientId ? { clientId } : undefined,
+    orderBy: [{ clientId: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+  return NextResponse.json(groups);
+}
+
+export async function POST(req: NextRequest) {
+  const session = await auth();
+  if (!session?.user || (session.user as any).role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { clientId, name, color } = await req.json();
+  if (!clientId || !name) return NextResponse.json({ error: "clientId e name obrigatórios" }, { status: 400 });
+
+  const existing = await prisma.taskGroup.count({ where: { clientId } });
+  const group = await prisma.taskGroup.create({
+    data: { clientId, name, color: color ?? "#9D99FF", sortOrder: existing },
+  });
+  return NextResponse.json(group, { status: 201 });
+}
