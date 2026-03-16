@@ -27,6 +27,10 @@ model User {
 
   collaboratorOf ClientCollaborator[] @relation("CollaboratorUser")
   clientOf       ClientCollaborator[] @relation("ClientUser")
+
+  clientTasks       Task[]       @relation("ClientTasks")
+  collaboratorTasks Task[]       @relation("CollaboratorTasks")
+  taskComments      TaskComment[]
 }
 
 model ClientCollaborator {
@@ -61,6 +65,9 @@ model Content {
   captionEditedRole String?
 
   status       String    @default("PENDING")
+  // Statuses: PENDING | APPROVED | SCHEDULED | PUBLISHED | REJECTED
+  //           ADMIN_REVIEW | CLIENT_REVIEW | CLIENT_APPROVED
+  adminFeedback String?  // feedback from admin when rejecting back to collaborator
   scheduledAt  DateTime?
   bufferId     String?
   reminderSent Boolean   @default(false)
@@ -72,6 +79,7 @@ model Content {
   collaborator  User?          @relation("ContentCollaborator", fields: [collaboratorId], references: [id])
   comments      Comment[]
   notifications Notification[]
+  tasks         Task[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -110,5 +118,45 @@ model BufferIntegration {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Operational / Task Management ────────────────────────────────────────────
+
+model Task {
+  id             String    @id @default(cuid())
+  clientId       String
+  collaboratorId String?
+  contentId      String?
+
+  title      String
+  type       String    // GRAVACAO | EDICAO_VIDEO | BLOG | DESIGN | COPY | SOCIAL_MEDIA | OUTRO
+  status     String    @default("PENDING") // PENDING | IN_PROGRESS | DONE
+
+  startDate  DateTime?
+  endDate    DateTime?
+  notes      String?
+  address    String?
+  videoCount Int?
+  briefFile  String?   // URL to uploaded brief/script file
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  client       User     @relation("ClientTasks",       fields: [clientId],       references: [id], onDelete: Cascade)
+  collaborator User?    @relation("CollaboratorTasks", fields: [collaboratorId], references: [id])
+  content      Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+
+  taskComments TaskComment[]
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

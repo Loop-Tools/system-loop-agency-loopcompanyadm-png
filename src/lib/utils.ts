@@ -11,6 +11,11 @@ export const STATUS_LABELS: Record<string, string> = {
   SCHEDULED: "Programado",
   PUBLISHED: "Publicado",
   REJECTED: "Não aprovado",
+  ADMIN_REVIEW: "Aguarda revisão interna",
+  ADMIN_REVIEW_REJECTED: "Devolvido ao editor",
+  CLIENT_REVIEW: "Aguarda aprovação cliente",
+  CLIENT_APPROVED: "Aprovado pelo cliente",
+  CLIENT_REJECTED: "Reprovado pelo cliente",
 };
 
 export const STATUS_COLORS: Record<string, string> = {
@@ -19,4 +24,9 @@ export const STATUS_COLORS: Record<string, string> = {
   SCHEDULED: "bg-blue-100 text-blue-800 border-blue-200",
   PUBLISHED: "bg-purple-100 text-purple-800 border-purple-200",
   REJECTED: "bg-red-100 text-red-800 border-red-200",
+  ADMIN_REVIEW: "bg-blue-100 text-blue-800 border-blue-200",
+  ADMIN_REVIEW_REJECTED: "bg-orange-100 text-orange-800 border-orange-200",
+  CLIENT_REVIEW: "bg-violet-100 text-violet-800 border-violet-200",
+  CLIENT_APPROVED: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  CLIENT_REJECTED: "bg-red-100 text-red-800 border-red-200",
 };

@@ -185,6 +185,200 @@ export async function sendReminderEmail(params: {
   });
 }
 
+// ─── 3a. Colaborador submeteu → notifica admin ───────────────────────────────
+
+export async function sendAdminReviewEmail(params: {
+  contentTitle: string;
+  contentId: string;
+  collaboratorName: string;
+  adminEmails: string[];
+}) {
+  if (!process.env.SMTP_HOST) return;
+  const link = `${APP_URL}/dashboard/content/${params.contentId}`;
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">Conteúdo Pronto para Revisão</h2>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;">
+      O colaborador <strong>${params.collaboratorName}</strong> submeteu um conteúdo para a tua revisão antes de ir ao cliente.
+    </p>
+    <div style="background:#f0f9ff;border-left:4px solid #60a5fa;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
+      <p style="margin:0 0 6px;font-size:13px;color:#1d4ed8;font-weight:600;">CONTEÚDO</p>
+      <p style="margin:0;font-size:15px;color:#1a0d2c;font-weight:600;">${params.contentTitle}</p>
+    </div>
+    <a href="${link}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;text-decoration:none;">
+      Rever Conteúdo
+    </a>
+  `);
+  await createTransporter().sendMail({
+    from: FROM,
+    to: params.adminEmails.join(", "),
+    subject: `📋 Conteúdo para revisão: ${params.contentTitle}`,
+    html,
+  });
+}
+
+// ─── 3b. Admin aprovou → notifica cliente para rever ─────────────────────────
+
+export async function sendClientReviewEmail(params: {
+  contentTitle: string;
+  contentId: string;
+  clientEmail: string;
+  clientName: string;
+}) {
+  if (!process.env.SMTP_HOST) return;
+  const link = `${APP_URL}/dashboard/content/${params.contentId}`;
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">Novo Conteúdo para Aprovação</h2>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;">
+      Olá, <strong>${params.clientName}</strong>! Tens um novo conteúdo pronto para a tua aprovação.
+    </p>
+    <div style="background:#f0fdf4;border-left:4px solid #4ade80;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
+      <p style="margin:0 0 6px;font-size:13px;color:#166534;font-weight:600;">CONTEÚDO</p>
+      <p style="margin:0;font-size:15px;color:#1a0d2c;font-weight:600;">${params.contentTitle}</p>
+    </div>
+    <a href="${link}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;text-decoration:none;">
+      Ver e Aprovar
+    </a>
+  `);
+  await createTransporter().sendMail({
+    from: FROM,
+    to: params.clientEmail,
+    subject: `✨ Novo conteúdo para aprovar: ${params.contentTitle}`,
+    html,
+  });
+}
+
+// ─── 3c. Admin reprovou → notifica colaborador ────────────────────────────────
+
+export async function sendCollaboratorRejectionEmail(params: {
+  contentTitle: string;
+  contentId: string;
+  feedback: string;
+  collaboratorEmail: string;
+}) {
+  if (!process.env.SMTP_HOST) return;
+  const link = `${APP_URL}/dashboard/content/${params.contentId}`;
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">Conteúdo Devolvido para Ajuste</h2>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;">
+      O admin devolveu um conteúdo com feedback para seres ajustado antes de ir ao cliente.
+    </p>
+    <div style="background:#fef2f2;border-left:4px solid #f87171;border-radius:8px;padding:16px 20px;margin-bottom:16px;">
+      <p style="margin:0 0 6px;font-size:13px;color:#991b1b;font-weight:600;">CONTEÚDO</p>
+      <p style="margin:0;font-size:15px;color:#1a0d2c;font-weight:600;">${params.contentTitle}</p>
+    </div>
+    <div style="background:#f9fafb;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
+      <p style="margin:0 0 6px;font-size:13px;color:#6b7280;font-weight:600;">FEEDBACK DO ADMIN</p>
+      <p style="margin:0;font-size:15px;color:#374151;">${params.feedback}</p>
+    </div>
+    <a href="${link}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;text-decoration:none;">
+      Ver Conteúdo
+    </a>
+  `);
+  await createTransporter().sendMail({
+    from: FROM,
+    to: params.collaboratorEmail,
+    subject: `🔄 Conteúdo devolvido para ajuste: ${params.contentTitle}`,
+    html,
+  });
+}
+
+// ─── 3d. Cliente aprovou → notifica admin ─────────────────────────────────────
+
+export async function sendClientApprovalEmail(params: {
+  contentTitle: string;
+  contentId: string;
+  clientName: string;
+  adminEmails: string[];
+}) {
+  if (!process.env.SMTP_HOST) return;
+  const link = `${APP_URL}/dashboard/content/${params.contentId}`;
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">Conteúdo Aprovado pelo Cliente</h2>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;">
+      O cliente <strong>${params.clientName}</strong> aprovou o conteúdo. Está pronto para agendar.
+    </p>
+    <div style="background:#f0fdf4;border-left:4px solid #4ade80;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
+      <p style="margin:0 0 6px;font-size:13px;color:#166534;font-weight:600;">CONTEÚDO APROVADO</p>
+      <p style="margin:0;font-size:15px;color:#1a0d2c;font-weight:600;">${params.contentTitle}</p>
+    </div>
+    <a href="${link}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;text-decoration:none;">
+      Ver Conteúdo
+    </a>
+  `);
+  await createTransporter().sendMail({
+    from: FROM,
+    to: params.adminEmails.join(", "),
+    subject: `✅ Cliente aprovou: ${params.contentTitle}`,
+    html,
+  });
+}
+
+// ─── 3e. Cliente reprovou com urgência → admin + colaborador ─────────────────
+
+export async function sendClientRejectionUrgentEmail(params: {
+  contentTitle: string;
+  contentId: string;
+  clientName: string;
+  reason: string;
+  urgency: "LOW" | "MEDIUM" | "HIGH";
+  deadline: Date | null;
+  scheduledAt: Date | null;
+  recipientEmails: string[];
+}) {
+  if (!process.env.SMTP_HOST) return;
+  const link = `${APP_URL}/dashboard/content/${params.contentId}`;
+
+  const urgencyColors: Record<string, string> = { LOW: "#16a34a", MEDIUM: "#d97706", HIGH: "#dc2626" };
+  const urgencyLabels: Record<string, string> = { LOW: "Baixa Urgência", MEDIUM: "Urgência Média", HIGH: "URGENTE" };
+  const urgencyBg: Record<string, string> = { LOW: "#f0fdf4", MEDIUM: "#fffbeb", HIGH: "#fef2f2" };
+  const urgencyBorder: Record<string, string> = { LOW: "#4ade80", MEDIUM: "#fbbf24", HIGH: "#f87171" };
+
+  const deadlineStr = params.deadline
+    ? format(params.deadline, "dd 'de' MMMM 'às' HH:mm", { locale: ptBR })
+    : "o mais rápido possível";
+  const scheduledStr = params.scheduledAt
+    ? format(params.scheduledAt, "dd 'de' MMMM 'às' HH:mm", { locale: ptBR })
+    : "não definida";
+
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">Conteúdo Reprovado pelo Cliente</h2>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;">
+      O cliente <strong>${params.clientName}</strong> reprovou um conteúdo.
+    </p>
+
+    <div style="background:${urgencyBg[params.urgency]};border-left:4px solid ${urgencyBorder[params.urgency]};border-radius:8px;padding:16px 20px;margin-bottom:16px;">
+      <p style="margin:0;font-size:16px;font-weight:700;color:${urgencyColors[params.urgency]};">
+        ${urgencyLabels[params.urgency]}
+      </p>
+      <p style="margin:4px 0 0;font-size:13px;color:#6b7280;">
+        Publicação: ${scheduledStr} · Prazo de entrega: ${deadlineStr}
+      </p>
+    </div>
+
+    <div style="background:#f9fafb;border-radius:8px;padding:16px 20px;margin-bottom:16px;">
+      <p style="margin:0 0 6px;font-size:13px;color:#6b7280;font-weight:600;">CONTEÚDO</p>
+      <p style="margin:0;font-size:15px;color:#1a0d2c;font-weight:600;">${params.contentTitle}</p>
+    </div>
+
+    <div style="background:#f9fafb;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
+      <p style="margin:0 0 6px;font-size:13px;color:#6b7280;font-weight:600;">MOTIVO DA REPROVAÇÃO</p>
+      <p style="margin:0;font-size:15px;color:#374151;">${params.reason}</p>
+    </div>
+
+    <a href="${link}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;text-decoration:none;">
+      Ver Conteúdo
+    </a>
+  `);
+
+  const emojiMap: Record<string, string> = { LOW: "🟢", MEDIUM: "🟡", HIGH: "🔴" };
+  await createTransporter().sendMail({
+    from: FROM,
+    to: params.recipientEmails.join(", "),
+    subject: `${emojiMap[params.urgency]} Reprovado pelo cliente: ${params.contentTitle}`,
+    html,
+  });
+}
+
 // ─── 3. Conteúdo revisado → notifica cliente ─────────────────────────────────
 
 export async function sendRevisedEmail(params: {

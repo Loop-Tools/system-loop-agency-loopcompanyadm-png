@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2, ChevronLeft, ChevronRight } from "lucide-react";
+import { LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2, ChevronLeft, ChevronRight, Briefcase, ClipboardList } from "lucide-react";
 
 interface Props {
   user: { name?: string; email?: string; role: string; avatar?: string | null };
@@ -48,6 +48,12 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/dashboard/content", label: "Conteúdos", icon: FileText },
     { href: "/dashboard/insights", label: "Insights", icon: BarChart2 },
+    ...(isAdmin
+      ? [{ href: "/dashboard/operational", label: "Operacional", icon: Briefcase }]
+      : []),
+    ...(isCollaborator
+      ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
+      : []),
     ...(isInternal ? [{ href: "/dashboard/integrations", label: "Integrações", icon: Link2 }] : []),
     ...(isAdmin
       ? [

@@ -20,6 +20,7 @@ interface Content {
   mediaUrl: string | null; mediaFiles: string; caption: string | null;
   captionEditedById: string | null; captionEditedAt: string | null; captionEditedRole: string | null;
   status: string; scheduledAt: string | null; bufferId: string | null;
+  adminFeedback: string | null;
   user: { id: string; name: string; email: string };
   collaborator: { id: string; name: string } | null;
   comments: Comment[];
@@ -191,6 +192,63 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
       await fetch(`/api/content/${content.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, scheduledAt }) });
       setRescheduleMode(false); router.refresh();
     } finally { setRescheduling(false); }
+  }
+
+  // ─── New workflow handlers ────────────────────────────────────────────────
+  const [adminFeedback, setAdminFeedback] = useState("");
+  const [adminFeedbackMode, setAdminFeedbackMode] = useState(false);
+  const [clientRejectMode, setClientRejectMode] = useState(false);
+  const [clientRejectReason, setClientRejectReason] = useState("");
+
+  async function handleAdminApproveForClient() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/content/${content.id}/admin-review`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "approve" }),
+      });
+      if (res.ok) { const data = await res.json(); setStatus(data.status); router.refresh(); }
+    } finally { setLoading(false); }
+  }
+
+  async function handleAdminRejectToCollaborator() {
+    if (!adminFeedback.trim()) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/content/${content.id}/admin-review`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reject", feedback: adminFeedback }),
+      });
+      if (res.ok) { const data = await res.json(); setStatus(data.status); setAdminFeedbackMode(false); setAdminFeedback(""); router.refresh(); }
+    } finally { setLoading(false); }
+  }
+
+  async function handleClientApprove() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/content/${content.id}/client-review`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "approve" }),
+      });
+      if (res.ok) { const data = await res.json(); setStatus(data.status); router.refresh(); }
+    } finally { setLoading(false); }
+  }
+
+  async function handleClientReject() {
+    if (!clientRejectReason.trim()) return;
+    setLoading(true);
+    try {
+      const [cr, res] = await Promise.all([
+        fetch(`/api/content/${content.id}/comment`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: clientRejectReason }) }),
+        fetch(`/api/content/${content.id}/client-review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reject", reason: clientRejectReason }) }),
+      ]);
+      const [newComment, data] = await Promise.all([cr.json(), res.json()]);
+      setComments((p) => [...p, newComment]);
+      setStatus(data.status);
+      setClientRejectMode(false);
+      setClientRejectReason("");
+      router.refresh();
+    } finally { setLoading(false); }
   }
 
   return (
@@ -423,6 +481,141 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ADMIN_REVIEW: admin approves for client or rejects back to collaborator */}
+          {isAdmin && status === "ADMIN_REVIEW" && (
+            <div className="bg-white rounded-xl border border-blue-200 shadow-sm p-5">
+              <h3 className="font-semibold text-[#1a0d2c] mb-1">Revisão Interna</h3>
+              <p className="text-xs text-slate-500 mb-4">O colaborador submeteu este conteúdo. Aprova para enviar ao cliente ou devolve com feedback.</p>
+              {!adminFeedbackMode ? (
+                <div className="space-y-3">
+                  <button onClick={handleAdminApproveForClient} disabled={loading}
+                    className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-white bg-blue-500 hover:bg-blue-600 transition-colors disabled:opacity-50">
+                    <CheckCircle2 className="w-5 h-5" /> Aprovar para o cliente
+                  </button>
+                  <button onClick={() => setAdminFeedbackMode(true)} disabled={loading}
+                    className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg border border-orange-200 text-orange-600 bg-orange-50 hover:bg-orange-100">
+                    <XCircle className="w-5 h-5" /> Devolver ao colaborador
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-sm text-slate-600 mb-2">Feedback para o colaborador:</p>
+                  <textarea value={adminFeedback} onChange={(e) => setAdminFeedback(e.target.value)} rows={3}
+                    placeholder="O que precisa de ser corrigido..."
+                    className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none mb-3" />
+                  <div className="space-y-2">
+                    <button onClick={handleAdminRejectToCollaborator} disabled={loading || !adminFeedback.trim()}
+                      className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-2.5 rounded-lg disabled:opacity-50">
+                      Confirmar Devolução
+                    </button>
+                    <button onClick={() => { setAdminFeedbackMode(false); setAdminFeedback(""); }}
+                      className="w-full text-slate-500 text-sm py-2 rounded-lg border border-slate-200 hover:bg-slate-50">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ADMIN_REVIEW_REJECTED: collaborator sees feedback */}
+          {canSeeInternal && status === "ADMIN_REVIEW_REJECTED" && (
+            <div className="rounded-xl border border-orange-200 bg-orange-50 p-5">
+              <div className="flex items-center gap-2 mb-2">
+                <XCircle className="w-4 h-4 text-orange-600 flex-shrink-0" />
+                <h3 className="font-semibold text-orange-800 text-sm">Devolvido ao editor</h3>
+              </div>
+              {content.adminFeedback && (
+                <div className="bg-white rounded-lg p-3 mb-3 border border-orange-100">
+                  <p className="text-xs font-semibold text-slate-500 mb-1">Feedback do admin:</p>
+                  <p className="text-sm text-slate-700">{content.adminFeedback}</p>
+                </div>
+              )}
+              {isCollaborator && (
+                <button onClick={async () => {
+                  setLoading(true);
+                  try {
+                    const res = await fetch(`/api/content/${content.id}/submit-for-review`, { method: "POST" });
+                    if (res.ok) { const data = await res.json(); setStatus(data.status); router.refresh(); }
+                  } finally { setLoading(false); }
+                }} disabled={loading}
+                  className="w-full flex items-center justify-center gap-2 font-semibold py-2.5 rounded-lg text-sm disabled:opacity-50 mt-1"
+                  style={{ background: "#1a0d2c", color: "#e67efa" }}>
+                  <RefreshCw className="w-4 h-4" /> Resubmeter após correção
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* CLIENT_REVIEW: client approves or rejects */}
+          {status === "CLIENT_REVIEW" && (content.user.id === currentUser.id || isAdmin) && (
+            <div className="bg-white rounded-xl border border-violet-200 shadow-sm p-5">
+              <h3 className="font-semibold text-[#1a0d2c] mb-1">A tua Aprovação</h3>
+              <p className="text-xs text-slate-500 mb-4">Este conteúdo está pronto para a tua revisão final.</p>
+              {!clientRejectMode ? (
+                <div className="space-y-3">
+                  <button onClick={handleClientApprove} disabled={loading}
+                    className="w-full flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-lg transition-colors disabled:opacity-50">
+                    <CheckCircle2 className="w-5 h-5" /> Aprovar Conteúdo
+                  </button>
+                  <button onClick={() => setClientRejectMode(true)} disabled={loading}
+                    className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 font-semibold py-3 rounded-lg border border-red-200">
+                    <XCircle className="w-5 h-5" /> Não Aprovar
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-sm text-slate-600 mb-2">Motivo da reprovação:</p>
+                  <textarea value={clientRejectReason} onChange={(e) => setClientRejectReason(e.target.value)} rows={4}
+                    placeholder="Ex: As cores não estão corretas..."
+                    className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none mb-3" />
+                  <div className="space-y-2">
+                    <button onClick={handleClientReject} disabled={loading || !clientRejectReason.trim()}
+                      className="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2.5 rounded-lg disabled:opacity-50">
+                      Confirmar Reprovação
+                    </button>
+                    <button onClick={() => { setClientRejectMode(false); setClientRejectReason(""); }}
+                      className="w-full text-slate-500 text-sm py-2 rounded-lg border border-slate-200 hover:bg-slate-50">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* CLIENT_APPROVED */}
+          {status === "CLIENT_APPROVED" && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
+              <div className="flex items-center gap-2 text-emerald-700 font-semibold mb-2">
+                <CheckCircle2 className="w-5 h-5" /> Aprovado pelo cliente
+              </div>
+              <p className="text-sm text-emerald-600">O cliente aprovou este conteúdo. Está pronto para ser agendado.</p>
+            </div>
+          )}
+
+          {/* CLIENT_REJECTED: urgency info for admin + collaborator */}
+          {canSeeInternal && status === "CLIENT_REJECTED" && (
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(230,127,250,0.3)" }}>
+              <div className="px-5 py-4" style={{ background: "rgba(230,127,250,0.06)" }}>
+                <div className="flex items-center gap-2 mb-1">
+                  <RefreshCw className="w-4 h-4 flex-shrink-0" style={{ color: "#e67efa" }} />
+                  <h3 className="font-bold text-sm" style={{ color: "#1a0d2c" }}>Reprovado pelo cliente</h3>
+                </div>
+                <p className="text-xs text-slate-500">Revê o feedback nos comentários e faz as correções necessárias.</p>
+              </div>
+              <div className="px-5 py-4 bg-white">
+                <button onClick={handleMarkRevised} disabled={markingRevised}
+                  className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
+                  style={{ background: "linear-gradient(135deg, #1a0d2c 0%, #2d1650 100%)", color: "#e67efa", boxShadow: "0 4px 14px rgba(26,13,44,0.25)" }}>
+                  {markingRevised
+                    ? <><RefreshCw className="w-4 h-4 animate-spin" /> Notificando...</>
+                    : <><RefreshCw className="w-4 h-4" /> Notificar cliente</>}
+                </button>
+              </div>
             </div>
           )}
 

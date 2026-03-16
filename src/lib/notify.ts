@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/db";
-import { sendRejectionEmail, sendReminderEmail, sendRevisedEmail } from "@/lib/email";
+import {
+  sendRejectionEmail, sendReminderEmail, sendRevisedEmail,
+  sendAdminReviewEmail, sendClientReviewEmail, sendCollaboratorRejectionEmail,
+  sendClientApprovalEmail, sendClientRejectionUrgentEmail,
+} from "@/lib/email";
 
 // ─── Rejection ────────────────────────────────────────────────────────────────
 export async function notifyRejection(params: {
@@ -62,6 +66,150 @@ export async function notifyRevised(params: {
   } catch (e) {
     console.error("Revised email error:", e);
   }
+}
+
+// ─── Admin Review (collaborator submitted) ────────────────────────────────────
+export async function notifyAdminReview(params: {
+  contentId: string;
+  contentTitle: string;
+  collaboratorName: string;
+  admins: { id: string; email: string }[];
+}) {
+  for (const admin of params.admins) {
+    await prisma.notification.create({
+      data: {
+        userId: admin.id,
+        type: "REVISED",
+        title: `Conteúdo para revisão: ${params.contentTitle}`,
+        message: `${params.collaboratorName} submeteu o conteúdo para a tua aprovação antes de ir ao cliente.`,
+        contentId: params.contentId,
+      },
+    });
+  }
+  try {
+    await sendAdminReviewEmail({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      collaboratorName: params.collaboratorName,
+      adminEmails: params.admins.map((a) => a.email),
+    });
+  } catch (e) { console.error("admin review email error:", e); }
+}
+
+// ─── Client Review (admin approved for client) ────────────────────────────────
+export async function notifyClientReview(params: {
+  contentId: string;
+  contentTitle: string;
+  client: { id: string; name: string; email: string };
+}) {
+  await prisma.notification.create({
+    data: {
+      userId: params.client.id,
+      type: "REVISED",
+      title: `Novo conteúdo para aprovar: ${params.contentTitle}`,
+      message: "Tens um novo conteúdo pronto para a tua aprovação.",
+      contentId: params.contentId,
+    },
+  });
+  try {
+    await sendClientReviewEmail({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      clientEmail: params.client.email,
+      clientName: params.client.name,
+    });
+  } catch (e) { console.error("client review email error:", e); }
+}
+
+// ─── Collaborator Rejection (admin rejected) ─────────────────────────────────
+export async function notifyCollaboratorRejection(params: {
+  contentId: string;
+  contentTitle: string;
+  feedback: string;
+  collaborator: { id: string; email: string };
+}) {
+  await prisma.notification.create({
+    data: {
+      userId: params.collaborator.id,
+      type: "REJECTION",
+      title: `Conteúdo devolvido: ${params.contentTitle}`,
+      message: `O admin devolveu o conteúdo com feedback: ${params.feedback}`,
+      contentId: params.contentId,
+    },
+  });
+  try {
+    await sendCollaboratorRejectionEmail({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      feedback: params.feedback,
+      collaboratorEmail: params.collaborator.email,
+    });
+  } catch (e) { console.error("collaborator rejection email error:", e); }
+}
+
+// ─── Client Approval (client approved) ───────────────────────────────────────
+export async function notifyClientApproval(params: {
+  contentId: string;
+  contentTitle: string;
+  clientName: string;
+  admins: { id: string; email: string }[];
+}) {
+  for (const admin of params.admins) {
+    await prisma.notification.create({
+      data: {
+        userId: admin.id,
+        type: "APPROVED",
+        title: `Cliente aprovou: ${params.contentTitle}`,
+        message: `${params.clientName} aprovou o conteúdo. Pronto para agendar.`,
+        contentId: params.contentId,
+      },
+    });
+  }
+  try {
+    await sendClientApprovalEmail({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      clientName: params.clientName,
+      adminEmails: params.admins.map((a) => a.email),
+    });
+  } catch (e) { console.error("client approval email error:", e); }
+}
+
+// ─── Client Rejection Urgent (client rejected) ────────────────────────────────
+export async function notifyClientRejectionUrgent(params: {
+  contentId: string;
+  contentTitle: string;
+  clientName: string;
+  reason: string;
+  urgency: "LOW" | "MEDIUM" | "HIGH";
+  deadline: Date | null;
+  scheduledAt: Date | null;
+  recipients: { id: string; email: string }[];
+}) {
+  const urgencyLabel: Record<string, string> = { LOW: "Baixa Urgência", MEDIUM: "Urgência Média", HIGH: "URGENTE" };
+  for (const r of params.recipients) {
+    await prisma.notification.create({
+      data: {
+        userId: r.id,
+        type: "REJECTION",
+        title: `[${urgencyLabel[params.urgency]}] Cliente reprovou: ${params.contentTitle}`,
+        message: `${params.clientName} reprovou. Motivo: ${params.reason}`,
+        contentId: params.contentId,
+      },
+    });
+  }
+  try {
+    await sendClientRejectionUrgentEmail({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      clientName: params.clientName,
+      reason: params.reason,
+      urgency: params.urgency,
+      deadline: params.deadline,
+      scheduledAt: params.scheduledAt,
+      recipientEmails: params.recipients.map((r) => r.email),
+    });
+  } catch (e) { console.error("client rejection urgent email error:", e); }
 }
 
 // ─── Reminder ─────────────────────────────────────────────────────────────────
