@@ -40,7 +40,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      router.refresh();
+      setCollaborators((prev) => [...prev, { ...data, collaboratorOf: [] }]);
       setShowForm(false);
       setForm({ name: "", email: "", password: "", role: "COLLABORATOR" });
     } catch (e: any) {

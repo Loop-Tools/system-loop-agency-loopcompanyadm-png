@@ -45,7 +45,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     try {
       const res = await fetch("/api/users", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, role: "CLIENT" }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
