@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, ChevronRight, ChevronDown, Trash2 } from "lucide-react";
 import { StatusPill } from "../ui/StatusPill";
 import { PersonCell } from "../ui/PersonCell";
+import { MultiPersonCell } from "../ui/MultiPersonCell";
 import { DateBadge } from "../ui/DateBadge";
 import { AnexoCell } from "../ui/AnexoCell";
 import { LinkedContentCell } from "../ui/LinkedContentCell";
@@ -103,10 +104,10 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
 
         {/* Pessoa */}
         <div className="flex items-center justify-center px-1">
-          <PersonCell
-            value={task.collaborator}
+          <MultiPersonCell
+            value={task.assignees?.map(a => a.user) ?? (task.collaborator ? [task.collaborator] : [])}
             options={internalUsers}
-            onChange={id => patch({ collaboratorId: id } as any)}
+            onChange={ids => patch({ assigneeIds: ids } as any)}
             size={26} />
         </div>
 

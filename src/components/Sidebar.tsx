@@ -18,6 +18,7 @@ interface Props {
 }
 
 interface Client { id: string; name: string; }
+interface ClientFolder { id: string; name: string; color: string; clients: Client[]; }
 
 function LoopLogo({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
@@ -55,7 +56,9 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
   const activeClientId = searchParams.get("clientId");
 
   const [operationalOpen, setOperationalOpen] = useState(isOnOperational);
-  const [clients, setClients] = useState<Client[]>([]);
+  const [folders, setFolders] = useState<ClientFolder[]>([]);
+  const [unfiledClients, setUnfiledClients] = useState<Client[]>([]);
+  const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
   const [clientsLoading, setClientsLoading] = useState(false);
 
   useEffect(() => {
@@ -63,14 +66,26 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
   }, [isOnOperational]);
 
   useEffect(() => {
-    if (!isAdmin || !operationalOpen || clients.length > 0) return;
+    if (!isAdmin || !operationalOpen || folders.length > 0) return;
     setClientsLoading(true);
-    fetch("/api/users?role=CLIENT")
-      .then((r) => r.json())
-      .then((data) => setClients(Array.isArray(data) ? data : []))
+    Promise.all([
+      fetch("/api/client-folders").then((r) => r.json()),
+      fetch("/api/users?role=CLIENT").then((r) => r.json()),
+    ])
+      .then(([foldersData, allClients]) => {
+        const folderList: ClientFolder[] = Array.isArray(foldersData) ? foldersData : [];
+        setFolders(folderList);
+        const filedIds = new Set(folderList.flatMap((f) => f.clients.map((c) => c.id)));
+        setUnfiledClients((Array.isArray(allClients) ? allClients : []).filter((c: Client) => !filedIds.has(c.id)));
+        // Auto-open folder containing the active client
+        if (activeClientId) {
+          const active = folderList.find((f) => f.clients.some((c) => c.id === activeClientId));
+          if (active) setOpenFolders(new Set([active.id]));
+        }
+      })
       .catch(() => {})
       .finally(() => setClientsLoading(false));
-  }, [isAdmin, operationalOpen, clients.length]);
+  }, [isAdmin, operationalOpen, folders.length, activeClientId]);
 
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -198,25 +213,65 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
               <div className="ml-3 border-l pl-3 space-y-0.5" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
                 {clientsLoading ? (
                   <p className="text-xs px-3 py-1" style={{ color: "rgba(255,255,255,0.25)" }}>...</p>
-                ) : clients.length === 0 ? (
+                ) : folders.length === 0 && unfiledClients.length === 0 ? (
                   <p className="text-xs px-3 py-1" style={{ color: "rgba(255,255,255,0.25)" }}>Sem clientes</p>
                 ) : (
-                  clients.map((client) => {
-                    const isActive = activeClientId === client.id;
-                    return (
-                      <Link
-                        key={client.id}
-                        href={`/dashboard/operational?clientId=${client.id}`}
-                        onClick={onClose}
-                        className="block truncate rounded-lg px-3 py-1.5 text-xs transition-all hover:bg-white/10"
-                        style={isActive
-                          ? { background: "rgba(230,127,250,0.2)", color: "#e67efa", fontWeight: 600 }
-                          : { color: "rgba(255,255,255,0.45)" }}
-                      >
-                        {client.name}
-                      </Link>
-                    );
-                  })
+                  <>
+                    {/* Folders */}
+                    {folders.map((folder) => {
+                      const isOpen = openFolders.has(folder.id);
+                      return (
+                        <div key={folder.id}>
+                          <button
+                            onClick={() => setOpenFolders((prev) => {
+                              const next = new Set(prev);
+                              isOpen ? next.delete(folder.id) : next.add(folder.id);
+                              return next;
+                            })}
+                            className="w-full flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all hover:bg-white/10"
+                            style={{ color: "rgba(255,255,255,0.6)" }}
+                          >
+                            <span className="w-2 h-2 rounded-sm flex-shrink-0" style={{ background: folder.color }} />
+                            <span className="flex-1 text-left truncate">{folder.name}</span>
+                            <ChevronDown className={cn("w-3 h-3 flex-shrink-0 transition-transform", isOpen && "rotate-180")} />
+                          </button>
+                          {isOpen && folder.clients.map((client) => {
+                            const isActive = activeClientId === client.id;
+                            return (
+                              <Link
+                                key={client.id}
+                                href={`/dashboard/operational?clientId=${client.id}`}
+                                onClick={onClose}
+                                className="block truncate rounded-lg pl-6 pr-3 py-1.5 text-xs transition-all hover:bg-white/10"
+                                style={isActive
+                                  ? { background: "rgba(230,127,250,0.2)", color: "#e67efa", fontWeight: 600 }
+                                  : { color: "rgba(255,255,255,0.4)" }}
+                              >
+                                {client.name}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                    {/* Unfiled clients */}
+                    {unfiledClients.map((client) => {
+                      const isActive = activeClientId === client.id;
+                      return (
+                        <Link
+                          key={client.id}
+                          href={`/dashboard/operational?clientId=${client.id}`}
+                          onClick={onClose}
+                          className="block truncate rounded-lg px-3 py-1.5 text-xs transition-all hover:bg-white/10"
+                          style={isActive
+                            ? { background: "rgba(230,127,250,0.2)", color: "#e67efa", fontWeight: 600 }
+                            : { color: "rgba(255,255,255,0.45)" }}
+                        >
+                          {client.name}
+                        </Link>
+                      );
+                    })}
+                  </>
                 )}
               </div>
             )}

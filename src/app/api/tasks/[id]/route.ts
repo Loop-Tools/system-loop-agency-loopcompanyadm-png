@@ -61,6 +61,20 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   const oldStatus = task.status;
   const oldCollaboratorId = task.collaboratorId;
 
+  // Handle multi-assignees
+  let newCollaboratorId = body.collaboratorId !== undefined ? (body.collaboratorId || null) : task.collaboratorId;
+  if (body.assigneeIds !== undefined) {
+    const ids: string[] = body.assigneeIds;
+    await prisma.taskAssignee.deleteMany({ where: { taskId: params.id } });
+    if (ids.length > 0) {
+      await prisma.taskAssignee.createMany({
+        data: ids.map(userId => ({ taskId: params.id, userId })),
+        skipDuplicates: true,
+      });
+    }
+    newCollaboratorId = ids[0] ?? null;
+  }
+
   const updated = await prisma.task.update({
     where: { id: params.id },
     data: {
@@ -68,7 +82,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       type: body.type ?? task.type,
       status: body.status ?? task.status,
       groupId: body.groupId !== undefined ? (body.groupId || null) : task.groupId,
-      collaboratorId: body.collaboratorId !== undefined ? (body.collaboratorId || null) : task.collaboratorId,
+      collaboratorId: newCollaboratorId,
       reviewerId: body.reviewerId !== undefined ? (body.reviewerId || null) : task.reviewerId,
       contentId: body.contentId !== undefined ? (body.contentId || null) : task.contentId,
       startDate: body.startDate !== undefined ? (body.startDate ? new Date(body.startDate) : null) : task.startDate,
@@ -94,6 +108,37 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   }
   if (logs.length > 0) {
     await prisma.taskActivityLog.createMany({ data: logs });
+  }
+
+  // Run automations
+  const automations = await prisma.taskAutomation.findMany({
+    where: { clientId: task.clientId, active: true },
+  });
+
+  let automationFired = false;
+  for (const auto of automations) {
+    let triggered = false;
+    if (auto.triggerType === "STATUS_CHANGED_TO") {
+      triggered = body.status !== undefined && body.status !== oldStatus && body.status === auto.triggerValue;
+    } else if (auto.triggerType === "ASSIGNED_TO") {
+      triggered = body.collaboratorId !== undefined && body.collaboratorId !== oldCollaboratorId && body.collaboratorId === auto.triggerValue;
+    } else if (auto.triggerType === "MOVED_TO_GROUP") {
+      triggered = body.groupId !== undefined && body.groupId !== task.groupId && body.groupId === auto.triggerValue;
+    }
+    if (!triggered) continue;
+    automationFired = true;
+    if (auto.actionType === "MOVE_TO_GROUP") {
+      await prisma.task.update({ where: { id: params.id }, data: { groupId: auto.actionValue } });
+    } else if (auto.actionType === "CHANGE_STATUS") {
+      await prisma.task.update({ where: { id: params.id }, data: { status: auto.actionValue } });
+    } else if (auto.actionType === "ASSIGN_TO") {
+      await prisma.task.update({ where: { id: params.id }, data: { collaboratorId: auto.actionValue } });
+    }
+  }
+
+  if (automationFired) {
+    const final = await prisma.task.findUnique({ where: { id: params.id }, include: taskInclude });
+    return NextResponse.json(final);
   }
 
   return NextResponse.json(updated);

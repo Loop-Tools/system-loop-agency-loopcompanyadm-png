@@ -7,6 +7,17 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model ClientFolder {
+  id        String   @id @default(cuid())
+  name      String
+  color     String   @default("#579BFC")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clients User[] @relation("ClientFolderClients")
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -14,10 +25,13 @@ model User {
   password  String
   role      String   @default("CLIENT") // CLIENT | ADMIN | COLLABORATOR
   avatar           String?
+  folderId         String?
   resetToken       String?
   resetTokenExpiry DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  folder ClientFolder? @relation("ClientFolderClients", fields: [folderId], references: [id], onDelete: SetNull)
 
   contents          Content[]            @relation("ContentOwner")
   comments          Comment[]
@@ -37,6 +51,18 @@ model User {
   subItemsAssigned SubItem[] @relation("SubItemAssignee")
   subItemsReviewed SubItem[] @relation("SubItemReviewer")
   taskActivityLog  TaskActivityLog[]
+  taskAssignments  TaskAssignee[]
+}
+
+model TaskAssignee {
+  id     String @id @default(cuid())
+  taskId String
+  userId String
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
 }
 
 model ClientCollaborator {
@@ -169,6 +195,7 @@ model Task {
   subItems        SubItem[]
   activityLog     TaskActivityLog[]
   notifications   Notification[]
+  assignees       TaskAssignee[]
 }
 
 model TaskGroup {
@@ -212,6 +239,22 @@ model SubItem {
   task     Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
   assignee User? @relation("SubItemAssignee", fields: [assigneeId], references: [id])
   reviewer User? @relation("SubItemReviewer", fields: [reviewerId], references: [id])
+}
+
+model TaskAutomation {
+  id          String   @id @default(cuid())
+  clientId    String
+  name        String   @default("")
+  active      Boolean  @default(true)
+
+  triggerType  String  // STATUS_CHANGED_TO | ASSIGNED_TO | MOVED_TO_GROUP
+  triggerValue String  // status value, userId, or groupId
+
+  actionType   String  // MOVE_TO_GROUP | CHANGE_STATUS | ASSIGN_TO
+  actionValue  String  // target groupId, status value, or userId
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model TaskActivityLog {

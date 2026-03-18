@@ -1,12 +1,14 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
 import { Figtree } from "next/font/google";
-import { Loader2 } from "lucide-react";
+import { Loader2, X, UserCheck } from "lucide-react";
+import { PersonCell } from "./operational/ui/PersonCell";
 import { BoardToolbar } from "./operational/ui/BoardToolbar";
 import { BoardView } from "./operational/board/BoardView";
 import { KanbanView } from "./operational/KanbanView";
 import { TimelineView } from "./operational/TimelineView";
 import { CalendarView } from "./operational/CalendarView";
+import { AutomationView } from "./operational/AutomationView";
 import { TaskDetailSlideOver } from "./operational/TaskDetailSlideOver";
 import { COLOR } from "./operational/constants";
 import type { Task, TaskGroup, Person, BoardView as BoardViewType, BoardFilters } from "./operational/types";
@@ -42,6 +44,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
+  const [bulkAssigning, setBulkAssigning] = useState(false);
 
   async function loadData() {
     return Promise.all([
@@ -108,6 +111,27 @@ export default function OperationalView({ client, internalUsers }: Props) {
     });
   }
 
+  async function handleBulkAssign(personId: string | null) {
+    if (selectedTaskIds.size === 0) return;
+    setBulkAssigning(true);
+    try {
+      await Promise.all(
+        Array.from(selectedTaskIds).map(id =>
+          fetch(`/api/tasks/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ collaboratorId: personId }),
+          }).then(r => r.ok ? r.json() : null)
+        )
+      );
+      const person = personId ? internalUsers.find(u => u.id === personId) ?? null : null;
+      setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, collaboratorId: personId, collaborator: person } : t));
+    } finally {
+      setBulkAssigning(false);
+      setSelectedTaskIds(new Set());
+    }
+  }
+
   if (loading) {
     return (
       <div
@@ -131,6 +155,35 @@ export default function OperationalView({ client, internalUsers }: Props) {
       className={figtree.variable}
       style={{ fontFamily: "var(--font-figtree)", background: COLOR.boardBg, minHeight: "100%", paddingBottom: 32 }}
     >
+      {/* Bulk action bar */}
+      {selectedTaskIds.size > 0 && (
+        <div className="sticky top-0 z-30 flex items-center gap-3 px-4 py-2 border-b shadow-md"
+          style={{ background: "#1a0d2c", borderColor: "#2d1a4a" }}>
+          <span className="text-sm font-semibold text-white">
+            {selectedTaskIds.size} {selectedTaskIds.size === 1 ? "selecionado" : "selecionados"}
+          </span>
+          <div className="flex items-center gap-1.5 ml-2 text-white/70 text-sm">
+            <UserCheck className="w-4 h-4 flex-shrink-0" />
+            <span className="whitespace-nowrap">Atribuir a:</span>
+          </div>
+          <div style={{ minWidth: 180 }}>
+            <PersonCell
+              value={null}
+              options={internalUsers}
+              onChange={handleBulkAssign}
+              size={24}
+            />
+          </div>
+          {bulkAssigning && <Loader2 className="w-4 h-4 animate-spin text-white/60" />}
+          <button
+            onClick={() => setSelectedTaskIds(new Set())}
+            className="ml-auto flex items-center gap-1 text-xs text-white/50 hover:text-white transition-colors px-2 py-1 rounded"
+          >
+            <X className="w-3.5 h-3.5" /> Limpar seleção
+          </button>
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="sticky top-0 z-20 bg-white border-b" style={{ borderColor: COLOR.border }}>
         <BoardToolbar
@@ -184,6 +237,14 @@ export default function OperationalView({ client, internalUsers }: Props) {
           <CalendarView
             tasks={filteredTasks}
             onTaskClick={setSelectedTask}
+          />
+        )}
+
+        {activeView === "automations" && (
+          <AutomationView
+            clientId={client.id}
+            groups={groups}
+            internalUsers={internalUsers}
           />
         )}
       </div>

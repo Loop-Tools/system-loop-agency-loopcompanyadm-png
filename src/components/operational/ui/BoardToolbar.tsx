@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Search, SlidersHorizontal, LayoutGrid, List, Calendar, GitBranch, X } from "lucide-react";
+import { Search, SlidersHorizontal, LayoutGrid, List, Calendar, GitBranch, X, Zap } from "lucide-react";
 import { STATUS_CONFIG, COLOR } from "../constants";
 import { Avatar } from "./Avatar";
 import type { Person, BoardView, BoardFilters } from "../types";
@@ -23,6 +23,7 @@ export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChang
     { id: "kanban", label: "Kanban", Icon: LayoutGrid },
     { id: "timeline", label: "Timeline", Icon: GitBranch },
     { id: "calendar", label: "Calendário", Icon: Calendar },
+    { id: "automations", label: "Automações", Icon: Zap },
   ];
 
   return (
@@ -72,7 +73,7 @@ export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChang
                 background: activeView === v.id ? COLOR.blue : "transparent",
                 color: activeView === v.id ? "#FFFFFF" : COLOR.secondaryText,
                 fontSize: 12,
-                borderRight: v.id !== "calendar" ? `1px solid ${COLOR.border}` : undefined,
+                borderRight: v.id !== "automations" ? `1px solid ${COLOR.border}` : undefined,
               }}>
               <v.Icon className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{v.label}</span>

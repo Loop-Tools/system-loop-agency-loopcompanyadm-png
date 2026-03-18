@@ -68,6 +68,7 @@ export interface Task {
   client: Person;
   collaborator: Person | null;
   reviewer: Person | null;
+  assignees: { id: string; user: Person }[];
   content: { id: string; title: string; status: string; scheduledAt: string | null } | null;
   group: TaskGroup | null;
   taskComments: TaskComment[];
@@ -84,5 +85,5 @@ export interface BoardFilters {
   dateTo: string | null;
 }
 
-export type BoardView = "board" | "kanban" | "timeline" | "calendar";
+export type BoardView = "board" | "kanban" | "timeline" | "calendar" | "automations";
 export type GroupByOption = "default" | "status" | "person" | "reviewer" | "date";

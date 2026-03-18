@@ -1,10 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff } from "lucide-react";
+import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown } from "lucide-react";
 import Link from "next/link";
+
+const FOLDER_COLORS = ["#579BFC","#A25DDC","#FDAB3D","#E2445C","#00C875","#0086C0","#FF158A","#037F4C"];
+
+interface ClientFolder { id: string; name: string; color: string; clients: { id: string; name: string }[]; }
 
 interface Client {
   id: string;
@@ -39,6 +43,18 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Folders
+  const [folders, setFolders] = useState<ClientFolder[]>([]);
+  const [showFolderManager, setShowFolderManager] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [newFolderColor, setNewFolderColor] = useState(FOLDER_COLORS[0]);
+  const [folderLoading, setFolderLoading] = useState(false);
+  const [editClientFolderId, setEditClientFolderId] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    fetch("/api/client-folders").then((r) => r.json()).then((d) => setFolders(Array.isArray(d) ? d : [])).catch(() => {});
+  }, []);
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
@@ -63,6 +79,54 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     setEditPassword("");
     setEditError("");
     setShowEditPwd(false);
+    const currentFolder = folders.find((f) => f.clients.some((c) => c.id === client.id));
+    setEditClientFolderId(currentFolder?.id ?? null);
+  }
+
+  async function createFolder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    setFolderLoading(true);
+    try {
+      const res = await fetch("/api/client-folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newFolderName.trim(), color: newFolderColor }),
+      });
+      const data = await res.json();
+      if (res.ok) { setFolders((prev) => [...prev, data]); setNewFolderName(""); setNewFolderColor(FOLDER_COLORS[0]); }
+    } finally { setFolderLoading(false); }
+  }
+
+  async function deleteFolder(folderId: string) {
+    await fetch(`/api/client-folders/${folderId}`, { method: "DELETE" });
+    setFolders((prev) => prev.filter((f) => f.id !== folderId));
+  }
+
+  async function saveClientFolder(clientId: string, folderId: string | null) {
+    // Remove from old folder
+    const oldFolder = folders.find((f) => f.clients.some((c) => c.id === clientId));
+    if (oldFolder) {
+      const newClientIds = oldFolder.clients.filter((c) => c.id !== clientId).map((c) => c.id);
+      await fetch(`/api/client-folders/${oldFolder.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientIds: newClientIds }),
+      });
+      setFolders((prev) => prev.map((f) => f.id === oldFolder.id ? { ...f, clients: f.clients.filter((c) => c.id !== clientId) } : f));
+    }
+    // Add to new folder
+    if (folderId) {
+      const newFolder = folders.find((f) => f.id === folderId);
+      if (newFolder) {
+        const newClientIds = [...newFolder.clients.map((c) => c.id), clientId];
+        await fetch(`/api/client-folders/${folderId}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clientIds: newClientIds }),
+        });
+        const client = clients.find((c) => c.id === clientId);
+        if (client) setFolders((prev) => prev.map((f) => f.id === folderId ? { ...f, clients: [...f.clients, { id: client.id, name: client.name }] } : f));
+      }
+    }
   }
 
   async function handleSaveEdit() {
@@ -76,6 +140,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setClients((prev) => prev.map((c) => c.id === editClient.id ? { ...c, name: data.name, email: data.email } : c));
+      if (editClientFolderId !== undefined) await saveClientFolder(editClient.id, editClientFolderId);
       setEditClient(null);
       router.refresh();
     } catch (e: any) { setEditError(e.message); }
@@ -244,6 +309,20 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                 </div>
               </div>
 
+              <div>
+                <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Pasta</label>
+                <select
+                  value={editClientFolderId ?? ""}
+                  onChange={(e) => setEditClientFolderId(e.target.value || null)}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] bg-white"
+                >
+                  <option value="">Sem pasta</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>{f.name}</option>
+                  ))}
+                </select>
+              </div>
+
               <div className="flex gap-2 pt-2">
                 <button onClick={handleSaveEdit} disabled={editLoading}
                   className="flex-1 flex items-center justify-center gap-2 font-bold py-2.5 rounded-lg disabled:opacity-50 transition-opacity hover:opacity-90"
@@ -260,6 +339,64 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
           </div>
         </div>
       )}
+
+      {/* Folder Manager */}
+      <div className="mt-8">
+        <button
+          onClick={() => setShowFolderManager((v) => !v)}
+          className="flex items-center gap-2 text-sm font-semibold text-[#1a0d2c] mb-3 hover:opacity-70 transition-opacity"
+        >
+          <Folder className="w-4 h-4" />
+          Gerenciar Pastas
+          <ChevronDown className={`w-4 h-4 transition-transform ${showFolderManager ? "rotate-180" : ""}`} />
+        </button>
+
+        {showFolderManager && (
+          <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5 space-y-4">
+            {/* Create folder form */}
+            <form onSubmit={createFolder} className="flex items-center gap-3 flex-wrap">
+              <input
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="Nome da pasta..."
+                className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] flex-1 min-w-[160px]"
+              />
+              <div className="flex items-center gap-1.5">
+                {FOLDER_COLORS.map((c) => (
+                  <button key={c} type="button" onClick={() => setNewFolderColor(c)}
+                    className="w-5 h-5 rounded-full border-2 transition-transform hover:scale-110"
+                    style={{ background: c, borderColor: newFolderColor === c ? "#1a0d2c" : "transparent" }}
+                  />
+                ))}
+              </div>
+              <button type="submit" disabled={folderLoading || !newFolderName.trim()}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold disabled:opacity-40 transition-opacity hover:opacity-80"
+                style={{ background: "#e67efa", color: "#1a0d2c" }}>
+                <FolderPlus className="w-4 h-4" /> Criar
+              </button>
+            </form>
+
+            {/* Folder list */}
+            {folders.length === 0 ? (
+              <p className="text-sm text-slate-400">Nenhuma pasta criada ainda.</p>
+            ) : (
+              <div className="space-y-2">
+                {folders.map((folder) => (
+                  <div key={folder.id} className="flex items-center gap-3 py-2 border-b border-slate-50 last:border-0">
+                    <span className="w-3 h-3 rounded-sm flex-shrink-0" style={{ background: folder.color }} />
+                    <span className="text-sm font-medium text-[#1a0d2c] flex-1">{folder.name}</span>
+                    <span className="text-xs text-slate-400">{folder.clients.length} cliente{folder.clients.length !== 1 ? "s" : ""}</span>
+                    <button onClick={() => deleteFolder(folder.id)}
+                      className="p-1 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Delete Confirm Modal */}
       {deleteId && (

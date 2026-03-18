@@ -10,7 +10,9 @@ interface GroupHeaderProps {
   taskCount: number;
   pendingCount: number;
   collapsed: boolean;
+  selectState: "none" | "some" | "all";
   onToggle: () => void;
+  onSelectAll: (checked: boolean) => void;
   onRename: (name: string) => void;
   onDelete: () => void;
   onColorChange: (color: string) => void;
@@ -18,9 +20,17 @@ interface GroupHeaderProps {
 }
 
 export function GroupHeader({
-  group, taskCount, pendingCount, collapsed, onToggle,
-  onRename, onDelete, onColorChange, dragHandleProps,
+  group, taskCount, pendingCount, collapsed, selectState,
+  onToggle, onSelectAll, onRename, onDelete, onColorChange, dragHandleProps,
 }: GroupHeaderProps) {
+  const checkboxRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (checkboxRef.current) {
+      checkboxRef.current.indeterminate = selectState === "some";
+      checkboxRef.current.checked = selectState === "all";
+    }
+  }, [selectState]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const [colorOpen, setColorOpen] = useState(false);
@@ -60,6 +70,16 @@ export function GroupHeader({
   return (
     <div className="flex items-center gap-2 group/header"
       style={{ height: 40, borderLeft: `4px solid ${group.color}`, paddingLeft: 12, paddingRight: 12, background: COLOR.surface, borderBottom: `1px solid ${COLOR.border}` }}>
+
+      {/* Select all checkbox */}
+      <input
+        ref={checkboxRef}
+        type="checkbox"
+        onClick={e => e.stopPropagation()}
+        onChange={e => onSelectAll(e.target.checked)}
+        className="flex-shrink-0 rounded cursor-pointer"
+        style={{ width: 14, height: 14, accentColor: COLOR.blue }}
+      />
 
       {/* Drag handle */}
       <div {...dragHandleProps} className="opacity-0 group-hover/header:opacity-100 cursor-grab active:cursor-grabbing transition-opacity flex-shrink-0">

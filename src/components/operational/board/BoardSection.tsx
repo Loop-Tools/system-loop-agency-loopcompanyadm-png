@@ -47,6 +47,14 @@ export function BoardSection({
 
   const pendingCount = tasks.filter(t => t.status !== "DONE" && t.status !== "FINALIZADO").length;
 
+  const selectedInGroup = tasks.filter(t => selectedTaskIds.has(t.id)).length;
+  const selectState: "none" | "some" | "all" =
+    tasks.length === 0 ? "none" : selectedInGroup === 0 ? "none" : selectedInGroup === tasks.length ? "all" : "some";
+
+  function handleSelectAll(checked: boolean) {
+    tasks.forEach(t => onSelect(t.id, checked));
+  }
+
   async function handleRename(name: string) {
     const res = await fetch(`/api/task-groups/${group.id}`, {
       method: "PUT",
@@ -92,7 +100,9 @@ export function BoardSection({
         taskCount={tasks.length}
         pendingCount={pendingCount}
         collapsed={collapsed}
+        selectState={selectState}
         onToggle={() => setCollapsed(v => !v)}
+        onSelectAll={handleSelectAll}
         onRename={handleRename}
         onDelete={handleDelete}
         onColorChange={handleColorChange}
