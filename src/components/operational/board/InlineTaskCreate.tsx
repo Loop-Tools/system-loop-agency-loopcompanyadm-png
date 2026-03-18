@@ -108,7 +108,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }:
       {/* Pessoa */}
       <div className="flex items-center justify-center px-1 border-r" style={{ borderColor: COLOR.border }}>
         <PersonCell
-          value={null}
+          value={internalUsers.find(u => u.id === collaboratorId) ?? null}
           options={internalUsers}
           onChange={id => setCollaboratorId(id)}
           size={26}
@@ -128,7 +128,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }:
       {/* Revisor */}
       <div className="flex items-center justify-center px-1 border-r" style={{ borderColor: COLOR.border }}>
         <PersonCell
-          value={null}
+          value={internalUsers.find(u => u.id === reviewerId) ?? null}
           options={internalUsers}
           onChange={id => setReviewerId(id)}
           placeholder="Revisor"
