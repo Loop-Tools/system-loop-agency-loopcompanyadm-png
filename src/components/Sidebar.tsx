@@ -74,12 +74,12 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
 
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/dashboard/content", label: "Conteúdos", icon: FileText },
-    { href: "/dashboard/insights", label: "Insights", icon: BarChart2 },
+    ...(!isCollaborator ? [{ href: "/dashboard/content", label: "Conteúdos", icon: FileText }] : []),
+    ...(!isCollaborator ? [{ href: "/dashboard/insights", label: "Insights", icon: BarChart2 }] : []),
     ...(isCollaborator
       ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
       : []),
-    ...(isInternal ? [{ href: "/dashboard/integrations", label: "Integrações", icon: Link2 }] : []),
+    ...(isAdmin ? [{ href: "/dashboard/integrations", label: "Integrações", icon: Link2 }] : []),
     ...(isAdmin
       ? [
           { href: "/dashboard/admin", label: "Clientes", icon: Users },

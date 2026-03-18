@@ -11,8 +11,9 @@ export default async function ContentPage() {
   if (!session?.user) redirect("/login");
 
   const role = (session.user as any).role as string;
+  if (role === "COLLABORATOR") redirect("/dashboard");
   const isAdmin = role === "ADMIN" || role === "DIRECTOR";
-  const isCollaborator = role === "COLLABORATOR";
+  const isCollaborator = false;
   const isInternal = isAdmin || isCollaborator;
 
   let assignedClientIds: string[] = [];
