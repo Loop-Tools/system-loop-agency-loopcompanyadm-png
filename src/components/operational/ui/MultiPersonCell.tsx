@@ -107,22 +107,40 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
             <span style={{ fontSize: 12 }}>+</span>
           </div>
         ) : (
-          <div className="flex items-center" style={{ paddingRight: pending.length > 1 ? OVERLAP * (pending.length - 1) : 0 }}>
-            {pending.map((person, i) => (
+          <div className="flex items-center">
+            {pending.slice(0, 2).map((person, i) => (
               <div
                 key={person.id}
                 style={{
                   marginLeft: i === 0 ? 0 : -OVERLAP,
-                  zIndex: value.length - i,
+                  zIndex: 3 - i,
                   position: "relative",
                   borderRadius: "50%",
                   border: "2px solid white",
+                  flexShrink: 0,
                 }}
               >
                 <Avatar name={person.name} avatar={person.avatar} size={size} />
               </div>
             ))}
-            {onChange && (
+            {pending.length > 2 ? (
+              <div
+                className="rounded-full flex items-center justify-center flex-shrink-0 font-semibold"
+                style={{
+                  width: size,
+                  height: size,
+                  marginLeft: -OVERLAP,
+                  background: COLOR.border,
+                  color: COLOR.secondaryText,
+                  fontSize: 10,
+                  border: "2px solid white",
+                  zIndex: 1,
+                  position: "relative",
+                }}
+              >
+                +{pending.length - 2}
+              </div>
+            ) : onChange && (
               <div
                 className="rounded-full border-2 border-dashed flex items-center justify-center flex-shrink-0"
                 style={{
