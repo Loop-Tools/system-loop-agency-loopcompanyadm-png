@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
+    "postinstall": "prisma generate",
     "start": "next start",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -16,6 +17,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@prisma/client": "^5.16.0",
     "@types/nodemailer": "^7.0.11",
+    "@vercel/blob": "^2.3.1",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
