@@ -100,7 +100,10 @@ export function AutomationView({ clientId, groups, internalUsers }: Props) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...form, clientId }),
         });
-        if (res.ok) setAutomations(prev => [...prev, await res.json()]);
+        if (res.ok) {
+          const created = await res.json();
+          setAutomations(prev => [...prev, created]);
+        }
       }
       setShowForm(false);
       setForm(EMPTY_FORM);
