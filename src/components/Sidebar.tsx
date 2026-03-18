@@ -80,7 +80,6 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
       ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
       : []),
     ...(isAdmin ? [{ href: "/dashboard/integrations", label: "Integrações", icon: Link2 }] : []),
-    ...(isAdmin ? [{ href: "/dashboard/tasks", label: "Tarefas", icon: ListChecks }] : []),
     ...(isAdmin
       ? [
           { href: "/dashboard/admin", label: "Clientes", icon: Users },
@@ -148,10 +147,29 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
           );
         })}
 
-        {/* Divider before Operacional */}
+        {/* Divider before Tarefas + Operacional */}
         {isAdmin && (
           <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", margin: "6px 0" }} />
         )}
+
+        {/* Tarefas */}
+        {isAdmin && (() => {
+          const isActive = pathname === "/dashboard/tasks";
+          return (
+            <Link href="/dashboard/tasks" onClick={onClose}
+              title={collapsed ? "Tarefas" : undefined}
+              className={cn(
+                "flex items-center rounded-lg text-sm font-medium transition-all",
+                collapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2.5",
+                isActive ? "font-bold" : "hover:bg-white/10"
+              )}
+              style={isActive ? { background: "#e67efa", color: "#1a0d2c" } : { color: "rgba(255,255,255,0.55)" }}
+            >
+              <ListChecks className="w-4 h-4 flex-shrink-0" />
+              {!collapsed && "Tarefas"}
+            </Link>
+          );
+        })()}
 
         {/* Operacional — expandable, last item */}
         {isAdmin && (
