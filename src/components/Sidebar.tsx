@@ -6,7 +6,7 @@ import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2,
-  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks,
+  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks, FolderPlus, Check,
 } from "lucide-react";
 
 interface Props {
@@ -60,6 +60,31 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
   const [unfiledClients, setUnfiledClients] = useState<Client[]>([]);
   const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
   const [clientsLoading, setClientsLoading] = useState(false);
+  const [showNewFolder, setShowNewFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [savingFolder, setSavingFolder] = useState(false);
+
+  const FOLDER_COLORS_SIDEBAR = ["#579BFC", "#A25DDC", "#FDAB3D", "#E2445C", "#00C875", "#0086C0"];
+  const [newFolderColor, setNewFolderColor] = useState(FOLDER_COLORS_SIDEBAR[0]);
+
+  async function handleCreateFolder() {
+    if (!newFolderName.trim() || savingFolder) return;
+    setSavingFolder(true);
+    try {
+      const res = await fetch("/api/client-folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newFolderName.trim(), color: newFolderColor }),
+      });
+      if (res.ok) {
+        const folder = await res.json();
+        setFolders((prev) => [...prev, folder]);
+        setNewFolderName("");
+        setNewFolderColor(FOLDER_COLORS_SIDEBAR[0]);
+        setShowNewFolder(false);
+      }
+    } finally { setSavingFolder(false); }
+  }
 
   useEffect(() => {
     if (isOnOperational) setOperationalOpen(true);
@@ -213,8 +238,6 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
               <div className="ml-3 border-l pl-3 space-y-0.5" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
                 {clientsLoading ? (
                   <p className="text-xs px-3 py-1" style={{ color: "rgba(255,255,255,0.25)" }}>...</p>
-                ) : folders.length === 0 && unfiledClients.length === 0 ? (
-                  <p className="text-xs px-3 py-1" style={{ color: "rgba(255,255,255,0.25)" }}>Sem clientes</p>
                 ) : (
                   <>
                     {/* Folders */}
@@ -271,6 +294,48 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
                         </Link>
                       );
                     })}
+
+                    {/* New folder inline */}
+                    {showNewFolder ? (
+                      <div className="px-1 py-1.5 space-y-1.5">
+                        <input
+                          autoFocus
+                          value={newFolderName}
+                          onChange={(e) => setNewFolderName(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter") handleCreateFolder(); if (e.key === "Escape") { setShowNewFolder(false); setNewFolderName(""); } }}
+                          placeholder="Nome da pasta..."
+                          className="w-full rounded px-2 py-1 text-xs focus:outline-none"
+                          style={{ background: "rgba(255,255,255,0.1)", color: "white", border: "1px solid rgba(255,255,255,0.2)" }}
+                        />
+                        <div className="flex items-center gap-1.5">
+                          {FOLDER_COLORS_SIDEBAR.map((c) => (
+                            <button key={c} type="button" onClick={() => setNewFolderColor(c)}
+                              className="w-3.5 h-3.5 rounded-full border transition-transform hover:scale-110 flex-shrink-0"
+                              style={{ background: c, borderColor: newFolderColor === c ? "white" : "transparent" }}
+                            />
+                          ))}
+                          <div className="flex-1" />
+                          <button onClick={handleCreateFolder} disabled={savingFolder || !newFolderName.trim()}
+                            className="p-0.5 rounded disabled:opacity-40"
+                            style={{ color: "#00C875" }}>
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button onClick={() => { setShowNewFolder(false); setNewFolderName(""); }}
+                            className="p-0.5 rounded" style={{ color: "rgba(255,255,255,0.4)" }}>
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setShowNewFolder(true)}
+                        className="w-full flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all hover:bg-white/10 mt-0.5"
+                        style={{ color: "rgba(255,255,255,0.35)" }}
+                      >
+                        <FolderPlus className="w-3 h-3 flex-shrink-0" />
+                        Nova pasta
+                      </button>
+                    )}
                   </>
                 )}
               </div>
