@@ -17,8 +17,15 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  // Local pending selection — updated instantly, synced to API on close
+  const [pending, setPending] = useState<Person[]>(value);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Keep pending in sync when value changes externally (e.g. bulk assign)
+  useEffect(() => {
+    if (!open) setPending(value);
+  }, [value, open]);
 
   function calcPos() {
     if (!buttonRef.current) return null;
@@ -26,10 +33,26 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
     return { top: r.bottom + 4, left: r.left };
   }
 
+  function close() {
+    setOpen(false);
+    setSearch("");
+    // Only fire API call if selection actually changed
+    const pendingIds = pending.map(p => p.id).sort().join(",");
+    const valueIds = value.map(p => p.id).sort().join(",");
+    if (pendingIds !== valueIds) {
+      onChange?.(pending.map(p => p.id));
+    }
+  }
+
   function handleToggle() {
     if (!onChange) return;
-    if (!open) setPos(calcPos());
-    setOpen(v => !v);
+    if (!open) {
+      setPending(value);
+      setPos(calcPos());
+      setOpen(true);
+    } else {
+      close();
+    }
   }
 
   useEffect(() => {
@@ -39,12 +62,11 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
         buttonRef.current?.contains(e.target as Node) ||
         dropdownRef.current?.contains(e.target as Node)
       ) return;
-      setOpen(false);
-      setSearch("");
+      close();
     }
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  }, [open, pending, value]);
 
   useEffect(() => {
     if (!open) return;
@@ -59,11 +81,10 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
 
   function toggle(person: Person) {
     if (!onChange) return;
-    const isSelected = value.some(v => v.id === person.id);
-    const newIds = isSelected
-      ? value.filter(v => v.id !== person.id).map(v => v.id)
-      : [...value.map(v => v.id), person.id];
-    onChange(newIds);
+    setPending(prev => {
+      const isSelected = prev.some(v => v.id === person.id);
+      return isSelected ? prev.filter(v => v.id !== person.id) : [...prev, person];
+    });
   }
 
   const filtered = options.filter(p => !search || p.name.toLowerCase().includes(search.toLowerCase()));
@@ -78,7 +99,7 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
         className="flex items-center px-1 rounded transition-all duration-150 hover:bg-slate-50 active:scale-95"
         style={{ cursor: onChange ? "pointer" : "default" }}
       >
-        {value.length === 0 ? (
+        {pending.length === 0 ? (
           <div
             className="rounded-full border-2 border-dashed flex items-center justify-center"
             style={{ width: size, height: size, borderColor: COLOR.placeholder, color: COLOR.placeholder }}
@@ -86,8 +107,8 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
             <span style={{ fontSize: 12 }}>+</span>
           </div>
         ) : (
-          <div className="flex items-center" style={{ paddingRight: value.length > 1 ? OVERLAP * (value.length - 1) : 0 }}>
-            {value.map((person, i) => (
+          <div className="flex items-center" style={{ paddingRight: pending.length > 1 ? OVERLAP * (pending.length - 1) : 0 }}>
+            {pending.map((person, i) => (
               <div
                 key={person.id}
                 style={{
@@ -143,7 +164,7 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
           </div>
           <div className="py-1 max-h-52 overflow-y-auto">
             {filtered.map(p => {
-              const isSelected = value.some(v => v.id === p.id);
+              const isSelected = pending.some(v => v.id === p.id);
               return (
                 <button
                   key={p.id}
@@ -165,11 +186,11 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
             {filtered.length === 0 && (
               <p className="px-3 py-2 text-xs" style={{ color: COLOR.secondaryText }}>Nenhum resultado</p>
             )}
-            {value.length > 0 && (
+            {pending.length > 0 && (
               <>
                 <div style={{ borderTop: `1px solid ${COLOR.border}`, margin: "4px 0" }} />
                 <button
-                  onClick={() => { onChange?.([]); setOpen(false); setSearch(""); }}
+                  onClick={() => { setPending([]); onChange?.([]); setOpen(false); setSearch(""); }}
                   className="w-full flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-red-50 text-left"
                   style={{ fontSize: 13, color: COLOR.danger }}
                 >
