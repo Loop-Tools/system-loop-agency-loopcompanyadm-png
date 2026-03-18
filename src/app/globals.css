@@ -1,3 +1,59 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ─── Hide scrollbar while keeping scroll functionality ─── */
+.scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+/* ─── Liquid Glass · Animation System ─── */
+
+@keyframes liq-dropdown {
+  from { opacity: 0; transform: scale(0.93) translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes liq-modal {
+  from { opacity: 0; transform: scale(0.95) translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes liq-backdrop {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Dropdown — spring with slight bounce */
+.liq-dropdown {
+  animation: liq-dropdown 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transform-origin: top left;
+}
+
+/* Modal — smooth expo-out, forwards only (no backwards fill to avoid transform containing-block side-effect) */
+.liq-modal {
+  animation: liq-modal 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Backdrop */
+.liq-backdrop {
+  animation: liq-backdrop 200ms ease-out both;
+}
+
+/* Shared glass surface */
+.liq-surface {
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(24px) saturate(1.8);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  border: 1px solid rgba(230, 233, 239, 0.7);
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.10),
+    0  6px 16px rgba(0, 0, 0, 0.06),
+    0  0   0  1px rgba(0, 0, 0, 0.03);
+  border-radius: 16px;
+  overflow: hidden;
+}

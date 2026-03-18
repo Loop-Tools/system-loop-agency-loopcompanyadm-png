@@ -1,18 +1,26 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { isAdminLevel } from "@/lib/roles";
 import OperationalCalendar from "@/components/OperationalCalendar";
 
 export default async function OperationalCalendarPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if ((session.user as any).role !== "ADMIN") redirect("/dashboard");
+  if (!isAdminLevel((session.user as any).role)) redirect("/dashboard");
 
-  const clients = await prisma.user.findMany({
-    where: { role: "CLIENT" },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
+  const [clients, internalUsers] = await Promise.all([
+    prisma.user.findMany({
+      where: { role: "CLIENT" },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.user.findMany({
+      where: { role: { in: ["ADMIN", "DIRECTOR", "COLLABORATOR"] } },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   const contents = await prisma.content.findMany({
     select: {
@@ -37,7 +45,7 @@ export default async function OperationalCalendarPage() {
         <h1 className="text-2xl font-bold" style={{ color: "#1a0d2c" }}>Calendário Operacional</h1>
         <p className="text-slate-500 text-sm mt-1">Visão geral de conteúdos e tarefas de todos os clientes</p>
       </div>
-      <OperationalCalendar clients={clients} contents={contents as any} tasks={tasks as any} />
+      <OperationalCalendar clients={clients} contents={contents as any} tasks={tasks as any} internalUsers={internalUsers} />
     </div>
   );
 }

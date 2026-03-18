@@ -8,7 +8,7 @@ export default async function InsightsPage() {
   if (!session?.user) redirect("/login");
 
   const role = (session.user as any).role as string;
-  const isAdmin = role === "ADMIN";
+  const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isCollaborator = role === "COLLABORATOR";
   const isInternal = isAdmin || isCollaborator;
 

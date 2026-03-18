@@ -11,7 +11,7 @@ export default async function ContentPage() {
   if (!session?.user) redirect("/login");
 
   const role = (session.user as any).role as string;
-  const isAdmin = role === "ADMIN";
+  const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isCollaborator = role === "COLLABORATOR";
   const isInternal = isAdmin || isCollaborator;
 
@@ -24,10 +24,13 @@ export default async function ContentPage() {
     assignedClientIds = assignments.map((a) => a.clientId);
   }
 
+  // Statuses visible to the client: only after reviewer approves (CLIENT_REVIEW onwards)
+  const CLIENT_VISIBLE_STATUSES = ["CLIENT_REVIEW", "CLIENT_APPROVED", "APPROVED", "SCHEDULED", "PUBLISHED", "REJECTED"];
+
   let where: any = {};
   if (isAdmin) { where = {}; }
   else if (isCollaborator) { where = assignedClientIds.length > 0 ? { userId: { in: assignedClientIds } } : { id: "none" }; }
-  else { where = { userId: session.user.id! }; }
+  else { where = { userId: session.user.id!, status: { in: CLIENT_VISIBLE_STATUSES } }; }
 
   const contents = await prisma.content.findMany({
     where,

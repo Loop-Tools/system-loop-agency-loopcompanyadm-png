@@ -1,14 +1,21 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, UserCheck, Loader2, X } from "lucide-react";
+import { Plus, Trash2, UserCheck, Loader2, X, AlertTriangle } from "lucide-react";
 
 interface Client { id: string; name: string; }
 interface Collaborator {
-  id: string; name: string; email: string; createdAt: string;
+  id: string; name: string; email: string; role: string; createdAt: string;
   collaboratorOf: { client: Client }[];
 }
 interface Props { collaborators: Collaborator[]; clients: Client[]; }
+
+const ROLE_LABELS: Record<string, string> = { ADMIN: "Admin", DIRECTOR: "Diretor", COLLABORATOR: "Colaborador" };
+const ROLE_COLORS: Record<string, string> = {
+  ADMIN: "bg-red-100 text-red-700",
+  DIRECTOR: "bg-blue-100 text-blue-700",
+  COLLABORATOR: "bg-[#1a0d2c]/10 text-[#1a0d2c]",
+};
 
 export default function CollaboratorsClient({ collaborators: initial, clients }: Props) {
   const router = useRouter();
@@ -16,9 +23,11 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [assigning, setAssigning] = useState<string | null>(null); // collaboratorId
+  const [assigning, setAssigning] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<Collaborator | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", role: "COLLABORATOR" });
 
   async function createCollaborator(e: React.FormEvent) {
     e.preventDefault();
@@ -27,13 +36,13 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
       const res = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, role: "COLLABORATOR" }),
+        body: JSON.stringify(form),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       router.refresh();
       setShowForm(false);
-      setForm({ name: "", email: "", password: "" });
+      setForm({ name: "", email: "", password: "", role: "COLLABORATOR" });
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -58,6 +67,21 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ collaboratorId, clientId }),
     });
+  }
+
+  async function deleteCollaborator() {
+    if (!deleteConfirm) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/users/${deleteConfirm.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Erro ao eliminar");
+      setCollaborators((prev) => prev.filter((c) => c.id !== deleteConfirm.id));
+      setDeleteConfirm(null);
+    } catch {
+      alert("Erro ao eliminar colaborador");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function removeClient(collaboratorId: string, clientId: string) {
@@ -100,7 +124,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-600 px-3 py-2 rounded-lg text-sm mb-4">{error}</div>
           )}
-          <form onSubmit={createCollaborator} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <form onSubmit={createCollaborator} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <input
               required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder="Nome" className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
@@ -113,11 +137,19 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
               required type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
               placeholder="Senha" className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
             />
-            <div className="md:col-span-3">
+            <select
+              value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+              className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] bg-white text-[#1a0d2c]"
+            >
+              <option value="COLLABORATOR">Colaborador</option>
+              <option value="DIRECTOR">Diretor</option>
+              <option value="ADMIN">Admin</option>
+            </select>
+            <div className="md:col-span-2">
               <button type="submit" disabled={loading}
                 className="flex items-center gap-2 bg-[#1a0d2c] hover:opacity-90 text-white font-semibold px-5 py-2 rounded-lg text-sm transition-opacity disabled:opacity-50">
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                Criar Colaborador
+                Criar Membro
               </button>
             </div>
           </form>
@@ -143,9 +175,18 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
                     <p className="font-semibold text-[#1a0d2c]">{collab.name}</p>
                     <p className="text-sm text-slate-500">{collab.email}</p>
                   </div>
-                  <span className="text-xs bg-[#1a0d2c]/10 text-[#1a0d2c] px-2 py-0.5 rounded-full font-medium">
-                    Colaborador
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[collab.role] ?? ROLE_COLORS.COLLABORATOR}`}>
+                      {ROLE_LABELS[collab.role] ?? collab.role}
+                    </span>
+                    <button
+                      onClick={() => setDeleteConfirm(collab)}
+                      className="p-1.5 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                      title="Eliminar colaborador"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Assigned clients */}
@@ -197,6 +238,45 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Delete confirmation modal */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                <AlertTriangle className="w-5 h-5 text-red-500" />
+              </div>
+              <div>
+                <h2 className="font-semibold text-[#1a0d2c]">Eliminar colaborador</h2>
+                <p className="text-sm text-slate-500">Esta ação não pode ser desfeita</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mb-1">
+              Tem certeza que deseja eliminar o colaborador:
+            </p>
+            <p className="text-sm font-semibold text-[#1a0d2c] mb-5">
+              {deleteConfirm.name} ({deleteConfirm.email})
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={deleteCollaborator}
+                disabled={deleting}
+                className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-50"
+              >
+                {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                Eliminar
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

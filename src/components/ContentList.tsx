@@ -22,10 +22,16 @@ interface Content {
 interface Client { id: string; name: string; }
 interface Props { contents: Content[]; isAdmin: boolean; isCollaborator?: boolean; clients: Client[]; }
 
-const STATUS_OPTS = [
+const STATUS_OPTS_INTERNAL = [
   { value: "ALL", label: "Todos" }, { value: "PENDING", label: "Em análise" },
   { value: "APPROVED", label: "Aprovados" }, { value: "SCHEDULED", label: "Programados" },
   { value: "PUBLISHED", label: "Publicados" }, { value: "REJECTED", label: "Reprovados" },
+];
+
+const STATUS_OPTS_CLIENT = [
+  { value: "ALL", label: "Todos" }, { value: "CLIENT_REVIEW", label: "Em análise" },
+  { value: "CLIENT_APPROVED", label: "Aprovados" }, { value: "SCHEDULED", label: "Programados" },
+  { value: "PUBLISHED", label: "Publicados" }, { value: "REJECTED", label: "Não aprovados" },
 ];
 
 const STATUS_DOT: Record<string, string> = {
@@ -34,6 +40,9 @@ const STATUS_DOT: Record<string, string> = {
   SCHEDULED: "#3b82f6",
   PUBLISHED: "#8b5cf6",
   REJECTED: "#ef4444",
+  CLIENT_REVIEW: "#8b5cf6",
+  CLIENT_APPROVED: "#10b981",
+  CLIENT_REJECTED: "#ef4444",
 };
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -244,6 +253,13 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
   const [search, setSearch] = useState("");
   const [view, setView] = useState<"list" | "calendar">("list");
 
+  // Refresh when user returns to this tab so statuses are always up-to-date
+  useEffect(() => {
+    function onVisible() { if (!document.hidden) router.refresh(); }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [router]);
+
   // 3-dot menu state
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -366,7 +382,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
           className="px-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none bg-white">
-          {STATUS_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {(isInternal ? STATUS_OPTS_INTERNAL : STATUS_OPTS_CLIENT).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
 
         <div className="flex rounded-lg border border-slate-200 overflow-hidden bg-white flex-shrink-0">

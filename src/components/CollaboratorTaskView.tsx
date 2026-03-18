@@ -1,19 +1,19 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
-import { format, differenceInHours } from "date-fns";
+import { useState, useEffect } from "react";
+import { format, differenceInHours, startOfMonth, endOfMonth, eachDayOfInterval,
+  addMonths, subMonths, isSameDay, parseISO, startOfDay, endOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
-  Check, ChevronDown, ChevronRight, Upload, Loader2, Send,
-  CalendarDays, MapPin, Video, FileText, AlertCircle, Clock, ExternalLink,
+  Loader2, AlertCircle, FileText, ExternalLink,
+  ChevronDown, ChevronRight, ChevronLeft, Filter, X,
+  LayoutList, Trello, CalendarDays, GanttChartSquare,
 } from "lucide-react";
 import Link from "next/link";
+import { StatusPill } from "@/components/operational/ui/StatusPill";
+import { TaskDetailSlideOver } from "@/components/operational/TaskDetailSlideOver";
+import type { Task as OpTask, Person } from "@/components/operational/types";
 
-const TASK_TYPES: Record<string, string> = {
-  GRAVACAO: "Gravação", EDICAO_VIDEO: "Edição de Vídeo", BLOG: "Blog",
-  DESIGN: "Design", COPY: "Copy", SOCIAL_MEDIA: "Social Media", OUTRO: "Outro",
-};
-
-interface TaskComment { id: string; text: string; createdAt: string; user: { id: string; name: string }; }
+// ─── Types ────────────────────────────────────────────────────────────────────
 interface Task {
   id: string; clientId: string; collaboratorId: string | null; contentId: string | null;
   title: string; type: string; status: string;
@@ -23,299 +23,334 @@ interface Task {
   client: { id: string; name: string };
   collaborator: { id: string; name: string } | null;
   content: { id: string; title: string; status: string; scheduledAt: string | null } | null;
-  taskComments: TaskComment[];
-  // computed
-  urgency?: "LOW" | "MEDIUM" | "HIGH" | null;
-  deadline?: Date | null;
+  taskComments: any[];
 }
 
-function calcUrgency(scheduledAt: string | null): "LOW" | "MEDIUM" | "HIGH" | null {
-  if (!scheduledAt) return null;
+type ViewMode = "list" | "kanban" | "calendar" | "timeline";
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const TASK_TYPES: Record<string, string> = {
+  GRAVACAO: "Gravação", EDICAO_VIDEO: "Edição de Vídeo", BLOG: "Blog",
+  DESIGN: "Design", COPY: "Copy", SOCIAL_MEDIA: "Social Media", OUTRO: "Outro",
+};
+const TYPE_COLORS: Record<string, string> = {
+  GRAVACAO: "#8b5cf6", EDICAO_VIDEO: "#3b82f6", BLOG: "#f59e0b",
+  DESIGN: "#ec4899", COPY: "#14b8a6", SOCIAL_MEDIA: "#f97316", OUTRO: "#94a3b8",
+};
+const URGENCY_BORDER: Record<string, string> = { HIGH: "#ef4444", MEDIUM: "#f59e0b", LOW: "#22c55e" };
+const TASK_STATUS_COLORS: Record<string, string> = {
+  PENDING: "#94a3b8", IN_PROGRESS: "#3b82f6", IN_REVIEW: "#8b5cf6",
+  DONE: "#22c55e", FINALIZADO: "#16a34a", BLOCKED: "#ef4444",
+};
+const KANBAN_COLS = [
+  { key: "PENDING", label: "Pendente", bg: "#f1f5f9" },
+  { key: "IN_PROGRESS", label: "Em andamento", bg: "#eff6ff" },
+  { key: "IN_REVIEW", label: "Em revisão", bg: "#f5f3ff" },
+  { key: "DONE", label: "Concluído", bg: "#f0fdf4" },
+];
+
+function calcUrgency(scheduledAt: string | null, status: string): "HIGH" | "MEDIUM" | "LOW" | null {
+  if (!scheduledAt || status === "DONE" || status === "FINALIZADO") return null;
   const hours = differenceInHours(new Date(scheduledAt), new Date());
   if (hours <= 24) return "HIGH";
   if (hours <= 48) return "MEDIUM";
   return "LOW";
 }
 
-function calcDeadline(scheduledAt: string | null): Date | null {
-  if (!scheduledAt) return null;
-  const d = new Date(scheduledAt);
-  d.setDate(d.getDate() - 1);
-  return d;
-}
+const COLS = "minmax(200px,1fr) 110px 130px 95px 120px";
+const HEADERS = ["Elemento", "Tipo", "Status", "Data Entrega", "Conteúdo"];
 
-const URGENCY_CONFIG = {
-  HIGH: { label: "Urgente", color: "text-red-700", bg: "bg-red-100", border: "border-red-200" },
-  MEDIUM: { label: "Médio", color: "text-amber-700", bg: "bg-amber-100", border: "border-amber-200" },
-  LOW: { label: "Normal", color: "text-green-700", bg: "bg-green-100", border: "border-green-200" },
-};
+// ─── TaskRow (List view) ──────────────────────────────────────────────────────
+function TaskRow({ task, onUpdate, onOpenDetail }: { task: Task; onUpdate: (t: Task) => void; onOpenDetail: (t: Task) => void }) {
+  const urgency = calcUrgency(task.content?.scheduledAt ?? null, task.status);
+  const borderColor = urgency ? URGENCY_BORDER[urgency] : "transparent";
+  const isDone = task.status === "DONE" || task.status === "FINALIZADO";
 
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Pendente", IN_PROGRESS: "Em andamento", DONE: "Concluída",
-};
-
-function TaskCard({ task, onUpdate }: { task: Task; onUpdate: (t: Task) => void }) {
-  const [expanded, setExpanded] = useState(false);
-  const [commentText, setCommentText] = useState("");
-  const [sendingComment, setSendingComment] = useState(false);
-  const [comments, setComments] = useState<TaskComment[]>(task.taskComments);
-  const [uploading, setUploading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const videoRef = useRef<HTMLInputElement>(null);
-
-  const urgency = task.content?.scheduledAt && task.status !== "DONE"
-    ? calcUrgency(task.content.scheduledAt)
-    : null;
-  const deadline = task.content?.scheduledAt ? calcDeadline(task.content.scheduledAt) : null;
-  const uConfig = urgency ? URGENCY_CONFIG[urgency] : null;
-
-  async function handleStatusToggle() {
-    const next = task.status === "DONE" ? "PENDING" : task.status === "PENDING" ? "IN_PROGRESS" : "DONE";
+  async function handleStatusChange(newStatus: string) {
     const res = await fetch(`/api/tasks/${task.id}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: next }),
+      body: JSON.stringify({ status: newStatus }),
     });
-    if (res.ok) onUpdate(await res.json());
+    if (res.ok) onUpdate({ ...task, status: newStatus });
   }
-
-  async function handleVideoUpload(file: File) {
-    if (!task.contentId) return;
-    setUploading(true);
-    const fd = new FormData(); fd.append("file", file);
-    try {
-      const uploadRes = await fetch("/api/upload", { method: "POST", body: fd });
-      const uploadData = await uploadRes.json();
-      if (!uploadRes.ok) throw new Error(uploadData.error);
-
-      // Get existing mediaFiles, append new video
-      const contentRes = await fetch(`/api/content/${task.contentId}`);
-      const content = await contentRes.json();
-      const existing = JSON.parse(content.mediaFiles || "[]");
-      const updated = [...existing, { url: uploadData.url, label: "Vídeo" }];
-
-      await fetch(`/api/content/${task.contentId}`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mediaFiles: JSON.stringify(updated), mediaUrl: updated[0]?.url }),
-      });
-    } finally { setUploading(false); }
-  }
-
-  async function handleSubmitForReview() {
-    if (!task.contentId) return;
-    setSubmitting(true);
-    try {
-      const res = await fetch(`/api/content/${task.contentId}/submit-for-review`, { method: "POST" });
-      if (res.ok) {
-        // Update local task status
-        const updated = { ...task, status: "IN_PROGRESS" };
-        onUpdate(updated as Task);
-      }
-    } finally { setSubmitting(false); }
-  }
-
-  async function handleAddComment() {
-    if (!commentText.trim()) return;
-    setSendingComment(true);
-    try {
-      const res = await fetch(`/api/tasks/${task.id}/comment`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: commentText }),
-      });
-      if (res.ok) { const c = await res.json(); setComments((p) => [...p, c]); setCommentText(""); }
-    } finally { setSendingComment(false); }
-  }
-
-  const isVideoEdit = task.type === "EDICAO_VIDEO";
-  const canSubmit = isVideoEdit && task.contentId &&
-    task.content?.status !== "ADMIN_REVIEW" && task.content?.status !== "CLIENT_REVIEW";
 
   return (
-    <div className={`bg-white rounded-xl border mb-3 overflow-hidden ${uConfig ? uConfig.border : "border-slate-100"}`}>
-      {/* Urgency banner */}
-      {urgency && urgency !== "LOW" && (
-        <div className={`px-4 py-1.5 flex items-center gap-2 text-xs font-semibold ${uConfig!.bg} ${uConfig!.color}`}>
-          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-          {uConfig!.label} — prazo de entrega:{" "}
-          {deadline ? format(deadline, "dd 'de' MMMM 'às' HH:mm", { locale: ptBR }) : "o mais breve possível"}
+    <div
+      className="border-b last:border-b-0 transition-colors hover:bg-slate-50 cursor-pointer"
+      style={{ borderLeftWidth: 3, borderLeftColor: borderColor, borderBottomColor: "#E6E9EF" }}
+    >
+      <div
+        className="grid items-center select-none"
+        style={{ gridTemplateColumns: COLS, minHeight: 40 }}
+        onClick={() => onOpenDetail(task)}
+      >
+        <div className="flex items-center gap-2 px-3 py-2 min-w-0">
+          <span className="text-sm font-medium text-slate-700 truncate"
+            style={{ textDecoration: isDone ? "line-through" : "none", opacity: isDone ? 0.5 : 1 }}>
+            {task.title}
+          </span>
+          {urgency === "HIGH" && <span className="text-[10px] font-bold bg-red-100 text-red-700 px-1.5 rounded flex-shrink-0">URGENTE</span>}
+          {urgency === "MEDIUM" && <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-1.5 rounded flex-shrink-0">Médio</span>}
         </div>
+        <div className="px-2 py-2 flex items-center" onClick={e => e.stopPropagation()}>
+          <span className="text-xs font-medium px-2 py-0.5 rounded-full"
+            style={{ background: `${TYPE_COLORS[task.type] ?? "#94a3b8"}20`, color: TYPE_COLORS[task.type] ?? "#94a3b8" }}>
+            {TASK_TYPES[task.type] ?? task.type}
+          </span>
+        </div>
+        <div className="px-2 py-1" onClick={e => e.stopPropagation()}>
+          <StatusPill status={task.status} onChange={handleStatusChange} />
+        </div>
+        <div className="px-2 py-2 text-xs text-slate-500">
+          {task.endDate ? format(new Date(task.endDate), "dd/MM/yy", { locale: ptBR }) : "—"}
+        </div>
+        <div className="px-2 py-2" onClick={e => e.stopPropagation()}>
+          {task.content ? (
+            <Link href={`/dashboard/content/${task.content.id}`}
+              className="flex items-center gap-1 text-xs text-[#e67efa] hover:underline truncate">
+              <FileText className="w-3 h-3 flex-shrink-0" />
+              <span className="truncate">{task.content.title}</span>
+              <ExternalLink className="w-2.5 h-2.5 flex-shrink-0" />
+            </Link>
+          ) : <span className="text-xs text-slate-300">—</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Client Group (List view) ─────────────────────────────────────────────────
+function ClientGroup({ clientName, tasks, onUpdate, onOpenDetail }: {
+  clientName: string; tasks: Task[]; onUpdate: (t: Task) => void; onOpenDetail: (t: Task) => void;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const done = tasks.filter(t => t.status === "DONE" || t.status === "FINALIZADO").length;
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden mb-4">
+      <div className="flex items-center gap-3 px-4 py-3 cursor-pointer select-none border-b border-slate-100 hover:bg-slate-50 transition-colors"
+        onClick={() => setCollapsed(v => !v)}>
+        {collapsed ? <ChevronRight className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+        <span className="font-semibold text-[#1a0d2c] text-sm">{clientName}</span>
+        <span className="text-xs text-slate-400 font-medium">
+          {tasks.length} tarefa{tasks.length !== 1 ? "s" : ""}
+          {done > 0 && ` · ${done} concluída${done !== 1 ? "s" : ""}`}
+        </span>
+      </div>
+      {!collapsed && (
+        <>
+          <div className="grid border-b border-slate-100 bg-slate-50/80" style={{ gridTemplateColumns: COLS }}>
+            {HEADERS.map((h) => (
+              <div key={h} className="px-3 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wide">{h}</div>
+            ))}
+          </div>
+          <div>
+            {tasks.map(task => <TaskRow key={task.id} task={task} onUpdate={onUpdate} onOpenDetail={onOpenDetail} />)}
+          </div>
+        </>
       )}
+    </div>
+  );
+}
 
-      <div className="flex items-start gap-3 px-4 py-3">
-        {/* Status toggle */}
-        <button
-          onClick={handleStatusToggle}
-          className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-            task.status === "DONE" ? "border-green-500 bg-green-500" : "border-slate-300 hover:border-[#e67efa]"
-          }`}
-        >
-          {task.status === "DONE" && <Check className="w-3 h-3 text-white" />}
-        </button>
+// ─── Kanban Card ──────────────────────────────────────────────────────────────
+function KanbanCard({ task, onUpdate, onOpenDetail }: { task: Task; onUpdate: (t: Task) => void; onOpenDetail: (t: Task) => void }) {
+  const urgency = calcUrgency(task.content?.scheduledAt ?? null, task.status);
+  const isDone = task.status === "DONE" || task.status === "FINALIZADO";
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-sm font-semibold ${task.status === "DONE" ? "line-through text-slate-400" : "text-[#1a0d2c]"}`}>
-                  {task.title}
-                </span>
-                <span className="text-xs px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-medium">
-                  {TASK_TYPES[task.type] ?? task.type}
-                </span>
-                <span className={`text-xs px-2 py-0.5 rounded-full ${
-                  task.status === "DONE" ? "bg-green-100 text-green-700" :
-                  task.status === "IN_PROGRESS" ? "bg-blue-100 text-blue-700" :
-                  "bg-slate-100 text-slate-600"
-                }`}>
-                  {STATUS_LABELS[task.status] ?? task.status}
-                </span>
-                {urgency === "LOW" && (
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">Normal</span>
-                )}
-              </div>
+  async function handleStatusChange(newStatus: string) {
+    const res = await fetch(`/api/tasks/${task.id}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: newStatus }),
+    });
+    if (res.ok) onUpdate({ ...task, status: newStatus });
+  }
 
-              <div className="flex items-center gap-3 mt-1 flex-wrap">
-                <span className="text-xs text-slate-500 font-medium">{task.client.name}</span>
-                {task.startDate && (
-                  <span className="flex items-center gap-1 text-xs text-slate-400">
-                    <CalendarDays className="w-3 h-3" />
-                    {format(new Date(task.startDate), "dd/MM", { locale: ptBR })}
-                    {task.endDate && ` → ${format(new Date(task.endDate), "dd/MM", { locale: ptBR })}`}
-                  </span>
-                )}
-                {task.content?.scheduledAt && (
-                  <span className="flex items-center gap-1 text-xs text-slate-400">
-                    <Clock className="w-3 h-3" />
-                    Publicação: {format(new Date(task.content.scheduledAt), "dd/MM 'às' HH:mm", { locale: ptBR })}
-                  </span>
-                )}
-              </div>
+  return (
+    <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-3 space-y-2 cursor-pointer hover:shadow-md transition-shadow"
+      style={{ borderLeftWidth: 3, borderLeftColor: urgency ? URGENCY_BORDER[urgency] : "#e2e8f0" }}
+      onClick={() => onOpenDetail(task)}>
+      <p className="text-sm font-medium text-slate-700 leading-snug"
+        style={{ textDecoration: isDone ? "line-through" : "none", opacity: isDone ? 0.5 : 1 }}>
+        {task.title}
+      </p>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="text-xs font-medium px-2 py-0.5 rounded-full"
+          style={{ background: `${TYPE_COLORS[task.type] ?? "#94a3b8"}20`, color: TYPE_COLORS[task.type] ?? "#94a3b8" }}>
+          {TASK_TYPES[task.type] ?? task.type}
+        </span>
+        {task.endDate && <span className="text-xs text-slate-400">{format(new Date(task.endDate), "dd/MM", { locale: ptBR })}</span>}
+      </div>
+      <div className="flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
+        <span className="text-xs text-slate-400 truncate">{task.client.name}</span>
+        <StatusPill status={task.status} onChange={handleStatusChange} />
+      </div>
+    </div>
+  );
+}
 
-              {task.content && (
-                <Link href={`/dashboard/content/${task.content.id}`}
-                  className="flex items-center gap-1 text-xs text-[#e67efa] hover:underline mt-1">
-                  <FileText className="w-3 h-3" />{task.content.title}
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
-              )}
+// ─── Kanban View ──────────────────────────────────────────────────────────────
+function KanbanView({ tasks, onUpdate, onOpenDetail }: { tasks: Task[]; onUpdate: (t: Task) => void; onOpenDetail: (t: Task) => void }) {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {KANBAN_COLS.map(({ key, label, bg }) => {
+        const colTasks = tasks.filter(t =>
+          key === "DONE" ? (t.status === "DONE" || t.status === "FINALIZADO") : t.status === key
+        );
+        return (
+          <div key={key} className="rounded-xl p-3 space-y-2 min-h-[200px]" style={{ background: bg }}>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-bold text-slate-600 uppercase tracking-wide">{label}</span>
+              <span className="text-xs bg-white/80 text-slate-500 rounded-full px-1.5 py-0.5 font-medium">{colTasks.length}</span>
             </div>
+            {colTasks.map(task => <KanbanCard key={task.id} task={task} onUpdate={onUpdate} onOpenDetail={onOpenDetail} />)}
+            {colTasks.length === 0 && <p className="text-xs text-slate-400 text-center py-4">Sem tarefas</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
-            <button onClick={() => setExpanded(!expanded)}
-              className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-50 flex-shrink-0">
-              {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+// ─── Calendar View ────────────────────────────────────────────────────────────
+function CalendarView({ tasks, onOpenDetail }: { tasks: Task[]; onOpenDetail: (t: Task) => void }) {
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const monthStart = startOfMonth(currentMonth);
+  const monthEnd = endOfMonth(currentMonth);
+  const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+  const startDow = monthStart.getDay();
+  const padStart = (startDow + 6) % 7;
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+        <button onClick={() => setCurrentMonth(m => subMonths(m, 1))}
+          className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors text-slate-500">
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <span className="font-semibold text-slate-700 capitalize">
+          {format(currentMonth, "MMMM yyyy", { locale: ptBR })}
+        </span>
+        <button onClick={() => setCurrentMonth(m => addMonths(m, 1))}
+          className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors text-slate-500">
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="grid grid-cols-7 border-b border-slate-100">
+        {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(d => (
+          <div key={d} className="text-center text-xs font-semibold text-slate-400 py-2">{d}</div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7">
+        {Array.from({ length: padStart }).map((_, i) => <div key={`pad-${i}`} className="h-24 border-r border-b border-slate-50" />)}
+        {days.map((day) => {
+          const dayTasks = tasks.filter(t => t.endDate && isSameDay(parseISO(t.endDate), day));
+          const isToday = isSameDay(day, new Date());
+          return (
+            <div key={day.toISOString()} className="h-24 border-r border-b border-slate-50 p-1.5 overflow-hidden">
+              <div className={`text-xs font-semibold mb-1 w-6 h-6 rounded-full flex items-center justify-center
+                ${isToday ? "bg-[#1a0d2c] text-white" : "text-slate-500"}`}>
+                {format(day, "d")}
+              </div>
+              <div className="space-y-0.5 overflow-hidden">
+                {dayTasks.slice(0, 3).map(t => (
+                  <button key={t.id}
+                    onClick={() => onOpenDetail(t)}
+                    className="w-full text-left text-[10px] truncate rounded px-1 py-0.5 font-medium hover:opacity-80 transition-opacity"
+                    style={{ background: `${TASK_STATUS_COLORS[t.status] ?? "#94a3b8"}20`, color: TASK_STATUS_COLORS[t.status] ?? "#94a3b8" }}>
+                    {t.title}
+                  </button>
+                ))}
+                {dayTasks.length > 3 && <div className="text-[10px] text-slate-400">+{dayTasks.length - 3} mais</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Timeline View ────────────────────────────────────────────────────────────
+function TimelineView({ tasks, onOpenDetail }: { tasks: Task[]; onOpenDetail: (t: Task) => void }) {
+  const tasksWithDates = tasks.filter(t => t.startDate || t.endDate);
+  if (tasksWithDates.length === 0) {
+    return (
+      <div className="text-center py-16 text-slate-400">
+        <GanttChartSquare className="w-8 h-8 mx-auto mb-2 opacity-40" />
+        <p>Nenhuma tarefa com datas definidas para mostrar na timeline.</p>
+      </div>
+    );
+  }
+
+  const today = new Date();
+  const rangeStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const rangeEnd = new Date(today.getFullYear(), today.getMonth() + 2, 0);
+  const totalDays = Math.ceil((rangeEnd.getTime() - rangeStart.getTime()) / 86400000) + 1;
+  const rangeDays = eachDayOfInterval({ start: rangeStart, end: rangeEnd });
+
+  function dayOffset(date: Date): number {
+    return Math.floor((date.getTime() - rangeStart.getTime()) / 86400000);
+  }
+
+  const clientMap = new Map<string, { name: string; tasks: Task[] }>();
+  for (const task of tasksWithDates) {
+    if (!clientMap.has(task.client.id)) clientMap.set(task.client.id, { name: task.client.name, tasks: [] });
+    clientMap.get(task.client.id)!.tasks.push(task);
+  }
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="flex border-b border-slate-100 overflow-x-auto">
+        <div className="w-48 flex-shrink-0 px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wide">Tarefa</div>
+        <div className="flex-1 relative" style={{ minWidth: totalDays * 28 }}>
+          <div className="flex">
+            {rangeDays.map(day => {
+              const isToday = isSameDay(day, today);
+              return (
+                <div key={day.toISOString()} className="flex-shrink-0 text-center border-r border-slate-50" style={{ width: 28 }}>
+                  <div className={`text-[10px] py-1 ${isToday ? "font-bold text-[#e67efa]" : "text-slate-300"}`}>{format(day, "d")}</div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
-
-      {expanded && (
-        <div className="border-t border-slate-50 px-4 py-4 space-y-4" style={{ background: "rgba(26,13,44,0.01)" }}>
-          {/* Details */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-4 text-sm">
-            {task.notes && (
-              <div className="sm:col-span-2">
-                <span className="text-xs font-semibold text-slate-500">Observações: </span>
-                <span className="text-slate-700">{task.notes}</span>
-              </div>
-            )}
-            {task.address && (
-              <div className="flex items-center gap-1.5 text-slate-500">
-                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="text-sm">{task.address}</span>
-              </div>
-            )}
-            {task.videoCount != null && (
-              <div className="flex items-center gap-1.5 text-slate-500">
-                <Video className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="text-sm">{task.videoCount} vídeo{task.videoCount !== 1 ? "s" : ""} a gravar</span>
-              </div>
-            )}
-            {task.briefFile && (
-              <div className="sm:col-span-2">
-                <a href={task.briefFile} target="_blank" rel="noopener"
-                  className="flex items-center gap-1.5 text-[#e67efa] hover:underline text-sm">
-                  <FileText className="w-3.5 h-3.5" /> Ver briefing/guião
-                </a>
-              </div>
-            )}
-          </div>
-
-          {/* Video upload for editing tasks */}
-          {isVideoEdit && task.contentId && (
-            <div className="rounded-xl border border-slate-100 p-4 bg-white">
-              <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-3">Upload do Vídeo</h4>
-              <input type="file" accept="video/*" className="hidden" ref={videoRef}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleVideoUpload(f); }} />
-              <button onClick={() => videoRef.current?.click()} disabled={uploading}
-                className="flex items-center gap-2 w-full border-2 border-dashed border-slate-200 rounded-xl py-6 justify-center text-sm text-slate-500 hover:border-[#e67efa] hover:text-[#e67efa] transition-colors disabled:opacity-50">
-                {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                {uploading ? "A carregar..." : "Carregar vídeo"}
-              </button>
-              {canSubmit && (
-                <button onClick={handleSubmitForReview} disabled={submitting}
-                  className="mt-3 w-full flex items-center justify-center gap-2 font-semibold py-2.5 rounded-lg text-sm disabled:opacity-50"
-                  style={{ background: "#1a0d2c", color: "#e67efa" }}>
-                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  Submeter para revisão do admin
-                </button>
-              )}
-              {task.content?.status === "ADMIN_REVIEW" && (
-                <p className="mt-2 text-xs text-blue-600 text-center">✓ Submetido — a aguardar revisão do admin</p>
-              )}
-              {task.content?.status === "CLIENT_REVIEW" && (
-                <p className="mt-2 text-xs text-violet-600 text-center">✓ Aprovado pelo admin — a aguardar aprovação do cliente</p>
-              )}
+      <div className="overflow-x-auto">
+        {Array.from(clientMap.values()).map(({ name: clientName, tasks: clientTasks }) => (
+          <div key={clientName}>
+            <div className="flex items-center px-4 py-1.5 bg-slate-50/80 border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">{clientName}</span>
             </div>
-          )}
+            {clientTasks.map(task => {
+              const start = task.startDate ? new Date(task.startDate) : (task.endDate ? new Date(task.endDate) : null);
+              const end = task.endDate ? new Date(task.endDate) : (task.startDate ? new Date(task.startDate) : null);
+              if (!start || !end) return null;
+              const clampedStart = start < rangeStart ? rangeStart : start;
+              const clampedEnd = end > rangeEnd ? rangeEnd : end;
+              if (clampedStart > rangeEnd || clampedEnd < rangeStart) return null;
+              const offsetPx = dayOffset(clampedStart) * 28;
+              const widthPx = Math.max((dayOffset(clampedEnd) - dayOffset(clampedStart) + 1) * 28, 28);
+              const color = TASK_STATUS_COLORS[task.status] ?? "#94a3b8";
 
-          {/* Admin feedback on rejection */}
-          {task.content?.status === "ADMIN_REVIEW_REJECTED" && (
-            <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
-              <p className="text-xs font-semibold text-orange-800 mb-1">Devolvido pelo admin</p>
-              <p className="text-sm text-orange-700">Verifica o conteúdo vinculado para ver o feedback e faz as correções necessárias.</p>
-              {task.contentId && (
-                <Link href={`/dashboard/content/${task.contentId}`}
-                  className="mt-2 inline-flex items-center gap-1 text-xs text-orange-700 font-semibold hover:underline">
-                  <ExternalLink className="w-3.5 h-3.5" /> Ver conteúdo
-                </Link>
-              )}
-            </div>
-          )}
-
-          {/* Comments */}
-          <div>
-            <h4 className="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wide">Comentários</h4>
-            <div className="space-y-2 mb-2">
-              {comments.map((c) => (
-                <div key={c.id} className="flex gap-2">
-                  <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                    style={{ background: "#1a0d2c", color: "#e67efa" }}>
-                    {c.user.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="flex-1 bg-white rounded-lg px-3 py-2 border border-slate-100">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-xs font-semibold text-slate-700">{c.user.name}</span>
-                      <span className="text-xs text-slate-400">{format(new Date(c.createdAt), "dd/MM 'às' HH:mm")}</span>
+              return (
+                <div key={task.id}
+                  className="flex items-center border-b border-slate-50 hover:bg-slate-50/50 transition-colors cursor-pointer"
+                  style={{ minHeight: 36 }}
+                  onClick={() => onOpenDetail(task)}>
+                  <div className="w-48 flex-shrink-0 px-4 py-1 text-xs font-medium text-slate-700 truncate">{task.title}</div>
+                  <div className="flex-1 relative" style={{ minWidth: totalDays * 28, height: 36 }}>
+                    <div className="absolute top-1/2 -translate-y-1/2 rounded-full flex items-center px-2 text-[10px] font-semibold text-white whitespace-nowrap overflow-hidden hover:opacity-80 transition-opacity"
+                      style={{ left: offsetPx, width: widthPx, background: color, opacity: 0.9 }}>
+                      <span className="truncate">{task.title}</span>
                     </div>
-                    <p className="text-xs text-slate-600">{c.text}</p>
                   </div>
                 </div>
-              ))}
-              {comments.length === 0 && <p className="text-xs text-slate-400">Sem comentários.</p>}
-            </div>
-            <div className="flex gap-2">
-              <input value={commentText} onChange={(e) => setCommentText(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleAddComment()}
-                placeholder="Adicionar comentário..."
-                className="flex-1 border border-slate-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
-              <button onClick={handleAddComment} disabled={sendingComment || !commentText.trim()}
-                className="px-3 py-1.5 rounded-lg text-xs text-white disabled:opacity-40"
-                style={{ background: "#1a0d2c" }}>
-                {sendingComment ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-              </button>
-            </div>
+              );
+            })}
           </div>
-        </div>
-      )}
+        ))}
+      </div>
     </div>
   );
 }
@@ -324,34 +359,88 @@ function TaskCard({ task, onUpdate }: { task: Task; onUpdate: (t: Task) => void 
 export default function CollaboratorTaskView() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "pending" | "done">("all");
+  const [view, setView] = useState<ViewMode>("list");
+  const [filterClient, setFilterClient] = useState("");
+  const [filterDateFrom, setFilterDateFrom] = useState("");
+  const [filterDateTo, setFilterDateTo] = useState("");
+  const [selectedTask, setSelectedTask] = useState<OpTask | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [mentionUsers, setMentionUsers] = useState<{ id: string; name: string; email: string }[]>([]);
+
+  async function loadTasks() {
+    const res = await fetch("/api/tasks");
+    const data = await res.json();
+    if (Array.isArray(data)) setTasks(data);
+  }
 
   useEffect(() => {
-    fetch("/api/tasks")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!Array.isArray(data)) return;
-        // Sort by urgency: HIGH → MEDIUM → LOW → null, then by endDate
-        const sorted = [...data].sort((a, b) => {
-          const urgA = a.content?.scheduledAt ? calcUrgency(a.content.scheduledAt) : null;
-          const urgB = b.content?.scheduledAt ? calcUrgency(b.content.scheduledAt) : null;
-          const order: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
-          const oa = urgA ? order[urgA] : 3;
-          const ob = urgB ? order[urgB] : 3;
-          if (a.status === "DONE" && b.status !== "DONE") return 1;
-          if (b.status === "DONE" && a.status !== "DONE") return -1;
-          return oa - ob;
-        });
-        setTasks(sorted);
-      })
-      .finally(() => setLoading(false));
+    loadTasks().finally(() => setLoading(false));
+    // Fetch mentionable users
+    fetch("/api/users/mentionable").then(r => r.json()).then(data => {
+      if (Array.isArray(data)) setMentionUsers(data);
+    }).catch(() => {});
   }, []);
 
-  const filtered = tasks.filter((t) => {
-    if (filter === "pending") return t.status !== "DONE";
-    if (filter === "done") return t.status === "DONE";
+  // Real-time polling every 15s
+  useEffect(() => {
+    const interval = setInterval(loadTasks, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  async function openDetail(task: Task) {
+    setLoadingDetail(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`);
+      if (res.ok) setSelectedTask(await res.json());
+    } finally { setLoadingDetail(false); }
+  }
+
+  function handleUpdate(updated: OpTask) {
+    setTasks(all => all.map(t => t.id === updated.id ? { ...t, ...updated } as any : t));
+    setSelectedTask(updated);
+  }
+
+  function handleDelete(id: string) {
+    setTasks(all => all.filter(t => t.id !== id));
+    setSelectedTask(null);
+  }
+
+  const clients = Array.from(new Map(tasks.map(t => [t.client.id, t.client])).values())
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const filteredTasks = tasks.filter(task => {
+    if (filterClient && task.clientId !== filterClient) return false;
+    if (filterDateFrom && task.endDate && new Date(task.endDate) < startOfDay(parseISO(filterDateFrom))) return false;
+    if (filterDateTo && task.endDate && new Date(task.endDate) > endOfDay(parseISO(filterDateTo))) return false;
     return true;
   });
+
+  const hasFilters = filterClient || filterDateFrom || filterDateTo;
+
+  const URGENCY_ORDER: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+  const clientMap = new Map<string, { name: string; tasks: Task[] }>();
+  for (const task of filteredTasks) {
+    if (!clientMap.has(task.client.id)) clientMap.set(task.client.id, { name: task.client.name, tasks: [] });
+    clientMap.get(task.client.id)!.tasks.push(task);
+  }
+  for (const group of Array.from(clientMap.values())) {
+    group.tasks.sort((a: Task, b: Task) => {
+      const doneA = a.status === "DONE" || a.status === "FINALIZADO";
+      const doneB = b.status === "DONE" || b.status === "FINALIZADO";
+      if (doneA && !doneB) return 1;
+      if (!doneA && doneB) return -1;
+      const urgA = calcUrgency(a.content?.scheduledAt ?? null, a.status);
+      const urgB = calcUrgency(b.content?.scheduledAt ?? null, b.status);
+      return (urgA ? URGENCY_ORDER[urgA] : 3) - (urgB ? URGENCY_ORDER[urgB] : 3);
+    });
+  }
+
+  const VIEW_BUTTONS: { id: ViewMode; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "list", label: "Lista", Icon: LayoutList },
+    { id: "kanban", label: "Kanban", Icon: Trello },
+    { id: "calendar", label: "Calendário", Icon: CalendarDays },
+    { id: "timeline", label: "Timeline", Icon: GanttChartSquare },
+  ];
 
   if (loading) {
     return (
@@ -361,40 +450,86 @@ export default function CollaboratorTaskView() {
     );
   }
 
-  if (tasks.length === 0) {
-    return (
-      <div className="text-center py-16 text-slate-400">
-        <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-40" />
-        <p>Nenhuma tarefa atribuída a ti de momento.</p>
-      </div>
-    );
-  }
-
   return (
-    <div>
-      {/* Filter tabs */}
-      <div className="flex gap-2 mb-6">
-        {(["all", "pending", "done"] as const).map((f) => (
-          <button key={f} onClick={() => setFilter(f)}
-            className={`text-sm px-4 py-2 rounded-lg font-medium transition-all ${
-              filter === f ? "text-[#1a0d2c]" : "text-slate-500 hover:text-slate-700"
-            }`}
-            style={filter === f ? { background: "#e67efa" } : { background: "white", border: "1px solid #e2e8f0" }}>
-            {f === "all" ? "Todas" : f === "pending" ? "Pendentes" : "Concluídas"}
-            <span className="ml-2 text-xs opacity-70">
-              {f === "all" ? tasks.length : f === "pending" ? tasks.filter((t) => t.status !== "DONE").length : tasks.filter((t) => t.status === "DONE").length}
-            </span>
-          </button>
-        ))}
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+        <div className="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+          {VIEW_BUTTONS.map(({ id, label, Icon }) => (
+            <button key={id} onClick={() => setView(id)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all
+                ${view === id ? "bg-white shadow-sm text-[#1a0d2c]" : "text-slate-500 hover:text-slate-700"}`}>
+              <Icon className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap flex-1">
+          <Filter className="w-3.5 h-3.5 text-slate-400" />
+          {clients.length > 1 && (
+            <select value={filterClient} onChange={e => setFilterClient(e.target.value)}
+              className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#e67efa]">
+              <option value="">Todos os clientes</option>
+              {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          )}
+          <input type="date" value={filterDateFrom} onChange={e => setFilterDateFrom(e.target.value)}
+            className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#e67efa]" />
+          <input type="date" value={filterDateTo} onChange={e => setFilterDateTo(e.target.value)}
+            className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#e67efa]" />
+          {hasFilters && (
+            <button onClick={() => { setFilterClient(""); setFilterDateFrom(""); setFilterDateTo(""); }}
+              className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-500 transition-colors">
+              <X className="w-3 h-3" /> Limpar
+            </button>
+          )}
+        </div>
       </div>
 
-      {filtered.map((task) => (
-        <TaskCard
-          key={task.id}
-          task={task}
-          onUpdate={(updated) => setTasks((all) => all.map((t) => t.id === updated.id ? updated : t))}
+      {/* Loading detail overlay */}
+      {loadingDetail && (
+        <div className="fixed inset-0 z-[290] flex items-center justify-center bg-black/20">
+          <Loader2 className="w-8 h-8 animate-spin text-[#e67efa]" />
+        </div>
+      )}
+
+      {/* Task Detail SlideOver */}
+      {selectedTask && (
+        <TaskDetailSlideOver
+          task={selectedTask}
+          internalUsers={[]}
+          clientName={selectedTask.client?.name ?? ""}
+          mentionUsers={mentionUsers}
+          onClose={() => setSelectedTask(null)}
+          onUpdate={handleUpdate}
+          onDelete={handleDelete}
         />
-      ))}
+      )}
+
+      {/* Empty state */}
+      {filteredTasks.length === 0 && (
+        <div className="text-center py-16 text-slate-400">
+          <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-40" />
+          <p>{tasks.length === 0 ? "Nenhuma tarefa atribuída a ti de momento." : "Nenhuma tarefa corresponde aos filtros."}</p>
+        </div>
+      )}
+
+      {/* Views */}
+      {filteredTasks.length > 0 && (
+        <>
+          {view === "list" && (
+            <div>
+              {Array.from(clientMap.entries()).map(([clientId, { name, tasks: clientTasks }]: [string, { name: string; tasks: Task[] }]) => (
+                <ClientGroup key={clientId} clientName={name} tasks={clientTasks} onUpdate={t => setTasks(all => all.map(x => x.id === t.id ? t : x))} onOpenDetail={openDetail} />
+              ))}
+            </div>
+          )}
+          {view === "kanban" && <KanbanView tasks={filteredTasks} onUpdate={t => setTasks(all => all.map(x => x.id === t.id ? t : x))} onOpenDetail={openDetail} />}
+          {view === "calendar" && <CalendarView tasks={filteredTasks} onOpenDetail={openDetail} />}
+          {view === "timeline" && <TimelineView tasks={filteredTasks} onOpenDetail={openDetail} />}
+        </>
+      )}
     </div>
   );
 }

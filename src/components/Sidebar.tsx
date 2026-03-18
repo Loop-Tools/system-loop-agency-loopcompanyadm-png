@@ -1,9 +1,13 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2, ChevronLeft, ChevronRight, Briefcase, ClipboardList } from "lucide-react";
+import {
+  LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2,
+  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList,
+} from "lucide-react";
 
 interface Props {
   user: { name?: string; email?: string; role: string; avatar?: string | null };
@@ -12,6 +16,8 @@ interface Props {
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }
+
+interface Client { id: string; name: string; }
 
 function LoopLogo({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
@@ -40,17 +46,36 @@ function LoopLogo({ collapsed }: { collapsed: boolean }) {
 
 export default function Sidebar({ user, isOpen = false, onClose, collapsed = false, onToggleCollapse }: Props) {
   const pathname = usePathname();
-  const isAdmin = user.role === "ADMIN";
+  const searchParams = useSearchParams();
+  const isAdmin = user.role === "ADMIN" || user.role === "DIRECTOR";
   const isCollaborator = user.role === "COLLABORATOR";
   const isInternal = isAdmin || isCollaborator;
+
+  const isOnOperational = pathname.startsWith("/dashboard/operational");
+  const activeClientId = searchParams.get("clientId");
+
+  const [operationalOpen, setOperationalOpen] = useState(isOnOperational);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [clientsLoading, setClientsLoading] = useState(false);
+
+  useEffect(() => {
+    if (isOnOperational) setOperationalOpen(true);
+  }, [isOnOperational]);
+
+  useEffect(() => {
+    if (!isAdmin || !operationalOpen || clients.length > 0) return;
+    setClientsLoading(true);
+    fetch("/api/users?role=CLIENT")
+      .then((r) => r.json())
+      .then((data) => setClients(Array.isArray(data) ? data : []))
+      .catch(() => {})
+      .finally(() => setClientsLoading(false));
+  }, [isAdmin, operationalOpen, clients.length]);
 
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/dashboard/content", label: "Conteúdos", icon: FileText },
     { href: "/dashboard/insights", label: "Insights", icon: BarChart2 },
-    ...(isAdmin
-      ? [{ href: "/dashboard/operational", label: "Operacional", icon: Briefcase }]
-      : []),
     ...(isCollaborator
       ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
       : []),
@@ -67,10 +92,8 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
     <aside
       className={cn(
         "flex flex-col flex-shrink-0 transition-all duration-300 ease-in-out",
-        // Mobile: fixed drawer
         "fixed inset-y-0 left-0 z-50",
         isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
-        // Desktop: sticky, width depends on collapsed state
         "md:sticky md:top-0",
         collapsed ? "md:w-16 w-64" : "w-64"
       )}
@@ -80,7 +103,6 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
       <div className={cn("py-5 border-b flex items-center", collapsed ? "md:justify-center px-3" : "px-6 justify-between")}
         style={{ borderColor: "rgba(255,255,255,0.08)" }}>
         <LoopLogo collapsed={collapsed} />
-        {/* Desktop collapse toggle */}
         <button
           onClick={onToggleCollapse}
           className="hidden md:flex p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
@@ -88,7 +110,6 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
-        {/* Mobile close */}
         <button onClick={onClose} className="md:hidden p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors">
           <X className="w-4 h-4" />
         </button>
@@ -99,13 +120,14 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
         <div className="px-6 pt-4 pb-1">
           <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
             style={{ background: "rgba(230,127,250,0.15)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.3)" }}>
-            {isAdmin ? "Admin" : isCollaborator ? "Colaborador" : "Cliente"}
+            {user.role === "ADMIN" ? "Admin" : user.role === "DIRECTOR" ? "Diretor" : isCollaborator ? "Colaborador" : "Cliente"}
           </span>
         </div>
       )}
 
       {/* Navigation */}
-      <nav className={cn("flex-1 py-3 space-y-1 overflow-y-auto", collapsed ? "px-2" : "px-4")}>
+      <nav className={cn("flex-1 py-3 space-y-1 overflow-y-auto scrollbar-hidden", collapsed ? "px-2" : "px-4")}>
+        {/* Regular nav items */}
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -124,6 +146,63 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
             </Link>
           );
         })}
+
+        {/* Divider before Operacional */}
+        {isAdmin && (
+          <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", margin: "6px 0" }} />
+        )}
+
+        {/* Operacional — expandable, last item */}
+        {isAdmin && (
+          <>
+            <button
+              onClick={() => setOperationalOpen((v) => !v)}
+              title={collapsed ? "Operacional" : undefined}
+              className={cn(
+                "flex items-center rounded-lg text-sm font-medium transition-all w-full",
+                collapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2.5",
+                isOnOperational ? "font-bold" : "hover:bg-white/10"
+              )}
+              style={isOnOperational ? { background: "#e67efa", color: "#1a0d2c" } : { color: "rgba(255,255,255,0.55)" }}
+            >
+              <Briefcase className="w-4 h-4 flex-shrink-0" />
+              {!collapsed && (
+                <>
+                  <span className="flex-1 text-left">Operacional</span>
+                  <ChevronDown className={cn("w-3 h-3 transition-transform flex-shrink-0", operationalOpen && "rotate-180")} />
+                </>
+              )}
+            </button>
+
+            {/* Client list — only when expanded and sidebar not collapsed */}
+            {!collapsed && operationalOpen && (
+              <div className="ml-3 border-l pl-3 space-y-0.5" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
+                {clientsLoading ? (
+                  <p className="text-xs px-3 py-1" style={{ color: "rgba(255,255,255,0.25)" }}>...</p>
+                ) : clients.length === 0 ? (
+                  <p className="text-xs px-3 py-1" style={{ color: "rgba(255,255,255,0.25)" }}>Sem clientes</p>
+                ) : (
+                  clients.map((client) => {
+                    const isActive = activeClientId === client.id;
+                    return (
+                      <Link
+                        key={client.id}
+                        href={`/dashboard/operational?clientId=${client.id}`}
+                        onClick={onClose}
+                        className="block truncate rounded-lg px-3 py-1.5 text-xs transition-all hover:bg-white/10"
+                        style={isActive
+                          ? { background: "rgba(230,127,250,0.2)", color: "#e67efa", fontWeight: 600 }
+                          : { color: "rgba(255,255,255,0.45)" }}
+                      >
+                        {client.name}
+                      </Link>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </>
+        )}
       </nav>
 
       {/* User */}

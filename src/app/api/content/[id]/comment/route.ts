@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { processMentions } from "@/lib/mentions";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await auth();
@@ -10,20 +11,32 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   const body = await req.json();
 
-  if (!body.text?.trim()) {
-    return NextResponse.json({ error: "Comment text required" }, { status: 400 });
+  if (!body.text?.trim() && !body.attachmentUrl) {
+    return NextResponse.json({ error: "Comment text or attachment required" }, { status: 400 });
   }
 
   const comment = await prisma.comment.create({
     data: {
-      text: body.text,
+      text: body.text || "",
       contentId: params.id,
       userId: session.user.id!,
+      attachmentUrl: body.attachmentUrl || null,
+      attachmentType: body.attachmentType || null,
     },
     include: {
       user: { select: { id: true, name: true } },
     },
   });
+
+  // Process @mentions (fire-and-forget)
+  if (body.text?.trim()) {
+    processMentions({
+      text: body.text,
+      mentionerId: session.user.id!,
+      mentionerName: session.user.name || "Alguém",
+      contentId: params.id,
+    }).catch(() => {});
+  }
 
   return NextResponse.json(comment, { status: 201 });
 }

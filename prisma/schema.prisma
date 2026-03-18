@@ -33,6 +33,10 @@ model User {
   reviewerTasks     Task[]       @relation("TaskReviewer")
   taskComments      TaskComment[]
   clientGroups      TaskGroup[]  @relation("ClientGroups")
+
+  subItemsAssigned SubItem[] @relation("SubItemAssignee")
+  subItemsReviewed SubItem[] @relation("SubItemReviewer")
+  taskActivityLog  TaskActivityLog[]
 }
 
 model ClientCollaborator {
@@ -88,11 +92,13 @@ model Content {
 }
 
 model Comment {
-  id        String   @id @default(cuid())
-  text      String
-  contentId String
-  userId    String
-  createdAt DateTime @default(now())
+  id             String   @id @default(cuid())
+  text           String
+  contentId      String
+  userId         String
+  attachmentUrl  String?
+  attachmentType String?  // "image" | "video" | "link"
+  createdAt      DateTime @default(now())
 
   content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId],    references: [id], onDelete: Cascade)
@@ -105,11 +111,14 @@ model Notification {
   title     String
   message   String
   contentId String?
+  taskId    String?
+  link      String?
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   content Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  task    Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
 }
 
 model BufferIntegration {
@@ -136,6 +145,7 @@ model Task {
   title       String
   type        String    @default("OUTRO") // GRAVACAO | EDICAO_VIDEO | BLOG | DESIGN | COPY | SOCIAL_MEDIA | OUTRO
   status      String    @default("PENDING") // PENDING | IN_PROGRESS | IN_REVIEW | DONE | FINALIZADO | BLOCKED
+  sortOrder   Int       @default(0)
 
   startDate   DateTime?
   endDate     DateTime?
@@ -155,7 +165,10 @@ model Task {
   content      Content?   @relation(fields: [contentId], references: [id], onDelete: SetNull)
   group        TaskGroup? @relation(fields: [groupId],   references: [id], onDelete: SetNull)
 
-  taskComments TaskComment[]
+  taskComments    TaskComment[]
+  subItems        SubItem[]
+  activityLog     TaskActivityLog[]
+  notifications   Notification[]
 }
 
 model TaskGroup {
@@ -172,10 +185,41 @@ model TaskGroup {
 }
 
 model TaskComment {
+  id             String   @id @default(cuid())
+  taskId         String
+  userId         String
+  text           String
+  attachmentUrl  String?
+  attachmentType String?  // "image" | "video" | "link"
+  createdAt      DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SubItem {
+  id         String    @id @default(cuid())
+  taskId     String
+  name       String
+  assigneeId String?
+  reviewerId String?
+  status     String    @default("PENDING")
+  dueDate    DateTime?
+  sortOrder  Int       @default(0)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  task     Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  assignee User? @relation("SubItemAssignee", fields: [assigneeId], references: [id])
+  reviewer User? @relation("SubItemReviewer", fields: [reviewerId], references: [id])
+}
+
+model TaskActivityLog {
   id        String   @id @default(cuid())
   taskId    String
   userId    String
-  text      String
+  action    String
+  details   String   @default("{}")
   createdAt DateTime @default(now())
 
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)

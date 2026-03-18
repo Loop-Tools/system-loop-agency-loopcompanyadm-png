@@ -3,10 +3,11 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { sendWelcomeEmail } from "@/lib/email";
+import { isAdminLevel } from "@/lib/roles";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  if (!session?.user || !isAdminLevel((session.user as any).role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  if (!session?.user || !isAdminLevel((session.user as any).role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -39,7 +40,8 @@ export async function POST(req: NextRequest) {
   if (existing) return NextResponse.json({ error: "Email já cadastrado" }, { status: 400 });
 
   const hashed = await bcrypt.hash(body.password, 10);
-  const role = body.role === "COLLABORATOR" ? "COLLABORATOR" : "CLIENT";
+  const allowedRoles = ["COLLABORATOR", "DIRECTOR", "ADMIN", "CLIENT"];
+  const role = allowedRoles.includes(body.role) ? body.role : "COLLABORATOR";
 
   const user = await prisma.user.create({
     data: { name: body.name, email: body.email, password: hashed, role },
@@ -47,7 +49,10 @@ export async function POST(req: NextRequest) {
   });
 
   // Send welcome email with credentials (fire-and-forget)
-  sendWelcomeEmail({ name: body.name, email: body.email, password: body.password, role }).catch(() => {});
+  const emailRole = (role === "ADMIN" || role === "DIRECTOR") ? "COLLABORATOR" : role;
+  sendWelcomeEmail({ name: body.name, email: body.email, password: body.password, role: emailRole as "CLIENT" | "COLLABORATOR" }).catch((err) => {
+    console.error("[sendWelcomeEmail] Erro ao enviar email:", err?.message || err);
+  });
 
   return NextResponse.json(user, { status: 201 });
 }

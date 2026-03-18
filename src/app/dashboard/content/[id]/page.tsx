@@ -22,7 +22,7 @@ export default async function ContentDetailPage({ params }: { params: { id: stri
   if (!content) notFound();
 
   const role = (session.user as any).role as string;
-  const isAdmin = role === "ADMIN";
+  const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isCollaborator = role === "COLLABORATOR";
   const isOwner = content.userId === session.user.id;
 

@@ -13,7 +13,8 @@ export async function GET(req: NextRequest) {
 
   let where: any = {};
 
-  if ((session.user as any).role === "ADMIN") {
+  const roleC = (session.user as any).role;
+  if (roleC === "ADMIN" || roleC === "DIRECTOR") {
     if (userId) where.userId = userId;
   } else {
     where.userId = session.user.id;
@@ -36,7 +37,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  const rolePost = (session?.user as any)?.role;
+  if (!session?.user || (rolePost !== "ADMIN" && rolePost !== "DIRECTOR")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -1,12 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   format, startOfMonth, endOfMonth, eachDayOfInterval, getDay,
   isSameDay, addMonths, subMonths, isToday,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, FileText, ClipboardList } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, ClipboardList, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { TaskDetailSlideOver } from "./operational/TaskDetailSlideOver";
+import type { Task, Person } from "./operational/types";
+import type { MentionUser } from "./CommentInput";
 
 const STATUS_DOT: Record<string, string> = {
   PENDING: "#f59e0b", APPROVED: "#10b981", SCHEDULED: "#3b82f6",
@@ -36,12 +39,29 @@ interface TaskItem {
   collaborator: { id: string; name: string } | null;
 }
 
-interface Props { clients: Client[]; contents: ContentItem[]; tasks: TaskItem[]; }
+interface Props { clients: Client[]; contents: ContentItem[]; tasks: TaskItem[]; internalUsers: Person[]; }
 
-export default function OperationalCalendar({ clients, contents, tasks }: Props) {
+export default function OperationalCalendar({ clients, contents, tasks, internalUsers }: Props) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [filterClientId, setFilterClientId] = useState<string>("all");
   const [showType, setShowType] = useState<"all" | "content" | "tasks">("all");
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
+
+  useEffect(() => {
+    fetch("/api/users/mentionable").then(r => r.json()).then(data => {
+      if (Array.isArray(data)) setMentionUsers(data);
+    }).catch(() => {});
+  }, []);
+
+  async function openTaskDetail(task: TaskItem) {
+    setLoadingDetail(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`);
+      if (res.ok) setSelectedTask(await res.json());
+    } finally { setLoadingDetail(false); }
+  }
 
   const days = eachDayOfInterval({
     start: startOfMonth(currentMonth),
@@ -74,6 +94,7 @@ export default function OperationalCalendar({ clients, contents, tasks }: Props)
   const WEEK_DAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
   return (
+    <>
     <div>
       {/* Controls */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6">
@@ -168,13 +189,14 @@ export default function OperationalCalendar({ clients, contents, tasks }: Props)
                   )}
 
                   {dayTasks.slice(0, 2).map((t) => (
-                    <div key={t.id} className="flex items-center gap-1 rounded px-1 py-0.5 min-w-0"
+                    <button key={t.id} onClick={() => openTaskDetail(t)}
+                      className="flex items-center gap-1 rounded px-1 py-0.5 min-w-0 w-full text-left hover:bg-slate-50 transition-colors"
                       title={`${t.title} — ${t.client.name}`}>
                       <ClipboardList className="w-2.5 h-2.5 flex-shrink-0" style={{ color: TASK_TYPE_COLORS[t.type] ?? "#94a3b8" }} />
                       <span className="text-[10px] truncate leading-tight flex-1 min-w-0" style={{ color: TASK_TYPE_COLORS[t.type] ?? "#94a3b8" }}>
                         {TASK_TYPES[t.type] ?? t.type}: {t.title}
                       </span>
-                    </div>
+                    </button>
                   ))}
                   {dayTasks.length > 2 && (
                     <span className="text-[10px] text-slate-400 px-1">+{dayTasks.length - 2} tarefas</span>
@@ -211,5 +233,29 @@ export default function OperationalCalendar({ clients, contents, tasks }: Props)
         </div>
       </div>
     </div>
+
+      {/* Loading overlay */}
+      {loadingDetail && (
+        <div className="fixed inset-0 bg-black/20 z-40 flex items-center justify-center">
+          <div className="bg-white rounded-xl p-4 shadow-lg flex items-center gap-3">
+            <Loader2 className="w-5 h-5 animate-spin text-[#e67efa]" />
+            <span className="text-sm text-slate-600">Carregando...</span>
+          </div>
+        </div>
+      )}
+
+      {/* Task detail slide-over */}
+      {selectedTask && (
+        <TaskDetailSlideOver
+          task={selectedTask}
+          internalUsers={internalUsers}
+          clientName={selectedTask.client?.name ?? ""}
+          onClose={() => setSelectedTask(null)}
+          onUpdate={updated => setSelectedTask(updated)}
+          onDelete={() => setSelectedTask(null)}
+          mentionUsers={mentionUsers}
+        />
+      )}
+    </>
   );
 }

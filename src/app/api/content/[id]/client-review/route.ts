@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   // Only the content owner (client) can review
   const role = (session.user as any).role;
-  if (role !== "ADMIN" && content.userId !== session.user.id) {
+  if (role !== "ADMIN" && role !== "DIRECTOR" && content.userId !== session.user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

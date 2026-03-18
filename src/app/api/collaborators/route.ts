@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { isAdminLevel } from "@/lib/roles";
 
-// GET: list all collaborators with their assigned clients
+// GET: list all internal team members (COLLABORATOR, DIRECTOR, ADMIN)
 export async function GET() {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  if (!session?.user || !isAdminLevel((session.user as any).role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const collaborators = await prisma.user.findMany({
-    where: { role: "COLLABORATOR" },
+    where: { role: { in: ["COLLABORATOR", "DIRECTOR"] } },
     select: {
-      id: true, name: true, email: true, createdAt: true,
+      id: true, name: true, email: true, role: true, createdAt: true,
       collaboratorOf: {
         include: { client: { select: { id: true, name: true } } },
       },
@@ -23,10 +24,10 @@ export async function GET() {
   return NextResponse.json(collaborators);
 }
 
-// POST: assign collaborator to client
+// POST: assign collaborator/director to client
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  if (!session?.user || !isAdminLevel((session.user as any).role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -41,10 +42,10 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(record, { status: 201 });
 }
 
-// DELETE: remove collaborator from client
+// DELETE: remove assignment from client
 export async function DELETE(req: NextRequest) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  if (!session?.user || !isAdminLevel((session.user as any).role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

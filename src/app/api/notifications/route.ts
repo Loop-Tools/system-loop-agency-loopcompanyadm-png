@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 // GET — list notifications for current user
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -15,6 +15,28 @@ export async function GET() {
   });
 
   return NextResponse.json(notifications);
+}
+
+// POST — create notification (ADMIN only)
+export async function POST(req: NextRequest) {
+  const session = await auth();
+  const roleN = (session?.user as any)?.role;
+  if (!session?.user || (roleN !== "ADMIN" && roleN !== "DIRECTOR")) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const notification = await prisma.notification.create({
+    data: {
+      userId: body.userId,
+      type: body.type,
+      title: body.title,
+      message: body.message,
+      link: body.link || null,
+      taskId: body.taskId || null,
+    },
+  });
+  return NextResponse.json(notification, { status: 201 });
 }
 
 // PATCH — mark all as read

@@ -8,7 +8,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const role = (session.user as any).role;
-  if (role !== "ADMIN" && role !== "COLLABORATOR") {
+  if (role !== "ADMIN" && role !== "DIRECTOR" && role !== "COLLABORATOR") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

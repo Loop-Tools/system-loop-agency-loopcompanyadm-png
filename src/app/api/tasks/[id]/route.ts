@@ -1,18 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-
-const taskInclude = {
-  client: { select: { id: true, name: true, email: true, avatar: true } },
-  collaborator: { select: { id: true, name: true, avatar: true } },
-  reviewer: { select: { id: true, name: true, avatar: true } },
-  content: { select: { id: true, title: true, status: true, scheduledAt: true } },
-  group: { select: { id: true, name: true, color: true, sortOrder: true } },
-  taskComments: {
-    include: { user: { select: { id: true, name: true, avatar: true } } },
-    orderBy: { createdAt: "asc" as const },
-  },
-} as const;
+import { taskInclude } from "@/lib/taskInclude";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await auth();
@@ -22,7 +11,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const role = (session.user as any).role;
-  if (role !== "ADMIN" && task.collaboratorId !== session.user.id) {
+  const isAdmin = role === "ADMIN" || role === "DIRECTOR";
+  if (!isAdmin && task.collaboratorId !== session.user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   return NextResponse.json(task);
@@ -33,6 +23,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const role = (session.user as any).role as string;
+  const userId = session.user.id!;
   const body = await req.json();
 
   const task = await prisma.task.findUnique({ where: { id: params.id } });
@@ -42,7 +33,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     if (task.collaboratorId !== session.user.id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    // Collaborators can only update status and content
+    const oldStatus = task.status;
     const updated = await prisma.task.update({
       where: { id: params.id },
       data: {
@@ -52,10 +43,23 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       },
       include: taskInclude,
     });
+    // Log status change
+    if (body.status && body.status !== oldStatus) {
+      await prisma.taskActivityLog.create({
+        data: {
+          taskId: params.id, userId,
+          action: "status_changed",
+          details: JSON.stringify({ from: oldStatus, to: body.status }),
+        },
+      });
+    }
     return NextResponse.json(updated);
   }
 
-  if (role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (role !== "ADMIN" && role !== "DIRECTOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const oldStatus = task.status;
+  const oldCollaboratorId = task.collaboratorId;
 
   const updated = await prisma.task.update({
     where: { id: params.id },
@@ -75,16 +79,30 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       briefFile: body.briefFile !== undefined ? (body.briefFile || null) : task.briefFile,
       contentFile: body.contentFile !== undefined ? (body.contentFile || null) : task.contentFile,
       contentUrl: body.contentUrl !== undefined ? (body.contentUrl || null) : task.contentUrl,
+      sortOrder: body.sortOrder !== undefined ? body.sortOrder : task.sortOrder,
     },
     include: taskInclude,
   });
+
+  // Log activity
+  const logs: any[] = [];
+  if (body.status && body.status !== oldStatus) {
+    logs.push({ taskId: params.id, userId, action: "status_changed", details: JSON.stringify({ from: oldStatus, to: body.status }) });
+  }
+  if (body.collaboratorId !== undefined && body.collaboratorId !== oldCollaboratorId) {
+    logs.push({ taskId: params.id, userId, action: "assigned", details: JSON.stringify({ collaboratorId: body.collaboratorId }) });
+  }
+  if (logs.length > 0) {
+    await prisma.taskActivityLog.createMany({ data: logs });
+  }
 
   return NextResponse.json(updated);
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  const roleD = (session?.user as any)?.role;
+  if (!session?.user || (roleD !== "ADMIN" && roleD !== "DIRECTOR")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   await prisma.task.delete({ where: { id: params.id } });

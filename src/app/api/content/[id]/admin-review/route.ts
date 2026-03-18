@@ -6,7 +6,8 @@ import { notifyClientReview, notifyCollaboratorRejection } from "@/lib/notify";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  const roleAR = (session?.user as any)?.role;
+  if (!session?.user || (roleAR !== "ADMIN" && roleAR !== "DIRECTOR")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

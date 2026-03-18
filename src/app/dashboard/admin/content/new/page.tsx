@@ -1,13 +1,14 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { isAdminLevel } from "@/lib/roles";
 import ContentForm from "@/components/ContentForm";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 
 export default async function NewContentPage() {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  if (!session?.user || !isAdminLevel((session.user as any).role)) {
     redirect("/dashboard");
   }
 

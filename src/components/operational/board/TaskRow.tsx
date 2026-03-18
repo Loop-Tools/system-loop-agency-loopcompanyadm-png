@@ -1,0 +1,240 @@
+"use client";
+import { useState } from "react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, ChevronRight, ChevronDown, Trash2 } from "lucide-react";
+import { StatusPill } from "../ui/StatusPill";
+import { PersonCell } from "../ui/PersonCell";
+import { DateBadge } from "../ui/DateBadge";
+import { AnexoCell } from "../ui/AnexoCell";
+import { LinkedContentCell } from "../ui/LinkedContentCell";
+import { BOARD_COLS, COLOR } from "../constants";
+import { formatDistanceToNow } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import type { Task, Person, SubItem } from "../types";
+
+interface TaskRowProps {
+  task: Task;
+  internalUsers: Person[];
+  clientName: string;
+  isSelected: boolean;
+  onSelect: (id: string, checked: boolean) => void;
+  onUpdate: (updated: Task) => void;
+  onDelete: (id: string) => void;
+  onClick: () => void;
+  onUpload?: (taskId: string, file: File) => Promise<string>;
+}
+
+function relTime(d: string) {
+  try { return formatDistanceToNow(new Date(d), { addSuffix: true, locale: ptBR }); } catch { return ""; }
+}
+
+export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect, onUpdate, onDelete, onClick, onUpload }: TaskRowProps) {
+  const [expanded, setExpanded] = useState(false);
+  const hasSubItems = task.subItems && task.subItems.length > 0;
+
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
+
+  async function handleDelete(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!confirm(`Eliminar "${task.title}"?`)) return;
+    await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+    onDelete(task.id);
+  }
+
+  async function patch(data: Partial<Task>) {
+    const res = await fetch(`/api/tasks/${task.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) onUpdate(await res.json());
+  }
+
+  async function handleUpload(file: File) {
+    if (!onUpload) return "";
+    return onUpload(task.id, file);
+  }
+
+  return (
+    <>
+      <div
+        ref={setNodeRef}
+        style={{
+          transform: CSS.Transform.toString(transform),
+          transition,
+          opacity: isDragging ? 0.5 : 1,
+          zIndex: isDragging ? 100 : undefined,
+          display: "grid",
+          gridTemplateColumns: BOARD_COLS,
+          height: 36,
+          alignItems: "center",
+          borderBottom: `1px solid ${COLOR.border}`,
+          background: isSelected ? COLOR.rowSelected : undefined,
+        }}
+        className={`group/row transition-colors cursor-default ${!isSelected ? "hover:bg-slate-50" : ""}`}>
+
+        {/* Checkbox + drag handle */}
+        <div className="flex items-center justify-center gap-0.5 px-1">
+          <div {...attributes} {...listeners} className="opacity-0 group-hover/row:opacity-60 cursor-grab active:cursor-grabbing flex-shrink-0">
+            <GripVertical className="w-3 h-3" style={{ color: COLOR.secondaryText }} />
+          </div>
+          <input type="checkbox" checked={isSelected} onChange={e => onSelect(task.id, e.target.checked)}
+            className="rounded cursor-pointer" style={{ accentColor: COLOR.blue, width: 14, height: 14 }} />
+        </div>
+
+        {/* Elemento (name) */}
+        <div className="flex items-center gap-1 px-2 min-w-0">
+          {hasSubItems && (
+            <button onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}
+              className="flex-shrink-0 p-0.5 rounded hover:bg-slate-200 transition-colors">
+              {expanded
+                ? <ChevronDown className="w-3 h-3" style={{ color: COLOR.secondaryText }} />
+                : <ChevronRight className="w-3 h-3" style={{ color: COLOR.secondaryText }} />
+              }
+            </button>
+          )}
+          <button onClick={onClick}
+            className="flex-1 text-left truncate transition-colors hover:underline"
+            style={{ fontSize: 14, color: isSelected ? COLOR.blue : COLOR.primaryText, fontWeight: 400 }}>
+            {task.title}
+          </button>
+        </div>
+
+        {/* Pessoa */}
+        <div className="flex items-center justify-center px-1">
+          <PersonCell
+            value={task.collaborator}
+            options={internalUsers}
+            onChange={id => patch({ collaboratorId: id } as any)}
+            size={26} />
+        </div>
+
+        {/* Data */}
+        <div className="flex items-center justify-center px-1">
+          <DateBadge value={task.endDate} taskStatus={task.status}
+            onChange={v => patch({ endDate: v } as any)} />
+        </div>
+
+        {/* Status */}
+        <div className="px-2">
+          <StatusPill status={task.status} onChange={s => patch({ status: s })} />
+        </div>
+
+        {/* Revisor */}
+        <div className="flex items-center justify-center px-1">
+          <PersonCell value={task.reviewer} options={internalUsers}
+            onChange={id => patch({ reviewerId: id } as any)}
+            placeholder="Revisor" size={26} />
+        </div>
+
+        {/* Conteúdo */}
+        <div className="px-1 overflow-hidden">
+          <LinkedContentCell
+            task={task}
+            clientName={clientName}
+            onTaskUpdate={onUpdate}
+            variant="inline" />
+        </div>
+
+        {/* Anexo */}
+        <div className="px-1">
+          <AnexoCell
+            value={task.briefFile}
+            onChange={url => patch({ briefFile: url } as any)} />
+        </div>
+
+        {/* Atualizado / Eliminar */}
+        <div className="px-2 flex items-center overflow-hidden">
+          <span className="truncate flex-1 group-hover/row:hidden" style={{ fontSize: 12, color: COLOR.secondaryText }}>
+            {relTime(task.updatedAt)}
+          </span>
+          <button
+            onClick={handleDelete}
+            className="hidden group-hover/row:flex items-center gap-1 rounded px-2 py-1 hover:bg-red-50 transition-colors"
+            style={{ fontSize: 12, color: COLOR.danger }}
+            title="Eliminar elemento"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Eliminar
+          </button>
+        </div>
+      </div>
+
+      {/* Subitems */}
+      {expanded && hasSubItems && task.subItems.map((si: SubItem) => (
+        <SubItemRowInline key={si.id} subItem={si} internalUsers={internalUsers} taskId={task.id}
+          onUpdate={(updated) => {
+            onUpdate({ ...task, subItems: task.subItems.map(s => s.id === updated.id ? updated : s) });
+          }} />
+      ))}
+    </>
+  );
+}
+
+function SubItemRowInline({ subItem, internalUsers, taskId, onUpdate }: {
+  subItem: SubItem;
+  internalUsers: Person[];
+  taskId: string;
+  onUpdate: (s: SubItem) => void;
+}) {
+  async function patch(data: Partial<SubItem>) {
+    const res = await fetch(`/api/subitems/${subItem.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) onUpdate(await res.json());
+  }
+
+  return (
+    <div
+      style={{
+        height: 34,
+        borderBottom: `1px solid ${COLOR.border}`,
+        background: "#FAFBFC",
+        display: "grid",
+        gridTemplateColumns: BOARD_COLS,
+        alignItems: "center",
+      }}>
+      {/* Checkbox + indent */}
+      <div className="flex items-center justify-center px-1 pl-8">
+        <input type="checkbox" className="rounded" style={{ accentColor: COLOR.blue, width: 12, height: 12 }} />
+      </div>
+
+      {/* Name */}
+      <div className="flex items-center pl-8 pr-2 min-w-0 relative">
+        {/* L-shape connector */}
+        <div className="absolute left-3 top-0 bottom-1/2 w-px" style={{ background: "#D0D4E4" }} />
+        <div className="absolute left-3 top-1/2 w-4 h-px" style={{ background: "#D0D4E4" }} />
+        <span className="truncate" style={{ fontSize: 13, color: COLOR.primaryText }}>{subItem.name}</span>
+      </div>
+
+      {/* Pessoa */}
+      <div className="flex items-center justify-center px-1">
+        <PersonCell value={subItem.assignee} options={internalUsers}
+          onChange={id => patch({ assigneeId: id } as any)} size={22} />
+      </div>
+
+      {/* Data */}
+      <div className="flex items-center justify-center px-1">
+        <DateBadge value={subItem.dueDate} taskStatus={subItem.status}
+          onChange={v => patch({ dueDate: v } as any)} />
+      </div>
+
+      {/* Status */}
+      <div className="px-2">
+        <StatusPill status={subItem.status} onChange={s => patch({ status: s })} size="sm" />
+      </div>
+
+      {/* Reviewer (empty for subitems) */}
+      <div />
+      {/* Content (empty for subitems) */}
+      <div />
+      {/* Updated */}
+      <div className="px-2 truncate" style={{ fontSize: 11, color: COLOR.secondaryText }}>
+        {subItem.updatedAt ? formatDistanceToNow(new Date(subItem.updatedAt), { addSuffix: true, locale: ptBR }) : ""}
+      </div>
+    </div>
+  );
+}

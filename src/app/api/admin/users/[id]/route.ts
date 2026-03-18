@@ -2,15 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import bcrypt from "bcryptjs";
+import { isAdminLevel, isAdminOnly } from "@/lib/roles";
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  const role = (session?.user as any)?.role;
+  if (!session?.user || !isAdminLevel(role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json();
   const { name, email, newPassword } = body;
+
+  // DIRECTOR cannot change passwords — internal settings are ADMIN-only
+  if (newPassword && !isAdminOnly(role)) {
+    return NextResponse.json({ error: "Apenas o Admin pode alterar passwords" }, { status: 403 });
+  }
 
   const user = await prisma.user.findUnique({ where: { id: params.id } });
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -25,7 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     data: {
       ...(name && { name }),
       ...(email && { email }),
-      ...(newPassword && { password: await bcrypt.hash(newPassword, 10) }),
+      ...(newPassword && isAdminOnly(role) && { password: await bcrypt.hash(newPassword, 10) }),
     },
     select: { id: true, name: true, email: true, role: true, createdAt: true, _count: { select: { contents: true } } },
   });
@@ -35,7 +42,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  // Only ADMIN can delete users
+  if (!session?.user || !isAdminOnly((session.user as any).role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -1,19 +1,20 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { isAdminLevel } from "@/lib/roles";
 import CollaboratorsClient from "@/components/CollaboratorsClient";
 
 export default async function CollaboratorsPage() {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  if (!session?.user || !isAdminLevel((session.user as any).role)) {
     redirect("/dashboard");
   }
 
   const [collaborators, clients] = await Promise.all([
     prisma.user.findMany({
-      where: { role: "COLLABORATOR" },
+      where: { role: { in: ["COLLABORATOR", "DIRECTOR"] } },
       select: {
-        id: true, name: true, email: true, createdAt: true,
+        id: true, name: true, email: true, role: true, createdAt: true,
         collaboratorOf: {
           include: { client: { select: { id: true, name: true } } },
         },

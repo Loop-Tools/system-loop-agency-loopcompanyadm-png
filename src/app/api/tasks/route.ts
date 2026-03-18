@@ -1,18 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-
-const taskInclude = {
-  client: { select: { id: true, name: true, email: true, avatar: true } },
-  collaborator: { select: { id: true, name: true, avatar: true } },
-  reviewer: { select: { id: true, name: true, avatar: true } },
-  content: { select: { id: true, title: true, status: true, scheduledAt: true } },
-  group: { select: { id: true, name: true, color: true, sortOrder: true } },
-  taskComments: {
-    include: { user: { select: { id: true, name: true, avatar: true } } },
-    orderBy: { createdAt: "asc" as const },
-  },
-} as const;
+import { taskInclude } from "@/lib/taskInclude";
+import { isAdminLevel } from "@/lib/roles";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -20,15 +10,20 @@ export async function GET(req: NextRequest) {
 
   const role = (session.user as any).role as string;
   const userId = session.user.id!;
+  const clientId = req.nextUrl.searchParams.get("clientId");
 
   let tasks;
-  if (role === "ADMIN") {
-    tasks = await prisma.task.findMany({ include: taskInclude, orderBy: { createdAt: "desc" } });
+  if (isAdminLevel(role)) {
+    tasks = await prisma.task.findMany({
+      where: clientId ? { clientId } : undefined,
+      include: taskInclude,
+      orderBy: [{ groupId: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
+    });
   } else if (role === "COLLABORATOR") {
     tasks = await prisma.task.findMany({
-      where: { collaboratorId: userId },
+      where: { collaboratorId: userId, ...(clientId ? { clientId } : {}) },
       include: taskInclude,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     });
   } else {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -39,7 +34,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  if (!session?.user || !isAdminLevel((session.user as any).role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -47,7 +42,7 @@ export async function POST(req: NextRequest) {
   const {
     clientId, collaboratorId, reviewerId, contentId, groupId,
     title, type, status, startDate, endDate, notes, address,
-    videoCount, briefFile, contentFile, contentUrl,
+    videoCount, briefFile, contentFile, contentUrl, sortOrder,
   } = body;
 
   if (!clientId || !title) {
@@ -72,6 +67,7 @@ export async function POST(req: NextRequest) {
       briefFile: briefFile || null,
       contentFile: contentFile || null,
       contentUrl: contentUrl || null,
+      sortOrder: sortOrder ?? 0,
     },
     include: taskInclude,
   });

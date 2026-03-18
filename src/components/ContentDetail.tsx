@@ -12,8 +12,9 @@ import {
 import Link from "next/link";
 import MediaPreview, { MediaFile } from "@/components/MediaPreview";
 import { detectMediaSource } from "@/lib/media";
+import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
 
-interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; }
+interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
 interface Content {
   id: string; lc: string | null; date: string; title: string; pillar: string | null;
   type: string | null; networks: string; brief: string | null; notes: string | null;
@@ -36,13 +37,20 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   const [caption, setCaption] = useState(content.caption || "");
   const [captionMeta, setCaptionMeta] = useState({ editedAt: content.captionEditedAt, editedRole: content.captionEditedRole });
   const [editingCaption, setEditingCaption] = useState(false);
-  const [commentText, setCommentText] = useState("");
+  const [commentText, setCommentText] = useState(""); // kept for reject flow
   const [comments, setComments] = useState<Comment[]>(content.comments);
   const [loading, setLoading] = useState(false);
   const [rejectMode, setRejectMode] = useState(false);
   const [rejectComment, setRejectComment] = useState("");
   const [bufferId, setBufferId] = useState(content.bufferId);
   const [markingRevised, setMarkingRevised] = useState(false);
+  const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
+
+  useEffect(() => {
+    fetch("/api/users/mentionable").then(r => r.json()).then(data => {
+      if (Array.isArray(data)) setMentionUsers(data);
+    }).catch(() => {});
+  }, []);
 
   // Delete
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -168,6 +176,15 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
       const addedComment = await res.json();
       setComments((p) => [...p, addedComment]); setCommentText("");
     } finally { setLoading(false); }
+  }
+
+  async function handleAddCommentWithAttachment(text: string, attachment: Attachment | null) {
+    const res = await fetch(`/api/content/${content.id}/comment`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, attachmentUrl: attachment?.url || null, attachmentType: attachment?.type || null }),
+    });
+    const addedComment = await res.json();
+    setComments((p) => [...p, addedComment]);
   }
 
   async function handleMarkRevised() {
@@ -429,20 +446,16 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                       <span className="text-xs font-semibold text-slate-700">{c.user.name}</span>
                       <span className="text-xs text-slate-400">{format(new Date(c.createdAt), "dd/MM 'às' HH:mm")}</span>
                     </div>
-                    <p className="text-sm text-slate-600">{c.text}</p>
+                    {c.text && <p className="text-sm text-slate-600">{c.text}</p>}
+                    {c.attachmentUrl && c.attachmentType && (
+                      <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
+                    )}
                   </div>
                 </div>
               ))}
               {comments.length === 0 && <p className="text-slate-400 text-sm text-center py-2">Nenhum comentário ainda</p>}
             </div>
-            <div className="flex gap-2">
-              <input type="text" value={commentText} onChange={(e) => setCommentText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleAddComment()}
-                placeholder="Adicionar comentário..."
-                className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
-              <button onClick={handleAddComment} disabled={loading || !commentText.trim()}
-                className="px-4 py-2 rounded-lg text-sm transition-opacity disabled:opacity-40 text-white"
-                style={{ background: "#1a0d2c" }}>Enviar</button>
-            </div>
+            <CommentInput onSend={handleAddCommentWithAttachment} placeholder="Adicionar comentário..." rows={1} mentionUsers={mentionUsers} />
           </div>
         </div>
 

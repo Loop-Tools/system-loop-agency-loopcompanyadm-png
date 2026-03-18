@@ -23,7 +23,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const role = (session.user as any).role;
-  if (role !== "ADMIN" && role !== "COLLABORATOR" && content.userId !== session.user.id) {
+  const isInternal = role === "ADMIN" || role === "DIRECTOR" || role === "COLLABORATOR";
+  if (!isInternal && content.userId !== session.user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -36,7 +37,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
   const body = await req.json();
   const role = (session.user as any).role as string;
-  const isAdmin = role === "ADMIN";
+  const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isCollaborator = role === "COLLABORATOR";
   const isInternal = isAdmin || isCollaborator;
 
@@ -152,7 +153,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await auth();
-  if (!session?.user || (session.user as any).role !== "ADMIN") {
+  const roleD = (session?.user as any)?.role;
+  if (!session?.user || (roleD !== "ADMIN" && roleD !== "DIRECTOR")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   await prisma.content.delete({ where: { id: params.id } });

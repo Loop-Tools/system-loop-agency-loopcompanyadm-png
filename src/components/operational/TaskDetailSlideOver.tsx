@@ -1,0 +1,558 @@
+"use client";
+import { useState, useEffect } from "react";
+import { X, Loader2, Trash2, Plus, Paperclip } from "lucide-react";
+import { format, formatDistanceToNow } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { StatusPill } from "./ui/StatusPill";
+import { PersonCell } from "./ui/PersonCell";
+import { DateBadge } from "./ui/DateBadge";
+import { ContentCell } from "./ui/ContentCell";
+import { AnexoCell } from "./ui/AnexoCell";
+import { LinkedContentCell } from "./ui/LinkedContentCell";
+import { Avatar } from "./ui/Avatar";
+import { COLOR } from "./constants";
+import type { Task, Person, SubItem, TaskComment, ActivityLogEntry } from "./types";
+import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
+
+type Tab = "details" | "subitems" | "comments" | "activity";
+
+interface TaskDetailSlideOverProps {
+  task: Task;
+  internalUsers: Person[];
+  clientName: string;
+  onClose: () => void;
+  onUpdate: (task: Task) => void;
+  onDelete: (id: string) => void;
+  mentionUsers?: MentionUser[];
+  readOnly?: boolean;
+}
+
+function activityLabel(entry: ActivityLogEntry): string {
+  try {
+    const d = JSON.parse(entry.details);
+    if (entry.action === "status_changed") return `Status alterado de "${d.from}" para "${d.to}"`;
+    if (entry.action === "assigned") return `Atribuído a colaborador`;
+    if (entry.action === "comment_added") return `Comentário adicionado`;
+  } catch {}
+  return entry.action.replace(/_/g, " ");
+}
+
+export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, onUpdate, onDelete, mentionUsers = [], readOnly = false }: TaskDetailSlideOverProps) {
+  const [tab, setTab] = useState<Tab>("details");
+  const [draft, setDraft] = useState(task);
+  const [saving, setSaving] = useState(false);
+  const [comment, setComment] = useState("");
+  const [sendingComment, setSendingComment] = useState(false);
+  const [subitems, setSubitems] = useState<SubItem[]>(task.subItems || []);
+  const [newSubitemName, setNewSubitemName] = useState("");
+  const [addingSubitem, setAddingSubitem] = useState(false);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => { requestAnimationFrame(() => setVisible(true)); }, []);
+
+  useEffect(() => {
+    setDraft(task);
+    setSubitems(task.subItems || []);
+  }, [task.id]);
+
+  function handleClose() {
+    setVisible(false);
+    setTimeout(onClose, 250);
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/tasks/${draft.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: draft.title,
+          status: draft.status,
+          collaboratorId: draft.collaboratorId,
+          reviewerId: draft.reviewerId,
+          endDate: draft.endDate,
+          startDate: draft.startDate,
+          notes: draft.notes,
+          videoCount: draft.videoCount,
+          contentFile: draft.contentFile,
+          contentUrl: draft.contentUrl,
+          briefFile: draft.briefFile,
+        }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        onUpdate(updated);
+        setDraft(updated);
+      }
+    } finally { setSaving(false); }
+  }
+
+  async function handleDelete() {
+    if (!confirm(`Eliminar tarefa "${task.title}"?`)) return;
+    await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+    onDelete(task.id);
+    handleClose();
+  }
+
+  async function handleSendComment() {
+    if (!comment.trim() || sendingComment) return;
+    setSendingComment(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/comment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: comment.trim() }),
+      });
+      if (res.ok) {
+        const newComment = await res.json();
+        const updated = { ...draft, taskComments: [...(draft.taskComments || []), newComment] };
+        setDraft(updated);
+        onUpdate(updated);
+        setComment("");
+      }
+    } finally { setSendingComment(false); }
+  }
+
+  async function handleSendCommentWithAttachment(text: string, attachment: Attachment | null) {
+    const res = await fetch(`/api/tasks/${task.id}/comment`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, attachmentUrl: attachment?.url || null, attachmentType: attachment?.type || null }),
+    });
+    if (res.ok) {
+      const newComment = await res.json();
+      const updated = { ...draft, taskComments: [...(draft.taskComments || []), newComment] };
+      setDraft(updated);
+      onUpdate(updated);
+    }
+  }
+
+  async function handleAddSubitem() {
+    if (!newSubitemName.trim()) return;
+    const res = await fetch(`/api/tasks/${task.id}/subitems`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newSubitemName.trim() }),
+    });
+    if (res.ok) {
+      const si = await res.json();
+      const newSubitems = [...subitems, si];
+      setSubitems(newSubitems);
+      onUpdate({ ...draft, subItems: newSubitems });
+      setNewSubitemName("");
+      setAddingSubitem(false);
+    }
+  }
+
+  async function handleUpdateSubitem(id: string, data: Partial<SubItem>) {
+    const res = await fetch(`/api/subitems/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      const updated = await res.json();
+      const newSubs = subitems.map(s => s.id === id ? updated : s);
+      setSubitems(newSubs);
+      onUpdate({ ...draft, subItems: newSubs });
+    }
+  }
+
+  async function handleDeleteSubitem(id: string) {
+    await fetch(`/api/subitems/${id}`, { method: "DELETE" });
+    const newSubs = subitems.filter(s => s.id !== id);
+    setSubitems(newSubs);
+    onUpdate({ ...draft, subItems: newSubs });
+  }
+
+  const comments = draft.taskComments || [];
+  const activityLog = draft.activityLog || [];
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "details", label: "Detalhes" },
+    { id: "subitems", label: `Subitens${subitems.length > 0 ? ` (${subitems.length})` : ""}` },
+    { id: "comments", label: `Comentários${comments.length > 0 ? ` (${comments.length})` : ""}` },
+    { id: "activity", label: "Actividade" },
+  ];
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 z-[300] transition-all"
+        style={{
+          opacity: visible ? 1 : 0,
+          background: "rgba(0,0,0,0.25)",
+          backdropFilter: visible ? "blur(4px)" : "blur(0px)",
+          WebkitBackdropFilter: visible ? "blur(4px)" : "blur(0px)",
+          transitionDuration: "280ms",
+          transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+        }}
+        onClick={handleClose}
+      />
+
+      {/* Panel */}
+      <div
+        className="fixed right-0 top-0 bottom-0 z-[310] flex flex-col bg-white transition-transform"
+        style={{
+          width: "min(580px, 100vw)",
+          transform: visible ? "translateX(0)" : "translateX(100%)",
+          transitionDuration: "320ms",
+          transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+          boxShadow: "-8px 0 32px rgba(0,0,0,0.10), -2px 0 8px rgba(0,0,0,0.06)",
+        }}
+      >
+        {/* Header */}
+        <div className="flex items-start gap-3 px-6 py-4 border-b" style={{ borderColor: COLOR.border }}>
+          <div className="flex-1 min-w-0">
+            <input
+              value={draft.title}
+              onChange={e => setDraft(d => ({ ...d, title: e.target.value }))}
+              className="w-full font-semibold bg-transparent focus:outline-none focus:border-b-2 border-b border-transparent"
+              style={{ fontSize: 18, color: COLOR.primaryText }}
+            />
+            {draft.group && (
+              <span
+                className="text-xs px-2 py-0.5 rounded mt-1 inline-block"
+                style={{ background: draft.group.color + "22", color: draft.group.color, fontWeight: 600 }}
+              >
+                {draft.group.name}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button onClick={handleDelete} className="p-1.5 rounded hover:bg-red-50 transition-colors" title="Eliminar tarefa">
+              <Trash2 className="w-4 h-4" style={{ color: COLOR.danger }} />
+            </button>
+            <button onClick={handleClose} className="p-1.5 rounded hover:bg-slate-100 transition-colors">
+              <X className="w-4 h-4" style={{ color: COLOR.secondaryText }} />
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex border-b" style={{ borderColor: COLOR.border }}>
+          {tabs.map(t => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className="px-4 py-2.5 text-sm transition-colors relative"
+              style={{ color: tab === t.id ? COLOR.blue : COLOR.secondaryText, fontWeight: tab === t.id ? 600 : 400 }}
+            >
+              {t.label}
+              {tab === t.id && <div className="absolute bottom-0 left-0 right-0 h-0.5" style={{ background: COLOR.blue }} />}
+            </button>
+          ))}
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto">
+
+          {/* DETAILS */}
+          {tab === "details" && (
+            <div className="p-6 space-y-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Status</label>
+                  <StatusPill status={draft.status} onChange={s => setDraft(d => ({ ...d, status: s }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Nº de vídeos</label>
+                  <input
+                    type="number"
+                    value={draft.videoCount ?? ""}
+                    min={0}
+                    onChange={e => setDraft(d => ({ ...d, videoCount: e.target.value ? parseInt(e.target.value) : null }))}
+                    className="w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1"
+                    style={{ borderColor: COLOR.border, color: COLOR.primaryText }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Pessoa</label>
+                  <div className="flex items-center gap-2 border rounded-lg px-2 py-1" style={{ borderColor: COLOR.border }}>
+                    <PersonCell
+                      value={draft.collaborator}
+                      options={internalUsers}
+                      onChange={id => setDraft(d => ({
+                        ...d,
+                        collaboratorId: id as string | null,
+                        collaborator: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
+                      }))}
+                      size={24}
+                    />
+                    <span style={{ fontSize: 13, color: COLOR.primaryText }}>
+                      {draft.collaborator?.name ?? <span style={{ color: COLOR.placeholder }}>—</span>}
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Revisor</label>
+                  <div className="flex items-center gap-2 border rounded-lg px-2 py-1" style={{ borderColor: COLOR.border }}>
+                    <PersonCell
+                      value={draft.reviewer}
+                      options={internalUsers}
+                      onChange={id => setDraft(d => ({
+                        ...d,
+                        reviewerId: id as string | null,
+                        reviewer: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
+                      }))}
+                      size={24}
+                      placeholder="Revisor"
+                    />
+                    <span style={{ fontSize: 13, color: COLOR.primaryText }}>
+                      {draft.reviewer?.name ?? <span style={{ color: COLOR.placeholder }}>—</span>}
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Data início</label>
+                  <DateBadge value={draft.startDate} onChange={v => setDraft(d => ({ ...d, startDate: v }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Data fim</label>
+                  <DateBadge value={draft.endDate} taskStatus={draft.status} onChange={v => setDraft(d => ({ ...d, endDate: v }))} />
+                </div>
+              </div>
+
+              {/* Observações */}
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Observações</label>
+                <textarea
+                  value={draft.notes ?? ""}
+                  onChange={e => setDraft(d => ({ ...d, notes: e.target.value || null }))}
+                  placeholder="Adicionar observações..."
+                  rows={4}
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 resize-none"
+                  style={{ borderColor: COLOR.border, color: COLOR.primaryText, fontSize: 14 }}
+                />
+              </div>
+
+              {/* Conteúdo */}
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Conteúdo</label>
+                <LinkedContentCell
+                  task={draft}
+                  clientName={clientName}
+                  onTaskUpdate={updatedTask => { setDraft(updatedTask); onUpdate(updatedTask); }}
+                  variant="panel" />
+              </div>
+
+              {/* Anexo */}
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Anexo</label>
+                <label className="flex items-center gap-3 border rounded-lg p-3 cursor-pointer hover:bg-slate-50 transition-colors"
+                  style={{ borderColor: draft.briefFile ? COLOR.blue : COLOR.border }}>
+                  {draft.briefFile ? (
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <Paperclip className="w-4 h-4 flex-shrink-0" style={{ color: COLOR.blue }} />
+                      <a href={draft.briefFile} target="_blank" rel="noopener noreferrer"
+                        className="text-sm truncate hover:underline" style={{ color: COLOR.blue }}
+                        onClick={e => e.stopPropagation()}>
+                        {draft.briefFile.split("/").pop()}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={e => { e.preventDefault(); setDraft(d => ({ ...d, briefFile: null })); }}
+                        className="ml-auto p-1 rounded hover:bg-red-50 flex-shrink-0"
+                        style={{ color: COLOR.danger }}>
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2" style={{ color: COLOR.secondaryText, fontSize: 14 }}>
+                      <Paperclip className="w-4 h-4" />
+                      <span>Anexar documento (PDF, Word, Excel, PPT...)</span>
+                    </div>
+                  )}
+                  <input type="file" className="hidden"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+                    onChange={async e => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const form = new FormData();
+                      form.append("file", file);
+                      const res = await fetch("/api/upload", { method: "POST", body: form });
+                      if (res.ok) {
+                        const { url } = await res.json();
+                        setDraft(d => ({ ...d, briefFile: url }));
+                      }
+                    }} />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* SUBITEMS */}
+          {tab === "subitems" && (
+            <div className="p-4">
+              {subitems.length === 0 && !addingSubitem && (
+                <p className="text-center py-8" style={{ color: COLOR.placeholder, fontSize: 14 }}>
+                  Sem subitens ainda.
+                </p>
+              )}
+
+              <div className="space-y-1">
+                {subitems.map(si => (
+                  <div
+                    key={si.id}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg border group hover:bg-slate-50"
+                    style={{ borderColor: COLOR.border }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={si.status === "DONE" || si.status === "FINALIZADO"}
+                      onChange={e => handleUpdateSubitem(si.id, { status: e.target.checked ? "DONE" : "PENDING" } as any)}
+                      className="rounded"
+                      style={{ accentColor: COLOR.blue }}
+                    />
+                    <input
+                      value={si.name}
+                      onChange={e => handleUpdateSubitem(si.id, { name: e.target.value } as any)}
+                      className="flex-1 bg-transparent focus:outline-none text-sm"
+                      style={{
+                        color: si.status === "DONE" ? COLOR.secondaryText : COLOR.primaryText,
+                        textDecoration: si.status === "DONE" ? "line-through" : "none",
+                      }}
+                    />
+                    <div className="w-28 flex-shrink-0">
+                      <StatusPill
+                        status={si.status}
+                        size="sm"
+                        onChange={s => handleUpdateSubitem(si.id, { status: s } as any)}
+                      />
+                    </div>
+                    <button
+                      onClick={() => handleDeleteSubitem(si.id)}
+                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-50 transition-all"
+                      style={{ color: COLOR.danger }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {addingSubitem ? (
+                <div className="flex items-center gap-2 mt-2">
+                  <input
+                    autoFocus
+                    value={newSubitemName}
+                    onChange={e => setNewSubitemName(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === "Enter") handleAddSubitem();
+                      if (e.key === "Escape") { setAddingSubitem(false); setNewSubitemName(""); }
+                    }}
+                    placeholder="Nome do subitem..."
+                    className="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none"
+                    style={{ borderColor: COLOR.blue, fontSize: 14 }}
+                  />
+                  <button
+                    onClick={handleAddSubitem}
+                    className="px-3 py-2 rounded text-white text-sm"
+                    style={{ background: COLOR.blue }}
+                  >
+                    Criar
+                  </button>
+                  <button
+                    onClick={() => { setAddingSubitem(false); setNewSubitemName(""); }}
+                    className="p-2 rounded hover:bg-slate-100"
+                  >
+                    <X className="w-4 h-4" style={{ color: COLOR.secondaryText }} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setAddingSubitem(true)}
+                  className="flex items-center gap-2 mt-3 px-3 py-2 rounded-lg border border-dashed w-full transition-colors hover:bg-slate-50"
+                  style={{ borderColor: COLOR.border, fontSize: 13, color: COLOR.secondaryText }}
+                >
+                  <Plus className="w-4 h-4" /> Adicionar subitem
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* COMMENTS */}
+          {tab === "comments" && (
+            <div className="flex flex-col h-full">
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {comments.length === 0 && (
+                  <p className="text-center py-8" style={{ color: COLOR.placeholder, fontSize: 14 }}>
+                    Sem comentários ainda.
+                  </p>
+                )}
+                {comments.map((c: TaskComment) => (
+                  <div key={c.id} className="flex gap-3">
+                    <Avatar name={c.user.name} avatar={c.user.avatar} size={32} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-baseline gap-2 mb-1">
+                        <span className="font-semibold" style={{ fontSize: 13, color: COLOR.primaryText }}>{c.user.name}</span>
+                        <span style={{ fontSize: 12, color: COLOR.secondaryText }}>
+                          {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true, locale: ptBR })}
+                        </span>
+                      </div>
+                      {c.text && <p className="text-sm leading-relaxed" style={{ color: COLOR.primaryText }}>{c.text}</p>}
+                      {c.attachmentUrl && c.attachmentType && (
+                        <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="p-4 border-t" style={{ borderColor: COLOR.border }}>
+                <CommentInput onSend={handleSendCommentWithAttachment} placeholder="Escrever uma atualização..." mentionUsers={mentionUsers} />
+              </div>
+            </div>
+          )}
+
+          {/* ACTIVITY */}
+          {tab === "activity" && (
+            <div className="p-4 space-y-3">
+              {activityLog.length === 0 && (
+                <p className="text-center py-8" style={{ color: COLOR.placeholder, fontSize: 14 }}>
+                  Sem actividade registada.
+                </p>
+              )}
+              {activityLog.map((entry: ActivityLogEntry) => (
+                <div key={entry.id} className="flex items-start gap-3">
+                  <div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" style={{ background: COLOR.blue }} />
+                  <div className="flex-1 min-w-0">
+                    <span className="text-sm" style={{ color: COLOR.primaryText }}>{activityLabel(entry)}</span>
+                    <span className="text-xs ml-2" style={{ color: COLOR.secondaryText }}>
+                      — {entry.user.name}, {formatDistanceToNow(new Date(entry.createdAt), { addSuffix: true, locale: ptBR })}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: COLOR.border }}>
+          <span style={{ fontSize: 12, color: COLOR.secondaryText }}>
+            Criado {format(new Date(task.createdAt), "d MMM yyyy", { locale: ptBR })}
+          </span>
+          <div className="flex gap-2">
+            <button
+              onClick={handleClose}
+              className="px-4 py-2 rounded border text-sm"
+              style={{ borderColor: COLOR.border, color: COLOR.primaryText }}
+            >
+              Fechar
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="px-4 py-2 rounded text-white text-sm font-medium disabled:opacity-60"
+              style={{ background: COLOR.blue }}
+            >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin inline" /> : "Guardar"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

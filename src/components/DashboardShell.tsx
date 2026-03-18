@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Menu, Bell, MessageCircle } from "lucide-react";
+import { Menu, Bell, MessageCircle, AtSign } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Link from "next/link";
 
@@ -41,7 +41,6 @@ export default function DashboardShell({ user, unreadCount, children }: Props) {
 
       <Sidebar
         user={user}
-        unreadCount={unreadCount}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         collapsed={collapsed}
@@ -67,7 +66,14 @@ export default function DashboardShell({ user, unreadCount, children }: Props) {
           {/* Desktop: push bell to right */}
           <div className="hidden md:flex flex-1" />
 
-          {/* Bell icon — always right */}
+          {/* @ mentions icon */}
+          <Link href="/dashboard/notifications?filter=mentions"
+            className="p-2 rounded-lg text-slate-400 hover:text-[#1a0d2c] hover:bg-slate-100 transition-colors"
+            title="Minhas menções">
+            <AtSign className="w-5 h-5" />
+          </Link>
+
+          {/* Bell icon */}
           <Link href="/dashboard/notifications" className="relative p-2 rounded-lg text-slate-400 hover:text-[#1a0d2c] hover:bg-slate-100 transition-colors">
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
