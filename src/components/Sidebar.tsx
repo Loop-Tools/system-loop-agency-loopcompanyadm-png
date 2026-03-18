@@ -76,13 +76,17 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: newFolderName.trim(), color: newFolderColor }),
       });
+      const data = await res.json();
       if (res.ok) {
-        const folder = await res.json();
-        setFolders((prev) => [...prev, folder]);
+        setFolders((prev) => [...prev, data]);
         setNewFolderName("");
         setNewFolderColor(FOLDER_COLORS_SIDEBAR[0]);
         setShowNewFolder(false);
+      } else {
+        alert("Erro ao criar pasta: " + (data?.error || res.status));
       }
+    } catch (err: any) {
+      alert("Erro ao criar pasta: " + err.message);
     } finally { setSavingFolder(false); }
   }
 
