@@ -1,7 +1,8 @@
 export const STATUS_CONFIG = [
-  { value: "PENDING",     label: "Pendente",      bg: "#C4C4C4", text: "#FFFFFF" },
+  { value: "PENDING",     label: "Pendente",       bg: "#C4C4C4", text: "#FFFFFF" },
   { value: "IN_PROGRESS", label: "Em Progresso",   bg: "#FDAB3D", text: "#FFFFFF" },
   { value: "IN_REVIEW",   label: "Em Revisão",     bg: "#E2445C", text: "#FFFFFF" },
+  { value: "IN_APPROVAL", label: "Em Aprovação",   bg: "#e67efa", text: "#1a0d2c" },
   { value: "WAITING",     label: "A Aguardar",     bg: "#A25DDC", text: "#FFFFFF" },
   { value: "DONE",        label: "Feito",           bg: "#00C875", text: "#FFFFFF" },
   { value: "FINALIZADO",  label: "Finalizado",      bg: "#0086C0", text: "#FFFFFF" },

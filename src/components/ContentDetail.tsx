@@ -501,17 +501,26 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
           {isCollaborator && canEdit && (status === "PENDING" || status === "REJECTED") && (
             <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
               <h3 className="font-semibold text-[#1a0d2c] mb-2">Submeter Conteúdo</h3>
-              <p className="text-xs text-slate-500 mb-4">Envia este conteúdo para revisão interna.</p>
+              <p className="text-xs text-slate-500 mb-4">Envia este conteúdo para revisão interna e notifica o revisor da tarefa.</p>
               <button onClick={async () => {
                 setLoading(true);
                 try {
                   const res = await fetch(`/api/content/${content.id}/submit-for-review`, { method: "POST" });
-                  if (res.ok) { const data = await res.json(); setStatus(data.status); router.refresh(); }
+                  const data = await res.json();
+                  if (res.ok) {
+                    setStatus(data.status);
+                    router.refresh();
+                  } else {
+                    alert(data.error || "Erro ao enviar para aprovação.");
+                  }
+                } catch {
+                  alert("Erro de conexão. Tente novamente.");
                 } finally { setLoading(false); }
               }} disabled={loading}
                 className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-sm disabled:opacity-50 transition-colors"
                 style={{ background: "#1a0d2c", color: "#e67efa" }}>
-                <RefreshCw className="w-4 h-4" /> Enviar para Aprovação
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                Enviar para Aprovação
               </button>
             </div>
           )}
