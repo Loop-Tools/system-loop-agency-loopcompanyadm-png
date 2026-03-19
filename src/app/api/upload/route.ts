@@ -7,24 +7,6 @@ export const config = {
   api: { bodyParser: false },
 };
 
-const ALLOWED_TYPES = [
-  // Images
-  "image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml",
-  "image/heic", "image/heif", "image/bmp", "image/tiff",
-  // Videos
-  "video/mp4", "video/quicktime", "video/webm", "video/avi",
-  "video/x-msvideo", "video/x-matroska", "video/mov", "video/3gpp", "video/mpeg",
-  // Documents
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "application/vnd.ms-powerpoint",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "text/plain", "text/csv",
-  "application/zip", "application/x-zip-compressed",
-];
 const MAX_SIZE = 200 * 1024 * 1024; // 200 MB
 
 export async function POST(req: NextRequest) {
@@ -35,9 +17,6 @@ export async function POST(req: NextRequest) {
   const file = formData.get("file") as File | null;
 
   if (!file) return NextResponse.json({ error: "Nenhum arquivo enviado" }, { status: 400 });
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    return NextResponse.json({ error: "Tipo de arquivo não permitido" }, { status: 400 });
-  }
   if (file.size > MAX_SIZE) {
     return NextResponse.json({ error: "Arquivo muito grande (máx. 200MB)" }, { status: 400 });
   }
