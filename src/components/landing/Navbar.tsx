@@ -22,10 +22,8 @@ export default function Navbar() {
     <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "bg-white/90 backdrop-blur-md shadow-sm" : "bg-transparent"}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-600 to-purple-700 flex items-center justify-center shadow-md">
-              <span className="text-white font-bold text-sm">L</span>
-            </div>
+          <div className="flex items-center gap-2.5">
+            <img src="/logo.svg" alt="Loop" className="h-8 w-auto" />
             <span className="font-bold text-xl text-gray-900">Loop Tools</span>
           </div>
 

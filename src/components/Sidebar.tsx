@@ -22,25 +22,12 @@ interface ClientFolder { id: string; name: string; color: string; clients: Clien
 
 function LoopLogo({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
-    return (
-      <svg viewBox="0 0 54 22" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-6 mx-auto">
-        <path
-          d="M40 11 C40 5.5, 32.5 2, 27 5.5 C23 8, 21 12, 17 14.5 C13 17, 8 15.5, 8 11 C8 6.5, 13 4, 17 4 C21 4, 23 8, 27 10.5 C31 13, 36 16.5, 40 11Z"
-          fill="none" stroke="#e67efa" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"
-        />
-      </svg>
-    );
+    return <img src="/logo.svg" alt="Loop" className="h-7 w-auto mx-auto" />;
   }
   return (
-    <div className="flex items-center gap-1">
-      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 900, fontSize: 26, color: "#ffffff", letterSpacing: 3 }}>L</span>
-      <svg viewBox="0 0 54 22" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-7">
-        <path
-          d="M40 11 C40 5.5, 32.5 2, 27 5.5 C23 8, 21 12, 17 14.5 C13 17, 8 15.5, 8 11 C8 6.5, 13 4, 17 4 C21 4, 23 8, 27 10.5 C31 13, 36 16.5, 40 11Z"
-          fill="none" stroke="#e67efa" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"
-        />
-      </svg>
-      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 900, fontSize: 26, color: "#ffffff", letterSpacing: 3 }}>P</span>
+    <div className="flex items-center gap-2.5">
+      <img src="/logo.svg" alt="Loop" className="h-8 w-auto" />
+      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 800, fontSize: 20, color: "#ffffff", letterSpacing: 1 }}>Loop</span>
     </div>
   );
 }

@@ -7,10 +7,8 @@ export default function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12">
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-600 to-purple-700 flex items-center justify-center">
-                <span className="text-white font-bold text-sm">L</span>
-              </div>
+            <div className="flex items-center gap-2.5 mb-4">
+              <img src="/logo.svg" alt="Loop" className="h-8 w-auto" />
               <span className="font-bold text-lg text-white">Loop Tools</span>
             </div>
             <p className="text-sm text-gray-500 leading-relaxed mb-6">
