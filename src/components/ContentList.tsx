@@ -247,7 +247,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const initialClient = searchParams.get("client") || clients[0]?.id || "";
+  const initialClient = searchParams.get("client") || "";
   const [activeClientId, setActiveClientId] = useState<string>(initialClient);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -351,6 +351,19 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
       {isInternal && clients.length > 0 && (
         <div className="mb-6 border-b border-slate-100">
           <div className="flex gap-1 overflow-x-auto pb-0">
+            {/* "Todos" tab */}
+            <button onClick={() => selectClient("")}
+              className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all border-b-2 -mb-px"
+              style={activeClientId === ""
+                ? { borderBottomColor: "#e67efa", color: "#1a0d2c", background: "rgba(230,127,250,0.06)" }
+                : { borderBottomColor: "transparent", color: "#94a3b8" }
+              }>
+              Todos
+              <span className="text-xs px-1.5 py-0.5 rounded-full font-bold"
+                style={activeClientId === "" ? { background: "#e67efa", color: "#1a0d2c" } : { background: "#f1f5f9", color: "#94a3b8" }}>
+                {contents.length}
+              </span>
+            </button>
             {clients.map((client) => {
               const count = contents.filter((c) => c.user.id === client.id).length;
               const active = activeClientId === client.id;

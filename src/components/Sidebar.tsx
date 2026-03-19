@@ -59,6 +59,7 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
   const [folders, setFolders] = useState<ClientFolder[]>([]);
   const [unfiledClients, setUnfiledClients] = useState<Client[]>([]);
   const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
+  const [unfiledOpen, setUnfiledOpen] = useState(true);
   const [clientsLoading, setClientsLoading] = useState(false);
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -282,22 +283,36 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
                       );
                     })}
                     {/* Unfiled clients */}
-                    {unfiledClients.map((client) => {
-                      const isActive = activeClientId === client.id;
-                      return (
-                        <Link
-                          key={client.id}
-                          href={`/dashboard/operational?clientId=${client.id}`}
-                          onClick={onClose}
-                          className="block truncate rounded-lg px-3 py-1.5 text-xs transition-all hover:bg-white/10"
-                          style={isActive
-                            ? { background: "rgba(230,127,250,0.2)", color: "#e67efa", fontWeight: 600 }
-                            : { color: "rgba(255,255,255,0.45)" }}
-                        >
-                          {client.name}
-                        </Link>
-                      );
-                    })}
+                    {unfiledClients.length > 0 && (
+                      <>
+                        {folders.length > 0 && (
+                          <button
+                            onClick={() => setUnfiledOpen(v => !v)}
+                            className="w-full flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all hover:bg-white/10 mt-0.5"
+                            style={{ color: "rgba(255,255,255,0.45)" }}
+                          >
+                            <span className="flex-1 text-left">Sem pasta</span>
+                            <ChevronDown className={cn("w-3 h-3 flex-shrink-0 transition-transform", unfiledOpen && "rotate-180")} />
+                          </button>
+                        )}
+                        {unfiledOpen && unfiledClients.map((client) => {
+                          const isActive = activeClientId === client.id;
+                          return (
+                            <Link
+                              key={client.id}
+                              href={`/dashboard/operational?clientId=${client.id}`}
+                              onClick={onClose}
+                              className="block truncate rounded-lg px-3 py-1.5 text-xs transition-all hover:bg-white/10"
+                              style={isActive
+                                ? { background: "rgba(230,127,250,0.2)", color: "#e67efa", fontWeight: 600 }
+                                : { color: "rgba(255,255,255,0.45)" }}
+                            >
+                              {client.name}
+                            </Link>
+                          );
+                        })}
+                      </>
+                    )}
 
                     {/* New folder inline */}
                     {showNewFolder ? (

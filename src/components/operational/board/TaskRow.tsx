@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, ChevronRight, ChevronDown, Trash2 } from "lucide-react";
+import { GripVertical, ChevronRight, ChevronDown, Trash2, MessageSquare } from "lucide-react";
 import { StatusPill } from "../ui/StatusPill";
 import { PersonCell } from "../ui/PersonCell";
 import { MultiPersonCell } from "../ui/MultiPersonCell";
@@ -77,7 +77,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
 
         {/* Checkbox + drag handle */}
         <div className="flex items-center justify-center gap-0.5 px-1">
-          <div {...attributes} {...listeners} className="opacity-0 group-hover/row:opacity-60 cursor-grab active:cursor-grabbing flex-shrink-0">
+          <div {...attributes} {...listeners} className="opacity-20 group-hover/row:opacity-70 cursor-grab active:cursor-grabbing flex-shrink-0" style={{ touchAction: "none" }}>
             <GripVertical className="w-3 h-3" style={{ color: COLOR.secondaryText }} />
           </div>
           <input type="checkbox" checked={isSelected} onChange={e => onSelect(task.id, e.target.checked)}
@@ -100,6 +100,20 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
             style={{ fontSize: 14, color: isSelected ? COLOR.blue : COLOR.primaryText, fontWeight: 400 }}>
             {task.title}
           </button>
+        </div>
+
+        {/* Comentários */}
+        <div className="flex items-center justify-center px-1">
+          {task.taskComments.length > 0 ? (
+            <button onClick={onClick} className="flex items-center gap-0.5 hover:opacity-70 transition-opacity" title={`${task.taskComments.length} comentário(s)`}>
+              <MessageSquare className="w-3.5 h-3.5" style={{ color: COLOR.blue }} />
+              <span style={{ fontSize: 11, color: COLOR.blue, fontWeight: 600 }}>{task.taskComments.length}</span>
+            </button>
+          ) : (
+            <span style={{ color: COLOR.placeholder }}>
+              <MessageSquare className="w-3.5 h-3.5 opacity-30" />
+            </span>
+          )}
         </div>
 
         {/* Pessoa */}
@@ -210,6 +224,9 @@ function SubItemRowInline({ subItem, internalUsers, taskId, onUpdate }: {
         <div className="absolute left-3 top-1/2 w-4 h-px" style={{ background: "#D0D4E4" }} />
         <span className="truncate" style={{ fontSize: 13, color: COLOR.primaryText }}>{subItem.name}</span>
       </div>
+
+      {/* Comentários (vazio em subitems) */}
+      <div />
 
       {/* Pessoa */}
       <div className="flex items-center justify-center px-1">

@@ -29,10 +29,10 @@ export const DEFAULT_GROUP_NAMES = [
   "Design Gráfico",
 ];
 
-// Grid columns: checkbox | name | pessoa | data | status | revisor | conteúdo | anexo | atualizado
-export const BOARD_COLS = "40px minmax(250px,1fr) 120px 100px 130px 120px 130px 110px 120px";
+// Grid columns: checkbox | name | comentários | pessoa | data | status | revisor | conteúdo | anexo | atualizado
+export const BOARD_COLS = "40px minmax(250px,1fr) 50px 120px 100px 130px 120px 130px 110px 120px";
 export const COL_HEADERS = [
-  "", "Elemento", "Pessoa", "Data", "Status", "Revisor", "Conteúdo", "Anexo", "Atualizado",
+  "", "Elemento", "💬", "Pessoa", "Data", "Status", "Revisor", "Conteúdo", "Anexo", "Atualizado",
 ];
 
 export const COLOR = {
