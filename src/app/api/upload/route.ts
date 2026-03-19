@@ -10,8 +10,10 @@ export const config = {
 const ALLOWED_TYPES = [
   // Images
   "image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml",
+  "image/heic", "image/heif", "image/bmp", "image/tiff",
   // Videos
   "video/mp4", "video/quicktime", "video/webm", "video/avi",
+  "video/x-msvideo", "video/x-matroska", "video/mov", "video/3gpp", "video/mpeg",
   // Documents
   "application/pdf",
   "application/msword",

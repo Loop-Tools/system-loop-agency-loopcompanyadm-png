@@ -67,6 +67,10 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     return [{ url: "", label: "", inputType: "link" as const }];
   });
   const [savingMedia, setSavingMedia] = useState(false);
+  const [mediaFilesState, setMediaFilesState] = useState<MediaFile[]>(() => {
+    try { const p = JSON.parse(content.mediaFiles || "[]"); if (Array.isArray(p) && p.length > 0) return p; } catch {} return [];
+  });
+  const [mediaUrlState, setMediaUrlState] = useState<string | null>(content.mediaUrl);
   const fileRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   function setMediaEntry(i: number, patch: Partial<MediaEntry>) {
@@ -98,13 +102,17 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     setSavingMedia(true);
     try {
       const valid = editedMedia.filter((f) => f.url.trim()).map(({ url, label }) => ({ url, label }));
-      await fetch(`/api/content/${content.id}`, {
+      const res = await fetch(`/api/content/${content.id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mediaFiles: JSON.stringify(valid), mediaUrl: valid[0]?.url || null }),
       });
-      mediaFiles = valid;
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Erro ao salvar mídia"); }
+      setMediaFilesState(valid);
+      setMediaUrlState(valid[0]?.url || null);
       setEditMediaMode(false);
       router.refresh();
+    } catch (err: any) {
+      alert(err.message || "Erro ao salvar mídia. Tente novamente.");
     } finally { setSavingMedia(false); }
   }
 
@@ -130,13 +138,14 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
           setCaption(data.caption || "");
           setCaptionMeta({ editedAt: data.captionEditedAt, editedRole: data.captionEditedRole });
         }
+        try { const p = JSON.parse(data.mediaFiles || "[]"); setMediaFilesState(Array.isArray(p) && p.length > 0 ? p : []); } catch {}
+        setMediaUrlState(data.mediaUrl || null);
       } catch {}
     }, 5000);
     return () => clearInterval(timer);
   }, [content.id, editingCaption]);
 
-  let mediaFiles: MediaFile[] = [];
-  try { const p = JSON.parse(content.mediaFiles || "[]"); if (Array.isArray(p) && p.length > 0) mediaFiles = p; } catch {}
+  const mediaFiles = mediaFilesState;
 
   async function handleApprove() {
     setLoading(true);
@@ -326,15 +335,15 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
           <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-[#1a0d2c]">Prévia do Conteúdo</h2>
-              {canSeeInternal && (mediaFiles.length > 0 || content.mediaUrl) && (
+              {canSeeInternal && (mediaFiles.length > 0 || mediaUrlState) && (
                 <button onClick={() => setEditMediaMode(true)}
                   className="flex items-center gap-1 text-[#e67efa] hover:opacity-75 text-sm">
                   <ImagePlus className="w-3.5 h-3.5" /> Alterar mídia
                 </button>
               )}
             </div>
-            {mediaFiles.length > 0 || content.mediaUrl ? (
-              <MediaPreview url={content.mediaUrl || undefined} mediaFiles={mediaFiles.length > 0 ? mediaFiles : undefined} title={content.title} />
+            {mediaFiles.length > 0 || mediaUrlState ? (
+              <MediaPreview url={mediaUrlState || undefined} mediaFiles={mediaFiles.length > 0 ? mediaFiles : undefined} title={content.title} />
             ) : canSeeInternal ? (
               <div>
                 <input
@@ -349,14 +358,20 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                     const fd = new FormData(); fd.append("file", file);
                     try {
                       const res = await fetch("/api/upload", { method: "POST", body: fd });
-                      const data = await res.json();
-                      if (!res.ok) throw new Error(data.error);
-                      const newEntry = [{ url: data.url, label: "" }];
-                      await fetch(`/api/content/${content.id}`, {
+                      const uploadData = await res.json();
+                      if (!res.ok) throw new Error(uploadData.error || "Erro no upload");
+                      const newEntry = [{ url: uploadData.url, label: "" }];
+                      const putRes = await fetch(`/api/content/${content.id}`, {
                         method: "PUT", headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ mediaFiles: JSON.stringify(newEntry), mediaUrl: data.url }),
+                        body: JSON.stringify({ mediaFiles: JSON.stringify(newEntry), mediaUrl: uploadData.url }),
                       });
+                      if (!putRes.ok) { const d = await putRes.json(); throw new Error(d.error || "Erro ao salvar mídia"); }
+                      setMediaFilesState(newEntry);
+                      setMediaUrlState(uploadData.url);
+                      setEditedMedia(newEntry.map(e => ({ ...e, inputType: "link" as const })));
                       router.refresh();
+                    } catch (err: any) {
+                      alert(err.message || "Erro ao enviar mídia. Tente novamente.");
                     } finally { setSavingMedia(false); }
                   }}
                 />
