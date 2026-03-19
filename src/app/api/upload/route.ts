@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { writeFile, mkdir } from "fs/promises";
-import { join } from "path";
-
-export const config = {
-  api: { bodyParser: false },
-};
+import { put } from "@vercel/blob";
 
 const MAX_SIZE = 200 * 1024 * 1024; // 200 MB
 
@@ -22,14 +17,9 @@ export async function POST(req: NextRequest) {
   }
 
   const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
-  const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  const filename = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
-  const uploadDir = join(process.cwd(), "public", "uploads");
-  await mkdir(uploadDir, { recursive: true });
-  const filepath = join(uploadDir, filename);
+  const blob = await put(filename, file, { access: "public" });
 
-  const bytes = await file.arrayBuffer();
-  await writeFile(filepath, Buffer.from(bytes));
-
-  return NextResponse.json({ url: `/uploads/${filename}` });
+  return NextResponse.json({ url: blob.url });
 }
