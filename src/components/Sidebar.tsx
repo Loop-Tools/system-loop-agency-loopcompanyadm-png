@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
@@ -22,14 +23,9 @@ interface ClientFolder { id: string; name: string; color: string; clients: Clien
 
 function LoopLogo({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
-    return <img src="/logo.svg" alt="Loop" className="h-7 w-auto mx-auto" />;
+    return <Logo className="h-7 w-auto mx-auto" />;
   }
-  return (
-    <div className="flex items-center gap-2.5">
-      <img src="/logo.svg" alt="Loop" className="h-8 w-auto" />
-      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 800, fontSize: 20, color: "#ffffff", letterSpacing: 1 }}>Loop</span>
-    </div>
-  );
+  return <Logo className="h-8 w-auto" />;
 }
 
 export default function Sidebar({ user, isOpen = false, onClose, collapsed = false, onToggleCollapse }: Props) {

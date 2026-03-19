@@ -3,21 +3,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, X, CheckCircle2 } from "lucide-react";
-
-function LoopLogoLarge() {
-  return (
-    <div className="flex items-center justify-center gap-1">
-      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 900, fontSize: 42, color: "#1a0d2c", letterSpacing: 4 }}>L</span>
-      <svg viewBox="0 0 72 28" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 38 }}>
-        <path
-          d="M54 14 C54 7, 43 2.5, 36 7 C31 10, 28 16, 22 19.5 C16 23, 9 21, 9 14 C9 7, 16 4, 22 4 C28 4, 31 10, 36 13.5 C41 17, 48 21.5, 54 14Z"
-          fill="none" stroke="#e67efa" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"
-        />
-      </svg>
-      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 900, fontSize: 42, color: "#1a0d2c", letterSpacing: 4 }}>P</span>
-    </div>
-  );
-}
+import Logo from "@/components/Logo";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -63,7 +49,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex" style={{ background: "#f7f4fc" }}>
       {/* Left panel */}
       <div className="hidden lg:flex lg:w-1/2 flex-col items-center justify-center p-12" style={{ background: "#1a0d2c" }}>
-        <LoopLogoLarge />
+        <Logo className="h-14 w-auto" />
         <p className="mt-6 text-center text-lg" style={{ color: "rgba(255,255,255,0.55)", maxWidth: 320, lineHeight: 1.7 }}>
           Aprovação de conteúdo simplificada.<br />Conecte sua equipe aos clientes.
         </p>
@@ -80,7 +66,7 @@ export default function LoginPage() {
       {/* Right panel */}
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
-          <div className="lg:hidden flex justify-center mb-8"><LoopLogoLarge /></div>
+          <div className="lg:hidden flex justify-center mb-8"><Logo className="h-14 w-auto" /></div>
 
           <h2 className="text-2xl font-bold mb-1" style={{ color: "#1a0d2c" }}>Bem-vindo</h2>
           <p className="text-sm mb-8" style={{ color: "#94a3b8" }}>Faça login para acessar o painel</p>

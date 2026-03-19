@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "@/components/Logo";
 
 export default function Footer() {
   return (
@@ -7,9 +8,8 @@ export default function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12">
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
-            <div className="flex items-center gap-2.5 mb-4">
-              <img src="/logo.svg" alt="Loop" className="h-8 w-auto" />
-              <span className="font-bold text-lg text-white">Loop Tools</span>
+            <div className="mb-4">
+              <Logo className="h-9 w-auto" />
             </div>
             <p className="text-sm text-gray-500 leading-relaxed mb-6">
               A plataforma de gestão de conteúdo para equipas modernas.
