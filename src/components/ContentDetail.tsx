@@ -336,10 +336,27 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-[#1a0d2c]">Prévia do Conteúdo</h2>
               {canSeeInternal && (mediaFiles.length > 0 || mediaUrlState) && (
-                <button onClick={() => setEditMediaMode(true)}
-                  className="flex items-center gap-1 text-[#e67efa] hover:opacity-75 text-sm">
-                  <ImagePlus className="w-3.5 h-3.5" /> Alterar mídia
-                </button>
+                <div className="flex items-center gap-3">
+                  <button onClick={() => setEditMediaMode(true)}
+                    className="flex items-center gap-1 text-[#e67efa] hover:opacity-75 text-sm">
+                    <ImagePlus className="w-3.5 h-3.5" /> Alterar mídia
+                  </button>
+                  <button onClick={async () => {
+                    if (!confirm("Remover a mídia deste conteúdo?")) return;
+                    try {
+                      const res = await fetch(`/api/content/${content.id}`, {
+                        method: "PUT", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ mediaFiles: "[]", mediaUrl: null }),
+                      });
+                      if (!res.ok) throw new Error("Erro ao remover mídia");
+                      setMediaFilesState([]);
+                      setMediaUrlState(null);
+                      setEditedMedia([{ url: "", label: "", inputType: "link" as const }]);
+                    } catch { alert("Erro ao remover mídia. Tente novamente."); }
+                  }} className="flex items-center gap-1 text-red-400 hover:text-red-600 hover:opacity-75 text-sm">
+                    <Trash2 className="w-3.5 h-3.5" /> Remover
+                  </button>
+                </div>
               )}
             </div>
             {mediaFiles.length > 0 || mediaUrlState ? (
