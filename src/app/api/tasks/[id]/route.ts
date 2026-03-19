@@ -64,12 +64,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   // Handle multi-assignees
   let newCollaboratorId = body.collaboratorId !== undefined ? (body.collaboratorId || null) : task.collaboratorId;
   if (body.assigneeIds !== undefined) {
-    const ids: string[] = body.assigneeIds;
+    const ids: string[] = Array.from(new Set(body.assigneeIds as string[])); // deduplicate
     await prisma.taskAssignee.deleteMany({ where: { taskId: params.id } });
-    if (ids.length > 0) {
-      await prisma.taskAssignee.createMany({
-        data: ids.map(userId => ({ taskId: params.id, userId })),
-        skipDuplicates: true,
+    for (const uid of ids) {
+      await prisma.taskAssignee.create({
+        data: { taskId: params.id, userId: uid },
       });
     }
     newCollaboratorId = ids[0] ?? null;

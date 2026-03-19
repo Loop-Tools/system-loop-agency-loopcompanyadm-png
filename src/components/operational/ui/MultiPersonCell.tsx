@@ -19,10 +19,16 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   // Local pending selection — updated instantly, synced to API on close
   const [pending, setPending] = useState<Person[]>(value);
+  const pendingRef = useRef<Person[]>(value); // ref to avoid stale closure in close()
+  const valueRef = useRef<Person[]>(value);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Keep pending in sync when value changes externally (e.g. bulk assign)
+  // Keep refs in sync
+  useEffect(() => { pendingRef.current = pending; }, [pending]);
+  useEffect(() => { valueRef.current = value; }, [value]);
+
+  // Keep pending in sync when value changes externally (e.g. bulk assign, polling)
   useEffect(() => {
     if (!open) setPending(value);
   }, [value, open]);
@@ -36,11 +42,13 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
   function close() {
     setOpen(false);
     setSearch("");
-    // Only fire API call if selection actually changed
-    const pendingIds = pending.map(p => p.id).sort().join(",");
-    const valueIds = value.map(p => p.id).sort().join(",");
+    // Use refs to avoid stale closure issues
+    const cur = pendingRef.current;
+    const prev = valueRef.current;
+    const pendingIds = cur.map(p => p.id).sort().join(",");
+    const valueIds = prev.map(p => p.id).sort().join(",");
     if (pendingIds !== valueIds) {
-      onChange?.(pending.map(p => p.id));
+      onChange?.(cur.map(p => p.id));
     }
   }
 
