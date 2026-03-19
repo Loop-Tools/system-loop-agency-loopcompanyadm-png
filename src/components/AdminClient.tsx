@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown } from "lucide-react";
+import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 const FOLDER_COLORS = ["#579BFC","#A25DDC","#FDAB3D","#E2445C","#00C875","#0086C0","#FF158A","#037F4C"];
@@ -16,6 +16,46 @@ interface Client {
   email: string;
   createdAt: string;
   _count: { contents: number };
+}
+
+function ClientRow({ client, onEdit, onDelete }: { client: Client; onEdit: (c: Client) => void; onDelete: (id: string) => void }) {
+  return (
+    <tr className="hover:bg-slate-50 transition-colors">
+      <td className="px-6 py-4">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
+            style={{ background: "#1a0d2c", color: "#e67efa" }}>
+            {client.name.charAt(0).toUpperCase()}
+          </div>
+          <span className="font-medium text-slate-800">{client.name}</span>
+        </div>
+      </td>
+      <td className="px-6 py-4 text-sm text-slate-500 hidden sm:table-cell">{client.email}</td>
+      <td className="px-6 py-4 hidden md:table-cell">
+        <span className="text-sm text-slate-700">{client._count.contents} posts</span>
+      </td>
+      <td className="px-6 py-4 text-sm text-slate-500 hidden md:table-cell">
+        {format(new Date(client.createdAt), "dd/MM/yyyy")}
+      </td>
+      <td className="px-6 py-4">
+        <div className="flex items-center gap-2 justify-end">
+          <Link href={`/dashboard/content?client=${client.id}`}
+            className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-colors hover:opacity-80"
+            style={{ color: "#e67efa", background: "rgba(230,127,250,0.08)" }}>
+            <FileText className="w-3.5 h-3.5" /> Conteúdos
+          </Link>
+          <button onClick={() => onEdit(client)}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#1a0d2c] hover:bg-slate-100 transition-colors" title="Editar cliente">
+            <Edit2 className="w-4 h-4" />
+          </button>
+          <button onClick={() => onDelete(client.id)}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Excluir cliente">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
 }
 
 export default function AdminClient({ clients: initialClients }: { clients: Client[] }) {
@@ -45,6 +85,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
 
   // Folders
   const [folders, setFolders] = useState<ClientFolder[]>([]);
+  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const [showFolderManager, setShowFolderManager] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [newFolderColor, setNewFolderColor] = useState(FOLDER_COLORS[0]);
@@ -214,62 +255,106 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
         </div>
       )}
 
-      {/* Clients List */}
-      <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>
-              <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Cliente</th>
-              <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden sm:table-cell">Email</th>
-              <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
-              <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
-              <th className="px-6 py-3"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-50">
-            {clients.map((client) => (
-              <tr key={client.id} className="hover:bg-slate-50 transition-colors">
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
-                      style={{ background: "#1a0d2c", color: "#e67efa" }}>
-                      {client.name.charAt(0).toUpperCase()}
-                    </div>
-                    <span className="font-medium text-slate-800">{client.name}</span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-sm text-slate-500 hidden sm:table-cell">{client.email}</td>
-                <td className="px-6 py-4 hidden md:table-cell">
-                  <span className="text-sm text-slate-700">{client._count.contents} posts</span>
-                </td>
-                <td className="px-6 py-4 text-sm text-slate-500 hidden md:table-cell">
-                  {format(new Date(client.createdAt), "dd/MM/yyyy")}
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-2 justify-end">
-                    <Link href={`/dashboard/content?client=${client.id}`}
-                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-colors hover:opacity-80"
-                      style={{ color: "#e67efa", background: "rgba(230,127,250,0.08)" }}>
-                      <FileText className="w-3.5 h-3.5" /> Conteúdos
-                    </Link>
-                    <button onClick={() => openEdit(client)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#1a0d2c] hover:bg-slate-100 transition-colors" title="Editar cliente">
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => setDeleteId(client.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Excluir cliente">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {clients.length === 0 && (
-          <p className="text-center text-slate-400 py-8">Nenhum cliente cadastrado</p>
-        )}
-      </div>
+      {/* Clients List — grouped by folder */}
+      {clients.length === 0 ? (
+        <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-8 text-center text-slate-400">
+          Nenhum cliente cadastrado
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {/* Folder groups */}
+          {folders.map((folder) => {
+            const folderClients = clients.filter((c) => folder.clients.some((fc) => fc.id === c.id));
+            if (folderClients.length === 0) return null;
+            const collapsed = collapsedFolders.has(folder.id);
+            return (
+              <div key={folder.id} className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+                <button
+                  onClick={() => setCollapsedFolders((prev) => {
+                    const next = new Set(prev);
+                    collapsed ? next.delete(folder.id) : next.add(folder.id);
+                    return next;
+                  })}
+                  className="w-full flex items-center gap-3 px-5 py-3 border-b border-slate-100 hover:bg-slate-50 transition-colors"
+                  style={{ borderLeft: `4px solid ${folder.color}` }}
+                >
+                  {collapsed
+                    ? <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                    : <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                  }
+                  <span className="font-semibold text-sm" style={{ color: folder.color }}>{folder.name}</span>
+                  <span className="text-xs text-slate-400 ml-1">{folderClients.length} cliente{folderClients.length !== 1 ? "s" : ""}</span>
+                </button>
+                {!collapsed && (
+                  <table className="w-full">
+                    <thead className="bg-slate-50 border-b border-slate-100">
+                      <tr>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Cliente</th>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Email</th>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
+                        <th className="px-6 py-2.5" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {folderClients.map((client) => (
+                        <ClientRow key={client.id} client={client} onEdit={openEdit} onDelete={setDeleteId} />
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Unfiled clients */}
+          {(() => {
+            const filedIds = new Set(folders.flatMap((f) => f.clients.map((c) => c.id)));
+            const unfiled = clients.filter((c) => !filedIds.has(c.id));
+            if (unfiled.length === 0) return null;
+            const collapsed = collapsedFolders.has("__unfiled__");
+            return (
+              <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+                {folders.length > 0 && (
+                  <button
+                    onClick={() => setCollapsedFolders((prev) => {
+                      const next = new Set(prev);
+                      collapsed ? next.delete("__unfiled__") : next.add("__unfiled__");
+                      return next;
+                    })}
+                    className="w-full flex items-center gap-3 px-5 py-3 border-b border-slate-100 hover:bg-slate-50 transition-colors border-l-4 border-l-slate-200"
+                  >
+                    {collapsed
+                      ? <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                      : <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                    }
+                    <span className="font-semibold text-sm text-slate-500">Sem pasta</span>
+                    <span className="text-xs text-slate-400 ml-1">{unfiled.length} cliente{unfiled.length !== 1 ? "s" : ""}</span>
+                  </button>
+                )}
+                {!collapsed && (
+                  <table className="w-full">
+                    <thead className="bg-slate-50 border-b border-slate-100">
+                      <tr>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Cliente</th>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Email</th>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
+                        <th className="px-6 py-2.5" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {unfiled.map((client) => (
+                        <ClientRow key={client.id} client={client} onEdit={openEdit} onDelete={setDeleteId} />
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+      )}
 
       {/* Edit Client Modal */}
       {editClient && (
