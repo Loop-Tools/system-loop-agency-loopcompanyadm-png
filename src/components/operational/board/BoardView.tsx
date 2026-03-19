@@ -124,10 +124,12 @@ export function BoardView({
       if (activeTask.groupId === targetGroupId) {
         const reordered = arrayMove(groupTasks, oldIdx, newIdx);
         updatedItems = reordered.map((t, i) => ({ id: t.id, sortOrder: i }));
-        onTasksChange(tasks.map(t => {
-          const upd = updatedItems.find(u => u.id === t.id);
-          return upd ? { ...t, sortOrder: upd.sortOrder } : t;
-        }));
+        const reorderedTasks = reordered.map((t, i) => ({ ...t, sortOrder: i }));
+        // Replace the group's tasks in the array in the new order so SortableContext positions update
+        onTasksChange([
+          ...tasks.filter(t => t.groupId !== activeTask.groupId),
+          ...reorderedTasks,
+        ]);
       } else {
         // Cross-group move
         const movedTask = { ...activeTask, groupId: targetGroupId ?? null };
@@ -137,10 +139,13 @@ export function BoardView({
           ...oldGroupRemaining.map((t, i) => ({ id: t.id, sortOrder: i })),
           ...newGroupTasks.map((t, i) => ({ id: t.id, sortOrder: i, groupId: targetGroupId ?? null })),
         ];
-        onTasksChange(tasks.map(t => {
-          const upd = updatedItems.find(u => u.id === t.id);
-          return upd ? { ...t, sortOrder: upd.sortOrder, groupId: upd.groupId !== undefined ? upd.groupId : t.groupId } : t;
-        }));
+        const oldGroupUpdated = oldGroupRemaining.map((t, i) => ({ ...t, sortOrder: i }));
+        const newGroupUpdated = newGroupTasks.map((t, i) => ({ ...t, sortOrder: i, groupId: targetGroupId ?? null }));
+        onTasksChange([
+          ...tasks.filter(t => t.groupId !== activeTask.groupId && t.groupId !== targetGroupId),
+          ...oldGroupUpdated,
+          ...newGroupUpdated,
+        ]);
       }
 
       fetch("/api/tasks/reorder", {
