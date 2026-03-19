@@ -225,6 +225,16 @@ export function MultiPersonCell({ value, options, onChange, size = 26 }: MultiPe
               </>
             )}
           </div>
+          {/* Confirm button */}
+          <div className="p-2 border-t" style={{ borderColor: COLOR.border }}>
+            <button
+              onClick={close}
+              className="w-full py-1.5 rounded-lg text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              style={{ background: COLOR.blue, fontSize: 13 }}
+            >
+              Confirmar
+            </button>
+          </div>
         </div>,
         document.body
       )}
