@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { put } from "@vercel/blob";
+import { writeFile, mkdir } from "fs/promises";
+import { join } from "path";
+
+export const config = {
+  api: { bodyParser: false },
+};
 
 const ALLOWED_TYPES = [
   // Images
@@ -35,10 +40,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Arquivo muito grande (máx. 200MB)" }, { status: 400 });
   }
 
-  const ext = file.name.split(".").pop() || "bin";
-  const filename = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
+  const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
-  const blob = await put(filename, file, { access: "public" });
+  const uploadDir = join(process.cwd(), "public", "uploads");
+  await mkdir(uploadDir, { recursive: true });
+  const filepath = join(uploadDir, filename);
 
-  return NextResponse.json({ url: blob.url });
+  const bytes = await file.arrayBuffer();
+  await writeFile(filepath, Buffer.from(bytes));
+
+  return NextResponse.json({ url: `/uploads/${filename}` });
 }

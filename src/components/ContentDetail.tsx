@@ -87,9 +87,12 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     try {
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(data.error || "Erro ao enviar ficheiro");
       setMediaEntry(i, { url: data.url, uploading: false });
-    } catch { setMediaEntry(i, { uploading: false }); }
+    } catch (err: any) {
+      setMediaEntry(i, { uploading: false });
+      alert(err.message || "Erro ao enviar ficheiro. Tente novamente.");
+    }
   }
   async function handleSaveMedia() {
     setSavingMedia(true);
