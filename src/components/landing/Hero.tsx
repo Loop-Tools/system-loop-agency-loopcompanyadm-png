@@ -1,3 +1,4 @@
+"use client";
 import Link from "next/link";
 import { CheckCircle2, Clock, MessageSquare, Star } from "lucide-react";
 
