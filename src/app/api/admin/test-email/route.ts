@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (!email) return NextResponse.json({ error: "email obrigatório" }, { status: 400 });
 
   try {
-    await sendWelcomeEmail({ name: "Teste SMTP", email, role: "CLIENT" });
+    await sendWelcomeEmail({ name: "Teste SMTP", email, password: "senha-de-teste-123", role: "CLIENT" });
     return NextResponse.json({ ok: true, message: `Email enviado para ${email}`, vars: smtpVars });
   } catch (e: any) {
     return NextResponse.json({

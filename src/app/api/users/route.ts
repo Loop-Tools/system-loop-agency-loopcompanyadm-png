@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
 
     // Send welcome email (fire-and-forget)
     const emailRole = (role === "ADMIN" || role === "DIRECTOR") ? "COLLABORATOR" : role;
-    sendWelcomeEmail({ name: body.name, email: body.email, role: emailRole as "CLIENT" | "COLLABORATOR" }).catch((err) => {
+    sendWelcomeEmail({ name: body.name, email: body.email, password: body.password, role: emailRole as "CLIENT" | "COLLABORATOR" }).catch((err) => {
       console.error("[sendWelcomeEmail] Erro ao enviar email:", err?.message || err);
     });
 
