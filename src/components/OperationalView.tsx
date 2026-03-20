@@ -10,6 +10,7 @@ import { TimelineView } from "./operational/TimelineView";
 import { CalendarView } from "./operational/CalendarView";
 import { AutomationView } from "./operational/AutomationView";
 import { TaskDetailSlideOver } from "./operational/TaskDetailSlideOver";
+import { AgentPanel } from "./operational/ui/AgentPanel";
 import { COLOR, STATUS_CONFIG } from "./operational/constants";
 import type { Task, TaskGroup, Person, BoardView as BoardViewType, BoardFilters } from "./operational/types";
 import type { MentionUser } from "./CommentInput";
@@ -88,6 +89,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
   const [bulkAssigning, setBulkAssigning] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
   const bulkDateRef = useRef<HTMLInputElement>(null);
+  const [agentOpen, setAgentOpen] = useState(false);
 
   async function loadData() {
     return Promise.all([
@@ -361,6 +363,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
           filters={filters}
           onFiltersChange={setFilters}
           internalUsers={internalUsers}
+          onAgentOpen={() => setAgentOpen(true)}
         />
       </div>
 
@@ -417,6 +420,15 @@ export default function OperationalView({ client, internalUsers }: Props) {
           />
         )}
       </div>
+
+      {/* Agent panel */}
+      {agentOpen && (
+        <AgentPanel
+          clientId={client.id}
+          onClose={() => setAgentOpen(false)}
+          onTasksChanged={loadData}
+        />
+      )}
 
       {/* Task detail slide-over */}
       {selectedTask && (

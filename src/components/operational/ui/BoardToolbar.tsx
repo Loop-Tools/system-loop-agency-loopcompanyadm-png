@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Search, SlidersHorizontal, LayoutGrid, List, Calendar, GitBranch, X, Zap } from "lucide-react";
+import { Search, SlidersHorizontal, LayoutGrid, List, Calendar, GitBranch, X, Zap, Sparkles } from "lucide-react";
 import { STATUS_CONFIG, COLOR } from "../constants";
 import { Avatar } from "./Avatar";
 import type { Person, BoardView, BoardFilters } from "../types";
@@ -11,9 +11,10 @@ interface BoardToolbarProps {
   filters: BoardFilters;
   onFiltersChange: (f: BoardFilters) => void;
   internalUsers: Person[];
+  onAgentOpen?: () => void;
 }
 
-export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChange, internalUsers }: BoardToolbarProps) {
+export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChange, internalUsers, onAgentOpen }: BoardToolbarProps) {
   const [filterOpen, setFilterOpen] = useState(false);
 
   const hasActiveFilters = filters.search || filters.assigneeIds.length > 0 || filters.statusValues.length > 0 || filters.reviewerIds.length > 0;
@@ -61,6 +62,18 @@ export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChang
 
         {/* Spacer */}
         <div className="flex-1" />
+
+        {/* Agent button */}
+        {onAgentOpen && (
+          <button
+            onClick={onAgentOpen}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all hover:opacity-90"
+            style={{ background: "#e67efa", color: "#1a0d2c" }}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Agente IA</span>
+          </button>
+        )}
 
         {/* View toggle */}
         <div className="flex items-center border rounded overflow-hidden" style={{ borderColor: COLOR.border }}>

@@ -1,0 +1,283 @@
+import { NextRequest } from "next/server";
+import Anthropic from "@anthropic-ai/sdk";
+import { prisma } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import { isInternalRole } from "@/lib/roles";
+
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
+
+const TOOLS: Anthropic.Tool[] = [
+  {
+    name: "list_groups",
+    description: "Lista todos os grupos de tarefas disponíveis para o cliente atual",
+    input_schema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "list_tasks",
+    description: "Lista as tarefas existentes, opcionalmente filtradas por grupo",
+    input_schema: {
+      type: "object",
+      properties: {
+        groupId: { type: "string", description: "ID do grupo para filtrar (opcional)" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "create_task",
+    description:
+      "Cria uma nova tarefa num grupo. Para criar múltiplas tarefas, chame esta ferramenta várias vezes.",
+    input_schema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Título da tarefa" },
+        groupId: { type: "string", description: "ID do grupo onde criar a tarefa" },
+        status: {
+          type: "string",
+          enum: [
+            "PENDING",
+            "IN_PROGRESS",
+            "IN_REVIEW",
+            "IN_APPROVAL",
+            "WAITING",
+            "DONE",
+            "FINALIZADO",
+            "BLOCKED",
+          ],
+          description: "Status inicial (padrão: PENDING)",
+        },
+        endDate: {
+          type: "string",
+          description: "Data de entrega no formato YYYY-MM-DD (opcional)",
+        },
+      },
+      required: ["title", "groupId"],
+    },
+  },
+  {
+    name: "update_task",
+    description: "Atualiza o título, status ou data de entrega de uma tarefa existente",
+    input_schema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "ID da tarefa" },
+        title: { type: "string", description: "Novo título (opcional)" },
+        status: { type: "string", description: "Novo status (opcional)" },
+        endDate: { type: "string", description: "Nova data de entrega YYYY-MM-DD (opcional)" },
+      },
+      required: ["taskId"],
+    },
+  },
+  {
+    name: "delete_task",
+    description: "Elimina permanentemente uma tarefa",
+    input_schema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "ID da tarefa a eliminar" },
+      },
+      required: ["taskId"],
+    },
+  },
+];
+
+async function executeTool(
+  name: string,
+  input: Record<string, unknown>,
+  clientId: string
+): Promise<string> {
+  switch (name) {
+    case "list_groups": {
+      const groups = await prisma.taskGroup.findMany({
+        where: { clientId },
+        orderBy: { sortOrder: "asc" },
+        select: { id: true, name: true },
+      });
+      if (groups.length === 0) return "Nenhum grupo encontrado.";
+      return groups.map((g) => `• ${g.name} (ID: ${g.id})`).join("\n");
+    }
+
+    case "list_tasks": {
+      const tasks = await prisma.task.findMany({
+        where: {
+          clientId,
+          ...(input.groupId ? { groupId: input.groupId as string } : {}),
+        },
+        select: { id: true, title: true, status: true },
+        orderBy: { sortOrder: "asc" },
+        take: 50,
+      });
+      if (tasks.length === 0) return "Nenhuma tarefa encontrada.";
+      return tasks.map((t) => `• ${t.title} — ${t.status} (ID: ${t.id})`).join("\n");
+    }
+
+    case "create_task": {
+      const last = await prisma.task.findFirst({
+        where: { clientId, groupId: input.groupId as string },
+        orderBy: { sortOrder: "desc" },
+        select: { sortOrder: true },
+      });
+      const task = await prisma.task.create({
+        data: {
+          clientId,
+          groupId: input.groupId as string,
+          title: input.title as string,
+          status: (input.status as string) || "PENDING",
+          type: "OUTRO",
+          sortOrder: (last?.sortOrder ?? -1) + 1,
+          endDate: input.endDate ? new Date(input.endDate as string) : null,
+        },
+        select: { id: true, title: true },
+      });
+      return `Criado: "${task.title}" (ID: ${task.id})`;
+    }
+
+    case "update_task": {
+      const data: Record<string, unknown> = {};
+      if (input.title) data.title = input.title;
+      if (input.status) data.status = input.status;
+      if (input.endDate) data.endDate = new Date(input.endDate as string);
+      const task = await prisma.task.update({
+        where: { id: input.taskId as string },
+        data,
+        select: { id: true, title: true, status: true },
+      });
+      return `Atualizado: "${task.title}" — ${task.status}`;
+    }
+
+    case "delete_task": {
+      const task = await prisma.task.findUnique({
+        where: { id: input.taskId as string },
+        select: { title: true },
+      });
+      await prisma.task.delete({ where: { id: input.taskId as string } });
+      return `Eliminado: "${task?.title ?? input.taskId}"`;
+    }
+
+    default:
+      throw new Error(`Ferramenta desconhecida: ${name}`);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const session = await auth();
+  if (!session?.user || !isInternalRole((session.user as { role?: string }).role ?? "")) {
+    return new Response("Não autorizado", { status: 401 });
+  }
+
+  const { messages, clientId } = await req.json();
+
+  if (!clientId) {
+    return new Response("clientId obrigatório", { status: 400 });
+  }
+
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      function send(data: Record<string, unknown>) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+      }
+
+      try {
+        const systemPrompt = `Você é um assistente de IA integrado no sistema Loop de gestão de conteúdo. Ajuda a equipa a criar e gerir tarefas de forma rápida.
+
+Regras:
+- Responda sempre em português, de forma concisa e direta
+- Para criar múltiplas tarefas, chame create_task uma vez por tarefa
+- Antes de criar tarefas num grupo, use list_groups para obter os IDs corretos se não souber
+- Seja proativo: se o utilizador pedir "cria 5 tarefas de vídeo", crie-as sem pedir confirmação
+- Confirme o que foi feito no final de forma resumida
+
+O clientId atual é: ${clientId}`;
+
+        let currentMessages: Anthropic.MessageParam[] = messages.map(
+          (m: { role: string; text: string }) => ({
+            role: m.role as "user" | "assistant",
+            content: m.text,
+          })
+        );
+
+        for (let i = 0; i < 30; i++) {
+          const response = await anthropic.messages.create({
+            model: "claude-opus-4-6",
+            max_tokens: 4096,
+            system: systemPrompt,
+            tools: TOOLS,
+            messages: currentMessages,
+          });
+
+          // Stream text blocks
+          for (const block of response.content) {
+            if (block.type === "text" && block.text) {
+              send({ type: "text", text: block.text });
+            }
+          }
+
+          if (response.stop_reason === "end_turn") {
+            currentMessages.push({ role: "assistant", content: response.content });
+            break;
+          }
+
+          if (response.stop_reason !== "tool_use") {
+            currentMessages.push({ role: "assistant", content: response.content });
+            break;
+          }
+
+          // Execute all tools in this response
+          currentMessages.push({ role: "assistant", content: response.content });
+
+          const toolResults: Anthropic.ToolResultBlockParam[] = [];
+
+          for (const block of response.content) {
+            if (block.type !== "tool_use") continue;
+
+            send({ type: "tool_use", id: block.id, name: block.name, input: block.input });
+
+            let resultText: string;
+            let isError = false;
+
+            try {
+              resultText = await executeTool(
+                block.name,
+                block.input as Record<string, unknown>,
+                clientId
+              );
+              send({ type: "tool_result", id: block.id, result: resultText });
+            } catch (e) {
+              resultText = `Erro: ${e instanceof Error ? e.message : "Erro desconhecido"}`;
+              isError = true;
+              send({ type: "tool_error", id: block.id, error: resultText });
+            }
+
+            toolResults.push({
+              type: "tool_result",
+              tool_use_id: block.id,
+              content: resultText,
+              is_error: isError,
+            });
+          }
+
+          currentMessages.push({ role: "user", content: toolResults });
+        }
+
+        send({ type: "done" });
+      } catch (e) {
+        send({
+          type: "error",
+          message: e instanceof Error ? e.message : "Erro interno do servidor",
+        });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "Connection": "keep-alive",
+    },
+  });
+}
