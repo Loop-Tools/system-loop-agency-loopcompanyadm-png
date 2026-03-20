@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { Check, Zap } from "lucide-react";
+import { Check } from "lucide-react";
 
 const commonFeatures = [
-  "Todos os recursos incluídos",
-  "Suporte por email",
-  "Publicação ilimitada",
+  "Gestão operacional completa",
+  "Criação e aprovação de conteúdo",
+  "Aprovação pelo cliente sem login",
+  "Publicação nas redes sociais",
   "Até 5 utilizadores",
+  "Suporte por email",
   "7 dias grátis",
 ];
 
@@ -16,38 +18,55 @@ const annualExtra = [
 
 export default function Pricing() {
   return (
-    <section id="precos" className="py-24 bg-gray-50">
+    <section
+      id="precos"
+      className="bg-gray-50/80 dark:bg-white/2 border-t border-gray-100 dark:border-white/6"
+      style={{ paddingTop: "clamp(80px, 10vw, 140px)", paddingBottom: "clamp(80px, 10vw, 140px)" }}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Header */}
         <div className="text-center mb-16">
-          <span className="inline-block text-sm font-semibold text-violet-600 bg-violet-50 px-4 py-1.5 rounded-full mb-4 border border-violet-100">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-600 dark:text-violet-400 mb-4">
             Preços
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-4">
-            Simples e acessível
+          </p>
+          <h2
+            className="font-extrabold text-gray-950 dark:text-white leading-[1.06] mb-4"
+            style={{ fontSize: "clamp(36px, 5vw, 60px)" }}
+          >
+            Simples. Acessível.
+            <br />
+            Sem surpresas.
           </h2>
-          <p className="text-lg text-gray-500">Comece grátis. Sem surpresas.</p>
+          <p className="text-lg text-gray-500 dark:text-gray-400">
+            Comece grátis. Cancele quando quiser.
+          </p>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+        {/* Cards */}
+        <div className="grid md:grid-cols-2 gap-5 max-w-2xl mx-auto">
           {/* Monthly */}
-          <div className="bg-white rounded-2xl p-8 border border-gray-200 hover:border-violet-200 transition-all hover:shadow-lg">
-            <div className="mb-6">
-              <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-2">Mensal</p>
-              <div className="flex items-end gap-1">
-                <span className="text-4xl font-extrabold text-gray-900">R$ 19,90</span>
-                <span className="text-gray-400 mb-1">/mês</span>
+          <div className="bg-white dark:bg-white/4 rounded-2xl p-8 border border-gray-200 dark:border-white/8 hover:border-violet-200 dark:hover:border-violet-500/30 transition-all">
+            <div className="mb-7">
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-600 mb-3">
+                Mensal
+              </p>
+              <div className="flex items-end gap-1 mb-1">
+                <span className="text-4xl font-extrabold text-gray-900 dark:text-white">R$ 19,90</span>
+                <span className="text-gray-400 dark:text-gray-600 mb-1 ml-1">/mês</span>
               </div>
-              <p className="text-sm text-gray-500 mt-2">Ideal para começar</p>
+              <p className="text-sm text-gray-500 dark:text-gray-500">Ideal para começar</p>
             </div>
 
-            <Link href="/login"
-              className="block w-full text-center py-3 rounded-xl font-semibold text-violet-700 border-2 border-violet-200 hover:bg-violet-50 transition-all mb-8">
+            <Link
+              href="/login"
+              className="block w-full text-center py-3 rounded-xl font-semibold text-violet-700 dark:text-violet-400 border-2 border-violet-200 dark:border-violet-500/30 hover:bg-violet-50 dark:hover:bg-violet-500/10 transition-all mb-7"
+            >
               Começar agora
             </Link>
 
             <ul className="space-y-3">
               {commonFeatures.map((f) => (
-                <li key={f} className="flex items-center gap-3 text-sm text-gray-600">
+                <li key={f} className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
                   <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
                   {f}
                 </li>
@@ -55,32 +74,42 @@ export default function Pricing() {
             </ul>
           </div>
 
-          {/* Annual */}
-          <div className="relative bg-gradient-to-br from-violet-600 to-purple-700 rounded-2xl p-8 shadow-xl shadow-violet-200">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-              <span className="inline-flex items-center gap-1 bg-amber-400 text-amber-900 text-xs font-bold px-3 py-1 rounded-full shadow-md">
-                <Zap className="w-3 h-3" /> Mais Popular · Poupe 17%
+          {/* Annual — highlighted */}
+          <div className="relative bg-white dark:bg-white/4 rounded-2xl p-8 border-2 border-violet-500 dark:border-violet-500/60 shadow-xl shadow-violet-500/10">
+            {/* Glow */}
+            <div className="absolute -inset-px rounded-2xl bg-violet-600/4 pointer-events-none" />
+
+            {/* Badge */}
+            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
+              <span className="inline-flex items-center bg-violet-600 text-white text-xs font-bold px-4 py-1.5 rounded-full shadow-lg shadow-violet-500/30">
+                Mais popular · Poupe 17%
               </span>
             </div>
 
-            <div className="mb-6">
-              <p className="text-sm font-semibold text-violet-200 uppercase tracking-wide mb-2">Anual</p>
-              <div className="flex items-end gap-1">
-                <span className="text-4xl font-extrabold text-white">R$ 197,00</span>
-                <span className="text-violet-300 mb-1">/ano</span>
+            <div className="mb-7 mt-2">
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-600 mb-3">
+                Anual
+              </p>
+              <div className="flex items-end gap-1 mb-1">
+                <span className="text-4xl font-extrabold text-gray-900 dark:text-white">R$ 197,00</span>
+                <span className="text-gray-400 dark:text-gray-600 mb-1 ml-1">/ano</span>
               </div>
-              <p className="text-sm text-violet-200 mt-2">Melhor custo-benefício</p>
+              <p className="text-sm text-violet-600 dark:text-violet-400 font-medium">
+                Equivale a R$ 16,42/mês
+              </p>
             </div>
 
-            <Link href="/login"
-              className="block w-full text-center py-3 rounded-xl font-bold text-violet-700 bg-white hover:bg-violet-50 transition-all mb-8 shadow-md">
+            <Link
+              href="/login"
+              className="relative block w-full text-center py-3 rounded-xl font-bold text-white bg-violet-600 hover:bg-violet-700 shadow-lg shadow-violet-500/30 transition-all mb-7"
+            >
               Começar agora
             </Link>
 
             <ul className="space-y-3">
               {[...commonFeatures, ...annualExtra].map((f) => (
-                <li key={f} className="flex items-center gap-3 text-sm text-violet-100">
-                  <Check className="w-4 h-4 text-emerald-300 flex-shrink-0" />
+                <li key={f} className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
+                  <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
                   {f}
                 </li>
               ))}
@@ -88,8 +117,8 @@ export default function Pricing() {
           </div>
         </div>
 
-        <p className="text-center text-sm text-gray-400 mt-8">
-          7 dias grátis em qualquer plano. Cancele quando quiser. Sem taxas de cancelamento.
+        <p className="text-center text-sm text-gray-400 dark:text-gray-600 mt-8">
+          7 dias grátis em qualquer plano · Cancele quando quiser · Sem cartão de crédito
         </p>
       </div>
     </section>

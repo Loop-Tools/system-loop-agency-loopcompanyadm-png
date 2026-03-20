@@ -1,84 +1,79 @@
-import { PenLine, Send, ThumbsUp, Rocket } from "lucide-react";
-
 const steps = [
   {
     number: "01",
-    icon: PenLine,
-    title: "Crie o conteúdo",
-    description: "Escreva o post, adicione imagens e vídeos, defina a data de publicação e o briefing criativo.",
-    color: "from-violet-500 to-purple-600",
-    highlight: "text-violet-600",
-    bg: "bg-violet-50",
+    title: "Organize a operação",
+    description: "Crie grupos, adicione tarefas, atribua à equipa e acompanhe tudo no quadro operacional.",
   },
   {
     number: "02",
-    icon: Send,
-    title: "Envie para revisão",
-    description: "A equipa interna revê o conteúdo, deixa comentários e sugere melhorias antes de chegar ao cliente.",
-    color: "from-pink-500 to-rose-600",
-    highlight: "text-pink-600",
-    bg: "bg-pink-50",
+    title: "Crie o conteúdo",
+    description: "Adicione textos, imagens e vídeos para cada cliente, com data de publicação e rede social definidos.",
   },
   {
     number: "03",
-    icon: ThumbsUp,
     title: "Obtenha aprovação",
-    description: "O cliente recebe um link único, revê o conteúdo e aprova — ou pede alterações — com um clique.",
-    color: "from-emerald-500 to-teal-600",
-    highlight: "text-emerald-600",
-    bg: "bg-emerald-50",
+    description: "Revisão interna da equipa, depois o cliente aprova com um link único — sem criar conta.",
   },
   {
     number: "04",
-    icon: Rocket,
     title: "Publique automaticamente",
-    description: "O conteúdo vai ao ar na data e hora que escolheu, direto nas redes sociais. Zero trabalho manual.",
-    color: "from-amber-500 to-orange-600",
-    highlight: "text-amber-600",
-    bg: "bg-amber-50",
+    description: "O conteúdo vai ao ar na data e hora programados, direto nas redes sociais.",
   },
 ];
 
 export default function HowItWorks() {
   return (
-    <section id="como-funciona" className="py-24 bg-white">
+    <section
+      id="como-funciona"
+      className="bg-white dark:bg-[#09090B] border-t border-gray-100 dark:border-white/6"
+      style={{ paddingTop: "clamp(80px, 10vw, 140px)", paddingBottom: "clamp(80px, 10vw, 140px)" }}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
-          <span className="inline-block text-sm font-semibold text-violet-600 bg-violet-50 px-4 py-1.5 rounded-full mb-4 border border-violet-100">
+        {/* Header */}
+        <div className="mb-16 lg:mb-20">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-600 dark:text-violet-400 mb-4">
             Como Funciona
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-4">
-            De zero a publicado em 4 passos
-          </h2>
-          <p className="text-lg text-gray-500 max-w-2xl mx-auto">
-            Um fluxo simples e estruturado que elimina o caos das aprovações por email.
           </p>
+          <h2
+            className="font-extrabold text-gray-950 dark:text-white leading-[1.06]"
+            style={{ fontSize: "clamp(36px, 5vw, 60px)" }}
+          >
+            De zero a publicado
+            <br />
+            em 4 passos.
+          </h2>
         </div>
 
-        <div className="relative">
-          {/* Connecting line (desktop) */}
-          <div className="hidden lg:block absolute top-16 left-0 right-0 h-0.5 bg-gradient-to-r from-violet-200 via-pink-200 to-amber-200 mx-32" />
+        {/* Steps */}
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-0">
+          {steps.map((step, i) => (
+            <div
+              key={step.number}
+              className={`relative py-8 ${i < steps.length - 1 ? "lg:pr-8 lg:border-r border-gray-100 dark:border-white/6" : ""} ${i > 0 ? "lg:pl-8" : ""} ${i > 0 && i < 2 ? "sm:border-t border-gray-100 dark:border-white/6 sm:border-t-0" : ""}`}
+            >
+              {/* Big step number */}
+              <div
+                className="font-extrabold text-gray-900/6 dark:text-white/5 leading-none mb-4 select-none"
+                style={{ fontSize: "clamp(64px, 9vw, 100px)" }}
+                aria-hidden
+              >
+                {step.number}
+              </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {steps.map((step, i) => {
-              const Icon = step.icon;
-              return (
-                <div key={step.number} className="relative flex flex-col items-center text-center">
-                  {/* Number badge */}
-                  <div className="relative mb-6">
-                    <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${step.color} flex items-center justify-center shadow-lg z-10 relative`}>
-                      <Icon className="w-7 h-7 text-white" />
-                    </div>
-                    <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-xs font-bold text-gray-400 shadow-sm">
-                      {i + 1}
-                    </span>
-                  </div>
-                  <h3 className="text-lg font-bold text-gray-900 mb-3">{step.title}</h3>
-                  <p className="text-sm text-gray-500 leading-relaxed">{step.description}</p>
+              {/* Step dot */}
+              <div className="flex items-center gap-3 mb-4 -mt-6">
+                <div className="w-8 h-8 rounded-full bg-violet-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
+                  {i + 1}
                 </div>
-              );
-            })}
-          </div>
+                {i < steps.length - 1 && (
+                  <div className="hidden lg:block flex-1 h-px bg-gray-200 dark:bg-white/10" />
+                )}
+              </div>
+
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-3">{step.title}</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{step.description}</p>
+            </div>
+          ))}
         </div>
       </div>
     </section>
