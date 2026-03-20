@@ -1,0 +1,436 @@
+"use client";
+import Link from "next/link";
+import Logo from "@/components/Logo";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { signOut } from "next-auth/react";
+import { cn } from "@/lib/utils";
+import {
+  LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2,
+  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks, FolderPlus, Check,
+} from "lucide-react";
+import { showToast } from "@/lib/toast";
+
+interface Props {
+  user: { name?: string; email?: string; role: string; avatar?: string | null };
+  isOpen?: boolean;
+  onClose?: () => void;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+}
+
+interface Client { id: string; name: string; }
+interface ClientFolder { id: string; name: string; color: string; clients: Client[]; }
+
+function LoopLogo({ collapsed }: { collapsed: boolean }) {
+  if (collapsed) {
+    return <Logo className="h-7 w-auto mx-auto" />;
+  }
+  return <Logo className="h-8 w-auto" />;
+}
+
+export default function SidebarV2({ user, isOpen = false, onClose, collapsed = false, onToggleCollapse }: Props) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isAdmin = user.role === "ADMIN" || user.role === "DIRECTOR";
+  const isCollaborator = user.role === "COLLABORATOR";
+  const isInternal = isAdmin || isCollaborator;
+
+  const isOnOperational = pathname.startsWith("/dashboard/operational");
+  const activeClientId = searchParams.get("clientId");
+
+  const [operationalOpen, setOperationalOpen] = useState(isOnOperational);
+  const [folders, setFolders] = useState<ClientFolder[]>([]);
+  const [unfiledClients, setUnfiledClients] = useState<Client[]>([]);
+  const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
+  const [unfiledOpen, setUnfiledOpen] = useState(true);
+  const [clientsLoading, setClientsLoading] = useState(false);
+  const [showNewFolder, setShowNewFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [savingFolder, setSavingFolder] = useState(false);
+
+  const FOLDER_COLORS_SIDEBAR = ["#579BFC", "#A25DDC", "#FDAB3D", "#E2445C", "#00C875", "#0086C0"];
+  const [newFolderColor, setNewFolderColor] = useState(FOLDER_COLORS_SIDEBAR[0]);
+
+  async function handleCreateFolder() {
+    if (!newFolderName.trim() || savingFolder) return;
+    setSavingFolder(true);
+    try {
+      const res = await fetch("/api/client-folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newFolderName.trim(), color: newFolderColor }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setFolders((prev) => [...prev, data]);
+        setNewFolderName("");
+        setNewFolderColor(FOLDER_COLORS_SIDEBAR[0]);
+        setShowNewFolder(false);
+      } else {
+        showToast("Erro ao criar pasta: " + (data?.error || res.status), "error");
+      }
+    } catch (err: any) {
+      showToast("Erro ao criar pasta: " + err.message, "error");
+    } finally { setSavingFolder(false); }
+  }
+
+  useEffect(() => {
+    if (isOnOperational) setOperationalOpen(true);
+  }, [isOnOperational]);
+
+  useEffect(() => {
+    if (!isAdmin || !operationalOpen) return;
+    setFolders([]);
+    setClientsLoading(true);
+    Promise.all([
+      fetch("/api/client-folders").then((r) => r.json()),
+      fetch("/api/users?role=CLIENT").then((r) => r.json()),
+    ])
+      .then(([foldersData, allClients]) => {
+        const folderList: ClientFolder[] = Array.isArray(foldersData) ? foldersData : [];
+        setFolders(folderList);
+        const filedIds = new Set(folderList.flatMap((f) => f.clients.map((c) => c.id)));
+        setUnfiledClients((Array.isArray(allClients) ? allClients : []).filter((c: Client) => !filedIds.has(c.id)));
+        if (activeClientId) {
+          const active = folderList.find((f) => f.clients.some((c) => c.id === activeClientId));
+          if (active) setOpenFolders(new Set([active.id]));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setClientsLoading(false));
+  }, [isAdmin, operationalOpen, activeClientId]);
+
+  const navItems = [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    ...(!isCollaborator ? [{ href: "/dashboard/content", label: "Conteúdos", icon: FileText }] : []),
+    ...(!isCollaborator ? [{ href: "/dashboard/insights", label: "Insights", icon: BarChart2 }] : []),
+    ...(isCollaborator
+      ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
+      : []),
+    ...(isAdmin ? [{ href: "/dashboard/integrations", label: "Integrações", icon: Link2 }] : []),
+    ...(isAdmin
+      ? [
+          { href: "/dashboard/admin", label: "Clientes", icon: Users },
+          { href: "/dashboard/admin/collaborators", label: "Colaboradores", icon: UserCheck },
+        ]
+      : []),
+  ];
+
+  const ROLE_LABEL: Record<string, string> = {
+    ADMIN: "Admin", DIRECTOR: "Diretor", COLLABORATOR: "Colaborador", CLIENT: "Cliente",
+  };
+
+  return (
+    <aside
+      className={cn(
+        "flex flex-col flex-shrink-0 transition-all duration-300 ease-in-out",
+        "fixed inset-y-0 left-0 z-50",
+        isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
+        "md:sticky md:top-0",
+        collapsed ? "md:w-16 w-64" : "w-64"
+      )}
+      style={{ background: "#1a0d2c", height: "100dvh" }}
+    >
+      {/* Logo + collapse toggle */}
+      <div
+        className={cn("flex items-center border-b", collapsed ? "md:justify-center px-3 py-5" : "px-5 py-5 justify-between")}
+        style={{ borderColor: "rgba(255,255,255,0.07)" }}
+      >
+        <LoopLogo collapsed={collapsed} />
+        <button
+          onClick={onToggleCollapse}
+          className="hidden md:flex items-center justify-center w-7 h-7 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/8 transition-all flex-shrink-0"
+          title={collapsed ? "Expandir menu" : "Retrair menu"}
+        >
+          {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+        </button>
+        <button onClick={onClose} className="md:hidden p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/8 transition-colors">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Role badge */}
+      {!collapsed && (
+        <div className="px-5 pt-4 pb-1">
+          <span
+            className="inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full tracking-wide"
+            style={{ background: "rgba(230,127,250,0.12)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.2)" }}
+          >
+            {ROLE_LABEL[user.role] ?? user.role}
+          </span>
+        </div>
+      )}
+
+      {/* Navigation */}
+      <nav className={cn("flex-1 py-3 overflow-y-auto scrollbar-hidden", collapsed ? "px-2 space-y-0.5" : "px-3 space-y-0.5")}>
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onClose}
+              title={collapsed ? item.label : undefined}
+              className={cn(
+                "flex items-center rounded-lg text-sm transition-all duration-150",
+                collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
+                isActive
+                  ? "font-semibold"
+                  : "font-normal hover:bg-white/[0.06] active:bg-white/10"
+              )}
+              style={
+                isActive
+                  ? {
+                      background: "rgba(230,127,250,0.15)",
+                      color: "#fff",
+                      borderLeft: "3px solid #e67efa",
+                      paddingLeft: collapsed ? undefined : "calc(0.75rem - 3px)",
+                    }
+                  : { color: "rgba(255,255,255,0.5)" }
+              }
+            >
+              <Icon className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isActive ? 2 : 1.5} />
+              {!collapsed && <span>{item.label}</span>}
+            </Link>
+          );
+        })}
+
+        {/* Divider */}
+        {isAdmin && (
+          <div className="my-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }} />
+        )}
+
+        {/* Tarefas */}
+        {isAdmin && (() => {
+          const isActive = pathname === "/dashboard/tasks";
+          return (
+            <Link
+              href="/dashboard/tasks"
+              onClick={onClose}
+              title={collapsed ? "Tarefas" : undefined}
+              className={cn(
+                "flex items-center rounded-lg text-sm transition-all duration-150",
+                collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
+                isActive ? "font-semibold" : "font-normal hover:bg-white/[0.06] active:bg-white/10"
+              )}
+              style={
+                isActive
+                  ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa", paddingLeft: collapsed ? undefined : "calc(0.75rem - 3px)" }
+                  : { color: "rgba(255,255,255,0.5)" }
+              }
+            >
+              <ListChecks className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isActive ? 2 : 1.5} />
+              {!collapsed && <span>Tarefas</span>}
+            </Link>
+          );
+        })()}
+
+        {/* Operacional */}
+        {isAdmin && (
+          <>
+            <button
+              onClick={() => setOperationalOpen((v) => !v)}
+              title={collapsed ? "Operacional" : undefined}
+              className={cn(
+                "flex items-center rounded-lg text-sm transition-all duration-150 w-full",
+                collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
+                isOnOperational ? "font-semibold" : "font-normal hover:bg-white/[0.06] active:bg-white/10"
+              )}
+              style={
+                isOnOperational
+                  ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa", paddingLeft: collapsed ? undefined : "calc(0.75rem - 3px)" }
+                  : { color: "rgba(255,255,255,0.5)" }
+              }
+            >
+              <Briefcase className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
+              {!collapsed && (
+                <>
+                  <span className="flex-1 text-left">Operacional</span>
+                  <ChevronDown className={cn("w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200", operationalOpen && "rotate-180")} />
+                </>
+              )}
+            </button>
+
+            {!collapsed && operationalOpen && (
+              <div className="ml-4 border-l pl-3 space-y-0.5" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
+                {clientsLoading ? (
+                  <p className="text-[11px] px-3 py-1.5" style={{ color: "rgba(255,255,255,0.2)" }}>A carregar...</p>
+                ) : (
+                  <>
+                    {folders.map((folder) => {
+                      const isFolderOpen = openFolders.has(folder.id);
+                      return (
+                        <div key={folder.id}>
+                          <button
+                            onClick={() => setOpenFolders((prev) => {
+                              const next = new Set(prev);
+                              isFolderOpen ? next.delete(folder.id) : next.add(folder.id);
+                              return next;
+                            })}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] transition-all hover:bg-white/[0.06]"
+                            style={{ color: "rgba(255,255,255,0.55)" }}
+                          >
+                            <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: folder.color }} />
+                            <span className="flex-1 text-left truncate">{folder.name}</span>
+                            <ChevronDown className={cn("w-3 h-3 flex-shrink-0 transition-transform duration-200", isFolderOpen && "rotate-180")} />
+                          </button>
+                          {isFolderOpen && folder.clients.map((client) => {
+                            const isActive = activeClientId === client.id;
+                            return (
+                              <Link
+                                key={client.id}
+                                href={`/dashboard/operational?clientId=${client.id}`}
+                                onClick={onClose}
+                                className="flex items-center gap-2 truncate rounded-lg pl-5 pr-2.5 py-1.5 text-[12px] transition-all hover:bg-white/[0.06]"
+                                style={isActive
+                                  ? { color: "#e67efa", fontWeight: 600 }
+                                  : { color: "rgba(255,255,255,0.38)" }}
+                              >
+                                <span className="w-1 h-1 rounded-full flex-shrink-0" style={{ background: isActive ? "#e67efa" : "rgba(255,255,255,0.2)" }} />
+                                {client.name}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+
+                    {unfiledClients.length > 0 && (
+                      <>
+                        {folders.length > 0 && (
+                          <button
+                            onClick={() => setUnfiledOpen(v => !v)}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] transition-all hover:bg-white/[0.06] mt-0.5"
+                            style={{ color: "rgba(255,255,255,0.35)" }}
+                          >
+                            <span className="flex-1 text-left">Sem pasta</span>
+                            <ChevronDown className={cn("w-3 h-3 flex-shrink-0 transition-transform duration-200", unfiledOpen && "rotate-180")} />
+                          </button>
+                        )}
+                        {unfiledOpen && unfiledClients.map((client) => {
+                          const isActive = activeClientId === client.id;
+                          return (
+                            <Link
+                              key={client.id}
+                              href={`/dashboard/operational?clientId=${client.id}`}
+                              onClick={onClose}
+                              className="flex items-center gap-2 truncate rounded-lg px-2.5 py-1.5 text-[12px] transition-all hover:bg-white/[0.06]"
+                              style={isActive
+                                ? { color: "#e67efa", fontWeight: 600 }
+                                : { color: "rgba(255,255,255,0.38)" }}
+                            >
+                              <span className="w-1 h-1 rounded-full flex-shrink-0" style={{ background: isActive ? "#e67efa" : "rgba(255,255,255,0.2)" }} />
+                              {client.name}
+                            </Link>
+                          );
+                        })}
+                      </>
+                    )}
+
+                    {showNewFolder ? (
+                      <div className="px-1 py-1.5 space-y-1.5">
+                        <input
+                          autoFocus
+                          value={newFolderName}
+                          onChange={(e) => setNewFolderName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleCreateFolder();
+                            if (e.key === "Escape") { setShowNewFolder(false); setNewFolderName(""); }
+                          }}
+                          placeholder="Nome da pasta..."
+                          className="w-full rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
+                          style={{ background: "rgba(255,255,255,0.08)", color: "white", border: "1px solid rgba(255,255,255,0.15)" }}
+                        />
+                        <div className="flex items-center gap-1.5">
+                          {FOLDER_COLORS_SIDEBAR.map((c) => (
+                            <button key={c} type="button" onClick={() => setNewFolderColor(c)}
+                              className="w-3.5 h-3.5 rounded-full transition-transform hover:scale-110 flex-shrink-0"
+                              style={{ background: c, outline: newFolderColor === c ? "2px solid white" : "none", outlineOffset: "1px" }}
+                            />
+                          ))}
+                          <div className="flex-1" />
+                          <button onClick={handleCreateFolder} disabled={savingFolder || !newFolderName.trim()}
+                            className="p-0.5 rounded disabled:opacity-40" style={{ color: "#00C875" }}>
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button onClick={() => { setShowNewFolder(false); setNewFolderName(""); }}
+                            className="p-0.5 rounded" style={{ color: "rgba(255,255,255,0.35)" }}>
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setShowNewFolder(true)}
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] transition-all hover:bg-white/[0.06] mt-0.5"
+                        style={{ color: "rgba(255,255,255,0.28)" }}
+                      >
+                        <FolderPlus className="w-3 h-3 flex-shrink-0" />
+                        Nova pasta
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </nav>
+
+      {/* User footer */}
+      <div
+        className={cn("py-4", collapsed ? "px-2" : "px-3")}
+        style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
+      >
+        {!collapsed && (
+          <Link
+            href="/dashboard/profile"
+            onClick={onClose}
+            className="flex items-center gap-3 mb-3 rounded-xl px-2 py-2 -mx-1 transition-all hover:bg-white/[0.06] group"
+          >
+            {user.avatar ? (
+              <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                style={{ outline: "2px solid rgba(230,127,250,0.4)", outlineOffset: "1px" }} />
+            ) : (
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
+                style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa", outline: "2px solid rgba(230,127,250,0.3)", outlineOffset: "1px" }}>
+                {user.name?.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-[13px] font-medium text-white/90 truncate group-hover:text-white transition-colors">{user.name}</p>
+              <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.28)" }}>{user.email}</p>
+            </div>
+          </Link>
+        )}
+        {collapsed && (
+          <Link href="/dashboard/profile" onClick={onClose}
+            className="flex justify-center mb-2 p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors" title="Meu perfil">
+            {user.avatar ? (
+              <img src={user.avatar} alt={user.name} className="w-7 h-7 rounded-full object-cover" />
+            ) : (
+              <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
+                style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa" }}>
+                {user.name?.charAt(0).toUpperCase()}
+              </div>
+            )}
+          </Link>
+        )}
+        <button
+          onClick={() => signOut({ callbackUrl: "/login" })}
+          title={collapsed ? "Sair" : undefined}
+          className={cn(
+            "flex items-center text-[13px] w-full rounded-lg transition-all hover:bg-white/[0.06] active:bg-white/10",
+            collapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
+          )}
+          style={{ color: "rgba(255,255,255,0.3)" }}
+        >
+          <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
+          {!collapsed && "Sair"}
+        </button>
+      </div>
+    </aside>
+  );
+}

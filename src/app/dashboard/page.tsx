@@ -6,12 +6,15 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import Link from "next/link";
 import { isAdminLevel } from "@/lib/roles";
+import { isRedesign } from "@/lib/feature-flags";
 
 export default async function DashboardPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const role = (session.user as any).role as string;
+  const email = (session.user as any).email as string | undefined;
+  const v2 = isRedesign(email);
   const isAdmin = isAdminLevel(role);
   const isCollaborator = role === "COLLABORATOR";
 
@@ -55,20 +58,31 @@ export default async function DashboardPage() {
           <p className="text-slate-500 mt-1">Aqui está o resumo das suas tarefas</p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 mb-6 sm:mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
           {[
-            { label: "Total de Tarefas", value: totalTasks, color: "bg-slate-100 text-slate-700" },
-            { label: "Pendentes", value: pendingTasks, color: "bg-yellow-100 text-yellow-700" },
-            { label: "Em andamento", value: inProgressTasks, color: "bg-blue-100 text-blue-700" },
-            { label: "Concluídas", value: doneTasks, color: "bg-green-100 text-green-700" },
+            { label: "Total de Tarefas",  value: totalTasks,      icon: "📋", accent: "#6366f1", bg: "rgba(99,102,241,0.10)" },
+            { label: "Pendentes",         value: pendingTasks,    icon: "⏳", accent: "#f59e0b", bg: "rgba(245,158,11,0.10)" },
+            { label: "Em andamento",      value: inProgressTasks, icon: "⚡", accent: "#3b82f6", bg: "rgba(59,130,246,0.10)" },
+            { label: "Concluídas",        value: doneTasks,       icon: "✅", accent: "#10b981", bg: "rgba(16,185,129,0.10)" },
           ].map((stat) => (
-            <div key={stat.label} className="bg-white rounded-xl p-6 shadow-sm border border-slate-100">
-              <p className="text-sm text-slate-500">{stat.label}</p>
-              <p className="text-3xl font-bold text-slate-800 mt-1">{stat.value}</p>
-              <div className={`inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-medium ${stat.color}`}>
-                tarefas
+            v2 ? (
+              <div key={stat.label} className="rounded-2xl p-5 transition-all"
+                style={{ background: "#ffffff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-xs font-medium text-slate-500">{stat.label}</p>
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-base"
+                    style={{ background: stat.bg }}>
+                    {stat.icon}
+                  </div>
+                </div>
+                <p className="text-3xl font-bold" style={{ color: "#1a0d2c" }}>{stat.value}</p>
               </div>
-            </div>
+            ) : (
+              <div key={stat.label} className="bg-white rounded-xl p-6 shadow-sm border border-slate-100">
+                <p className="text-sm text-slate-500">{stat.label}</p>
+                <p className="text-3xl font-bold text-slate-800 mt-1">{stat.value}</p>
+              </div>
+            )
           ))}
         </div>
 
@@ -129,26 +143,38 @@ export default async function DashboardPage() {
         <p className="text-slate-500 mt-1">Aqui está o resumo do seu conteúdo</p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 mb-6 sm:mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
         {[
-          { label: "Total de Conteúdos", value: totalContent, color: "bg-slate-100 text-slate-700" },
-          { label: "Em Análise", value: pendingCount, color: "bg-yellow-100 text-yellow-700" },
-          { label: "Aprovados", value: approvedCount, color: "bg-green-100 text-green-700" },
-          { label: "Reprovados", value: rejectedCount, color: "bg-red-100 text-red-700" },
+          { label: "Total de Conteúdos", value: totalContent,  icon: "🗂️", accent: "#6366f1", bg: "rgba(99,102,241,0.10)" },
+          { label: "Em Análise",         value: pendingCount,  icon: "⏳", accent: "#f59e0b", bg: "rgba(245,158,11,0.10)" },
+          { label: "Aprovados",          value: approvedCount, icon: "✅", accent: "#10b981", bg: "rgba(16,185,129,0.10)" },
+          { label: "Reprovados",         value: rejectedCount, icon: "❌", accent: "#ef4444", bg: "rgba(239,68,68,0.10)" },
         ].map((stat) => (
-          <div key={stat.label} className="bg-white rounded-xl p-6 shadow-sm border border-slate-100">
-            <p className="text-sm text-slate-500">{stat.label}</p>
-            <p className="text-3xl font-bold text-slate-800 mt-1">{stat.value}</p>
-            <div className={`inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-medium ${stat.color}`}>
-              conteúdos
+          v2 ? (
+            <div key={stat.label} className="rounded-2xl p-5 transition-all"
+              style={{ background: "#ffffff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-xs font-medium text-slate-500">{stat.label}</p>
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-base"
+                  style={{ background: stat.bg }}>
+                  {stat.icon}
+                </div>
+              </div>
+              <p className="text-3xl font-bold" style={{ color: "#1a0d2c" }}>{stat.value}</p>
             </div>
-          </div>
+          ) : (
+            <div key={stat.label} className="bg-white rounded-xl p-6 shadow-sm border border-slate-100">
+              <p className="text-sm text-slate-500">{stat.label}</p>
+              <p className="text-3xl font-bold text-slate-800 mt-1">{stat.value}</p>
+            </div>
+          )
         ))}
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-100">
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-800">Atividade Recente</h2>
+      <div className={v2 ? "rounded-2xl overflow-hidden" : "bg-white rounded-xl shadow-sm border border-slate-100"}
+        style={v2 ? { background: "#ffffff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" } : {}}>
+        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h2 className="text-base font-semibold" style={{ color: "#1a0d2c" }}>Atividade Recente</h2>
           <Link href="/dashboard/content" className="text-sm font-medium transition-opacity hover:opacity-75" style={{ color: "#e67efa" }}>
             Ver todos →
           </Link>
@@ -161,19 +187,36 @@ export default async function DashboardPage() {
               className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors"
             >
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-slate-800 truncate">{item.title}</p>
-                <p className="text-sm text-slate-500 mt-0.5">
+                <p className="font-medium text-[#1a0d2c] truncate text-sm">{item.title}</p>
+                <p className="text-xs text-slate-400 mt-0.5">
                   {isAdmin && `${item.user.name} • `}
                   {format(new Date(item.date), "dd MMM yyyy", { locale: ptBR })}
                 </p>
               </div>
-              <span className={`ml-4 text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_COLORS[item.status]}`}>
-                {STATUS_LABELS[item.status]}
-              </span>
+              {v2 ? (
+                <span className="ml-4 text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0"
+                  style={(() => {
+                    const STATUS_V2_MAP: Record<string, { bg: string; color: string }> = {
+                      PENDING:   { bg: "rgba(245,158,11,0.12)", color: "#92400e" },
+                      APPROVED:  { bg: "rgba(16,185,129,0.12)", color: "#065f46" },
+                      REJECTED:  { bg: "rgba(239,68,68,0.12)",  color: "#991b1b" },
+                      SCHEDULED: { bg: "rgba(6,182,212,0.12)",  color: "#164e63" },
+                      PUBLISHED: { bg: "rgba(59,130,246,0.12)", color: "#1e3a8a" },
+                    };
+                    const s = STATUS_V2_MAP[item.status] ?? { bg: "rgba(0,0,0,0.06)", color: "#6b7280" };
+                    return { background: s.bg, color: s.color };
+                  })()}>
+                  {STATUS_LABELS[item.status]}
+                </span>
+              ) : (
+                <span className={`ml-4 text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_COLORS[item.status]}`}>
+                  {STATUS_LABELS[item.status]}
+                </span>
+              )}
             </Link>
           ))}
           {recentContent.length === 0 && (
-            <p className="text-slate-500 text-center py-8">Nenhum conteúdo ainda</p>
+            <p className="text-slate-500 text-center py-8 text-sm">Nenhum conteúdo ainda</p>
           )}
         </div>
       </div>

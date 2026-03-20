@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import DashboardShell from "@/components/DashboardShell";
+import DashboardShellV2 from "@/components/DashboardShellV2";
+import { isRedesign } from "@/lib/feature-flags";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -13,6 +15,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
 
   const user = { ...(session.user as any), avatar: dbUser?.avatar, name: dbUser?.name, email: dbUser?.email };
+
+  if (isRedesign(user.email)) {
+    return (
+      <DashboardShellV2 user={user} unreadCount={unreadCount}>
+        {children}
+      </DashboardShellV2>
+    );
+  }
 
   return (
     <DashboardShell user={user} unreadCount={unreadCount}>

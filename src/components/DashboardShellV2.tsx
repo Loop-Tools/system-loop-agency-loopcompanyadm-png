@@ -1,0 +1,177 @@
+"use client";
+import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { Menu, Bell, AtSign, LayoutDashboard, FileText, Kanban, ListTodo } from "lucide-react";
+import SidebarV2 from "./SidebarV2";
+import Link from "next/link";
+import Logo from "./Logo";
+import ToastContainerV2 from "./ToastContainerV2";
+import { MessageCircle } from "lucide-react";
+
+interface Props {
+  user: { name?: string; email?: string; role: string; avatar?: string | null };
+  unreadCount: number;
+  children: React.ReactNode;
+}
+
+const BOTTOM_NAV = [
+  { href: "/dashboard",               icon: LayoutDashboard, label: "Home" },
+  { href: "/dashboard/content",       icon: FileText,         label: "Conteúdos" },
+  { href: "/dashboard/operational",   icon: Kanban,           label: "Operacional" },
+  { href: "/dashboard/my-tasks",      icon: ListTodo,         label: "Tarefas" },
+  { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
+];
+
+export default function DashboardShellV2({ user, unreadCount, children }: Props) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
+
+  return (
+    <div className="flex bg-[#f5f4f8]" style={{ height: "100dvh" }}>
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-sm"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <SidebarV2
+        user={user}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((v) => !v)}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top header */}
+        <header
+          className="flex items-center justify-between px-4 py-3 sticky top-0 z-30 flex-shrink-0"
+          style={{
+            background: "rgba(245,244,248,0.85)",
+            backdropFilter: "blur(12px)",
+            borderBottom: "1px solid rgba(0,0,0,0.06)",
+          }}
+        >
+          {/* Mobile: hamburger */}
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="md:hidden p-2 rounded-lg transition-colors active:scale-95"
+            style={{ color: "#6b7280" }}
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          {/* Mobile: logo center */}
+          <div className="md:hidden">
+            <Logo className="h-7 w-auto" />
+          </div>
+
+          {/* Desktop: spacer */}
+          <div className="hidden md:flex flex-1" />
+
+          {/* Actions */}
+          <div className="flex items-center gap-1">
+            <Link
+              href="/dashboard/notifications?filter=mentions"
+              className="p-2 rounded-lg transition-all hover:bg-black/5 active:scale-95"
+              style={{ color: "#9ca3af" }}
+              title="Minhas menções"
+            >
+              <AtSign className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            </Link>
+
+            <Link
+              href="/dashboard/notifications"
+              className="relative p-2 rounded-lg transition-all hover:bg-black/5 active:scale-95"
+              style={{ color: "#9ca3af" }}
+            >
+              <Bell className="w-[18px] h-[18px]" strokeWidth={1.5} />
+              {unreadCount > 0 && (
+                <span
+                  className="absolute top-1 right-1 min-w-[16px] h-4 rounded-full text-[10px] font-bold flex items-center justify-center px-0.5"
+                  style={{ background: "#e67efa", color: "#1a0d2c" }}
+                >
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </Link>
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-auto">
+          <div className="pb-20 sm:pb-0">
+            {children}
+          </div>
+        </main>
+      </div>
+
+      <ToastContainerV2 />
+
+      {/* Support button — hidden on mobile to leave room for bottom nav */}
+      <a
+        href={`https://wa.me/${process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "351926214798"}?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20no%20Loop!`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="hidden sm:flex fixed bottom-6 right-6 z-30 items-center gap-2 px-4 py-3 rounded-full shadow-lg font-semibold text-sm transition-all hover:opacity-90 active:scale-95"
+        style={{ background: "#25D366", color: "#ffffff" }}
+        title="Falar com suporte"
+      >
+        <MessageCircle className="w-4 h-4" />
+        <span>Suporte</span>
+      </a>
+
+      {/* Mobile bottom navigation */}
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-50 md:hidden"
+        style={{
+          background: "rgba(255,255,255,0.96)",
+          backdropFilter: "blur(16px)",
+          borderTop: "1px solid rgba(0,0,0,0.07)",
+        }}
+      >
+        <div className="flex items-center justify-around px-1 pt-2 pb-3">
+          {BOTTOM_NAV.map(({ href, icon: Icon, label, badge }) => {
+            const isActive = pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
+            const showBadge = badge && unreadCount > 0;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className="flex flex-col items-center gap-0.5 min-w-[56px] transition-all active:scale-90"
+              >
+                <div className="relative">
+                  <Icon
+                    className="w-[22px] h-[22px] transition-colors"
+                    strokeWidth={isActive ? 2 : 1.5}
+                    style={{ color: isActive ? "#e67efa" : "#9ca3af" }}
+                  />
+                  {showBadge && (
+                    <span
+                      className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 rounded-full text-[9px] font-bold flex items-center justify-center px-0.5"
+                      style={{ background: "#e67efa", color: "#1a0d2c" }}
+                    >
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className="text-[10px] font-medium transition-colors"
+                  style={{ color: isActive ? "#e67efa" : "#9ca3af" }}
+                >
+                  {label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}

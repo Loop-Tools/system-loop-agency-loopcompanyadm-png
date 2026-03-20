@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import ContentList from "@/components/ContentList";
+import ContentListV2 from "@/components/ContentListV2";
+import { isRedesign } from "@/lib/feature-flags";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
@@ -13,6 +15,7 @@ export default async function ContentPage({ searchParams }: { searchParams: { pa
   if (!session?.user) redirect("/login");
 
   const role = (session.user as any).role as string;
+  const email = (session.user as any).email as string | undefined;
   if (role === "COLLABORATOR") redirect("/dashboard");
   const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isInternal = isAdmin;
@@ -60,15 +63,27 @@ export default async function ContentPage({ searchParams }: { searchParams: { pa
         )}
       </div>
       <Suspense fallback={<div className="text-slate-400 text-sm py-8 text-center">A carregar...</div>}>
-        <ContentList
-          contents={contents as any}
-          isAdmin={isAdmin}
-          isCollaborator={false}
-          clients={clients}
-          page={page}
-          totalPages={totalPages}
-          total={total}
-        />
+        {isRedesign(email) ? (
+          <ContentListV2
+            contents={contents as any}
+            isAdmin={isAdmin}
+            isCollaborator={false}
+            clients={clients}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+          />
+        ) : (
+          <ContentList
+            contents={contents as any}
+            isAdmin={isAdmin}
+            isCollaborator={false}
+            clients={clients}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+          />
+        )}
       </Suspense>
     </div>
   );
