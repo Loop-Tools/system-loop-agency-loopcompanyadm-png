@@ -5,7 +5,7 @@ import { Plus, Minus } from "lucide-react";
 const faqs = [
   {
     q: "Posso testar grátis?",
-    a: "Sim! Todos os planos incluem 7 dias grátis sem necessidade de cartão de crédito.",
+    a: "Sim! Todos os planos incluem 14 dias grátis sem necessidade de cartão de crédito.",
   },
   {
     q: "Quantos utilizadores posso ter?",

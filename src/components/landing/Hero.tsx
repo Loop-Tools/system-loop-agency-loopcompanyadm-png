@@ -50,10 +50,10 @@ export default function Hero() {
             {/* CTAs */}
             <div className="flex flex-col sm:flex-row gap-3 mb-10">
               <Link
-                href="/login"
+                href="/signup"
                 className="inline-flex items-center justify-center px-8 py-4 rounded-full font-bold text-white bg-violet-600 hover:bg-violet-700 shadow-xl shadow-violet-500/30 transition-all hover:scale-[1.02] text-base"
               >
-                Comece grátis por 7 dias
+                Comece grátis por 14 dias
               </Link>
               <button
                 onClick={() =>
@@ -68,7 +68,7 @@ export default function Hero() {
             {/* Trust badges */}
             <div className="flex flex-wrap items-center gap-5 text-sm text-gray-400 dark:text-gray-600">
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> 7 dias grátis
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> 14 dias grátis
               </span>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Sem cartão de crédito

@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Plus, Zap, Trash2, ToggleLeft, ToggleRight, ChevronRight, Loader2, X } from "lucide-react";
 import { STATUS_CONFIG, COLOR } from "./constants";
 import type { Person, TaskGroup } from "./types";
+import ConfirmModal from "@/components/ConfirmModal";
 
 interface Automation {
   id: string;
@@ -68,6 +69,7 @@ const EMPTY_FORM = { name: "", triggerType: "STATUS_CHANGED_TO", triggerValue: "
 export function AutomationView({ clientId, groups, internalUsers }: Props) {
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -121,7 +123,6 @@ export function AutomationView({ clientId, groups, internalUsers }: Props) {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Eliminar esta automação?")) return;
     await fetch(`/api/automations/${id}`, { method: "DELETE" });
     setAutomations(prev => prev.filter(a => a.id !== id));
   }
@@ -311,7 +312,7 @@ export function AutomationView({ clientId, groups, internalUsers }: Props) {
                   Editar
                 </button>
                 <button
-                  onClick={() => handleDelete(auto.id)}
+                  onClick={() => setConfirmDeleteId(auto.id)}
                   className="p-1.5 rounded-lg transition-colors hover:bg-red-50"
                   style={{ color: COLOR.placeholder }}
                 >
@@ -321,6 +322,16 @@ export function AutomationView({ clientId, groups, internalUsers }: Props) {
             </div>
           ))}
         </div>
+      )}
+
+      {confirmDeleteId && (
+        <ConfirmModal
+          title="Eliminar automação"
+          message="Tem certeza que deseja eliminar esta automação?"
+          confirmLabel="Eliminar"
+          onConfirm={async () => { await handleDelete(confirmDeleteId); setConfirmDeleteId(null); }}
+          onCancel={() => setConfirmDeleteId(null)}
+        />
       )}
     </div>
   );

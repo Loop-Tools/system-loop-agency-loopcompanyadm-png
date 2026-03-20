@@ -27,6 +27,7 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
 
   const [name, setName] = useState(profile.name);
   const [email, setEmail] = useState(profile.email);
+  const [emailChanged, setEmailChanged] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(profile.avatar);
 
   // Crop state
@@ -149,6 +150,7 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
               style={{ background: "rgba(230,127,250,0.15)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.3)" }}>
               {ROLE_LABELS[profile.role] || profile.role}
             </span>
+            <p className="text-xs text-slate-400 mt-1">Foto de perfil · JPG, PNG ou WebP</p>
           </div>
         </div>
 
@@ -162,8 +164,14 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
             <label className="block text-sm font-medium text-[#1a0d2c] mb-1 flex items-center gap-1">
               <Mail className="w-3.5 h-3.5" /> Email
             </label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setEmailChanged(e.target.value !== profile.email); }}
               className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+            {emailChanged && (
+              <p className="mt-1 text-xs text-amber-600 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                Certifique-se de que tem acesso ao novo email antes de salvar. Não há verificação automática.
+              </p>
+            )}
           </div>
 
           {infoMsg && (

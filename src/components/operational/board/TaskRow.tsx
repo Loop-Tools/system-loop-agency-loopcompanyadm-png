@@ -13,6 +13,8 @@ import { BOARD_COLS, COLOR } from "../constants";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { Task, Person, SubItem } from "../types";
+import ConfirmModal from "@/components/ConfirmModal";
+import { showToast } from "@/lib/toast";
 
 interface TaskRowProps {
   task: Task;
@@ -32,16 +34,16 @@ function relTime(d: string) {
 
 export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect, onUpdate, onDelete, onClick, onUpload }: TaskRowProps) {
   const [expanded, setExpanded] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const hasSubItems = task.subItems && task.subItems.length > 0;
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
 
-  async function handleDelete(e: React.MouseEvent) {
-    e.stopPropagation();
-    if (!confirm(`Eliminar "${task.title}"?`)) return;
+  async function doDelete() {
     const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
     if (!res.ok) return;
     onDelete(task.id);
+    showToast("Elemento eliminado.", "success");
   }
 
   async function patch(data: Partial<Task>) {
@@ -166,7 +168,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
             {relTime(task.updatedAt)}
           </span>
           <button
-            onClick={handleDelete}
+            onClick={(e) => { e.stopPropagation(); setConfirmDelete(true); }}
             className="hidden group-hover/row:flex items-center gap-1 rounded px-2 py-1 hover:bg-red-50 transition-colors"
             style={{ fontSize: 12, color: COLOR.danger }}
             title="Eliminar elemento"
@@ -184,6 +186,16 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
             onUpdate({ ...task, subItems: task.subItems.map(s => s.id === updated.id ? updated : s) });
           }} />
       ))}
+
+      {confirmDelete && (
+        <ConfirmModal
+          title="Eliminar elemento"
+          message={`Tem certeza que deseja eliminar "${task.title}"?`}
+          confirmLabel="Eliminar"
+          onConfirm={async () => { await doDelete(); setConfirmDelete(false); }}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
     </>
   );
 }

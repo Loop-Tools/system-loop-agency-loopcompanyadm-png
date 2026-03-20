@@ -50,7 +50,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
 
   function getLink(n: Notification) {
     if (n.taskId) {
-      if (n.clientId) return `/dashboard/operational?client=${n.clientId}`;
+      if (n.clientId) return `/dashboard/operational?clientId=${n.clientId}`;
       return `/dashboard/operational`;
     }
     if (n.content) return `/dashboard/content/${n.content.id}`;
@@ -153,10 +153,13 @@ export default function NotificationsClient({ notifications: initial, filter: in
       )}
 
       {filtered.length === 0 && (
-        <div className="text-center py-16">
-          <Bell className="w-12 h-12 text-slate-200 mx-auto mb-3" />
-          <p className="text-slate-500">
-            {filter === "mentions" ? "Nenhuma menção ainda" : "Nenhuma notificação ainda"}
+        <div className="text-center py-16 flex flex-col items-center gap-2">
+          <Bell className="w-12 h-12 text-slate-200" />
+          <p className="text-slate-500 font-medium">
+            {filter === "mentions" ? "Nenhuma menção ainda." : "Tudo em dia! Sem notificações novas."}
+          </p>
+          <p className="text-sm text-slate-400">
+            {filter === "mentions" ? "Quando alguém te mencionar, aparecerá aqui." : "Você será notificado quando houver atualizações."}
           </p>
         </div>
       )}

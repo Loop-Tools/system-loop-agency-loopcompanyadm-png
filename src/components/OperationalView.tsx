@@ -12,6 +12,8 @@ import { AutomationView } from "./operational/AutomationView";
 import { TaskDetailSlideOver } from "./operational/TaskDetailSlideOver";
 import { AgentPanel } from "./operational/ui/AgentPanel";
 import { COLOR, STATUS_CONFIG } from "./operational/constants";
+import ConfirmModal from "@/components/ConfirmModal";
+import { showToast } from "@/lib/toast";
 import type { Task, TaskGroup, Person, BoardView as BoardViewType, BoardFilters } from "./operational/types";
 import type { MentionUser } from "./CommentInput";
 
@@ -88,6 +90,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
   const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
   const [bulkAssigning, setBulkAssigning] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const bulkDateRef = useRef<HTMLInputElement>(null);
   const [agentOpen, setAgentOpen] = useState(false);
 
@@ -171,6 +174,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
       );
       const person = personId ? internalUsers.find(u => u.id === personId) ?? null : null;
       setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, collaboratorId: personId, collaborator: person } : t));
+      showToast(`${selectedTaskIds.size} elemento(s) atualizados.`, "success");
     } finally {
       setBulkAssigning(false);
       setSelectedTaskIds(new Set());
@@ -191,6 +195,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
         )
       );
       setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, status } : t));
+      showToast(`${selectedTaskIds.size} elemento(s) atualizados.`, "success");
     } finally {
       setBulkLoading(false);
       setSelectedTaskIds(new Set());
@@ -240,7 +245,6 @@ export default function OperationalView({ client, internalUsers }: Props) {
 
   async function handleBulkDelete() {
     if (selectedTaskIds.size === 0) return;
-    if (!confirm(`Eliminar ${selectedTaskIds.size} elemento(s) selecionado(s)?`)) return;
     setBulkLoading(true);
     try {
       await Promise.all(
@@ -248,9 +252,11 @@ export default function OperationalView({ client, internalUsers }: Props) {
           fetch(`/api/tasks/${id}`, { method: "DELETE" })
         )
       );
+      const count = selectedTaskIds.size;
       const deleted = new Set(selectedTaskIds);
       setTasks(ts => ts.filter(t => !deleted.has(t.id)));
       setSelectedTaskIds(new Set());
+      showToast(`${count} elemento(s) eliminados.`, "success");
     } finally {
       setBulkLoading(false);
     }
@@ -332,7 +338,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
 
           {/* Eliminar */}
           <button
-            onClick={handleBulkDelete}
+            onClick={() => setConfirmBulkDelete(true)}
             disabled={bulkLoading}
             className="flex items-center gap-1.5 text-red-400 hover:text-red-300 text-sm transition-colors px-2 py-1 rounded hover:bg-red-900/30 flex-shrink-0"
           >
@@ -427,6 +433,21 @@ export default function OperationalView({ client, internalUsers }: Props) {
           clientId={client.id}
           onClose={() => setAgentOpen(false)}
           onTasksChanged={loadData}
+        />
+      )}
+
+      {/* Bulk delete confirm modal */}
+      {confirmBulkDelete && (
+        <ConfirmModal
+          title={`Eliminar ${selectedTaskIds.size} elemento(s)`}
+          message={`Tem certeza que deseja eliminar ${selectedTaskIds.size} elemento(s) selecionado(s)? Esta ação não pode ser desfeita.`}
+          confirmLabel="Eliminar"
+          loading={bulkLoading}
+          onConfirm={async () => {
+            await handleBulkDelete();
+            setConfirmBulkDelete(false);
+          }}
+          onCancel={() => setConfirmBulkDelete(false)}
         />
       )}
 

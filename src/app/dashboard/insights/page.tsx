@@ -32,16 +32,7 @@ export default async function InsightsPage() {
 
   return (
     <div className="p-4 sm:p-8 max-w-5xl mx-auto">
-      <div className="mb-6 sm:mb-8 flex items-center gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-[#1a0d2c]">Insights</h1>
-          <p className="text-slate-500 mt-1">Desempenho nas redes sociais</p>
-        </div>
-        <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: "rgba(230,127,250,0.15)", color: "#e67efa" }}>
-          Dados demonstrativos
-        </span>
-      </div>
-      <InsightsClient clients={clients} isInternal={isInternal} />
+      <InsightsClient clients={clients} />
     </div>
   );
 }

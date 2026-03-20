@@ -13,6 +13,9 @@ import Link from "next/link";
 import MediaPreview, { MediaFile } from "@/components/MediaPreview";
 import { detectMediaSource } from "@/lib/media";
 import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
+import ContentStepper from "@/components/ContentStepper";
+import ConfirmModal from "@/components/ConfirmModal";
+import { showToast } from "@/lib/toast";
 
 interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
 interface Content {
@@ -45,6 +48,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   const [bufferId, setBufferId] = useState(content.bufferId);
   const [markingRevised, setMarkingRevised] = useState(false);
   const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
+  const [confirmRemoveMedia, setConfirmRemoveMedia] = useState(false);
 
   useEffect(() => {
     fetch("/api/users/mentionable").then(r => r.json()).then(data => {
@@ -95,7 +99,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
       setMediaEntry(i, { url: data.url, uploading: false });
     } catch (err: any) {
       setMediaEntry(i, { uploading: false });
-      alert(err.message || "Erro ao enviar ficheiro. Tente novamente.");
+      showToast(err.message || "Erro ao enviar ficheiro. Tente novamente.", "error");
     }
   }
   async function handleSaveMedia() {
@@ -112,7 +116,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
       setEditMediaMode(false);
       router.refresh();
     } catch (err: any) {
-      alert(err.message || "Erro ao salvar mídia. Tente novamente.");
+      showToast(err.message || "Erro ao salvar mídia. Tente novamente.", "error");
     } finally { setSavingMedia(false); }
   }
 
@@ -124,26 +128,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
 
   const canEdit = !["PUBLISHED", "SCHEDULED"].includes(status);
 
-  // Auto-refresh every 5s to keep all users in sync
-  useEffect(() => {
-    const timer = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/content/${content.id}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        setStatus(data.status);
-        setComments(data.comments || []);
-        setBufferId(data.bufferId);
-        if (!editingCaption) {
-          setCaption(data.caption || "");
-          setCaptionMeta({ editedAt: data.captionEditedAt, editedRole: data.captionEditedRole });
-        }
-        try { const p = JSON.parse(data.mediaFiles || "[]"); setMediaFilesState(Array.isArray(p) && p.length > 0 ? p : []); } catch {}
-        setMediaUrlState(data.mediaUrl || null);
-      } catch {}
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [content.id, editingCaption]);
+  // Removed 5s polling — router.refresh() is called after each user action instead
 
   const mediaFiles = mediaFilesState;
 
@@ -151,7 +136,8 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     setLoading(true);
     try {
       const res = await fetch(`/api/content/${content.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "APPROVED", caption }) });
-      const data = await res.json(); setStatus(data.status); setBufferId(data.bufferId); router.refresh();
+      const data = await res.json(); setStatus(data.status); setBufferId(data.bufferId);
+      showToast("Conteúdo aprovado!", "success"); router.refresh();
     } finally { setLoading(false); }
   }
 
@@ -168,6 +154,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
       setStatus(data.status);
       setRejectMode(false);
       setRejectComment("");
+      showToast("Conteúdo devolvido ao editor.", "info");
     } finally {
       setLoading(false);
     }
@@ -209,6 +196,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     setDeleting(true);
     try {
       await fetch(`/api/content/${content.id}`, { method: "DELETE" });
+      showToast("Conteúdo eliminado.", "success");
       router.push("/dashboard/content"); router.refresh();
     } finally { setDeleting(false); }
   }
@@ -219,7 +207,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
       const scheduledAt = newDate && newTime ? new Date(`${newDate}T${newTime}:00`).toISOString() : undefined;
       const date = new Date(`${newDate}T00:00:00`).toISOString();
       await fetch(`/api/content/${content.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, scheduledAt }) });
-      setRescheduleMode(false); router.refresh();
+      setRescheduleMode(false); showToast("Conteúdo reagendado.", "success"); router.refresh();
     } finally { setRescheduling(false); }
   }
 
@@ -236,7 +224,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "approve" }),
       });
-      if (res.ok) { const data = await res.json(); setStatus(data.status); router.refresh(); }
+      if (res.ok) { const data = await res.json(); setStatus(data.status); showToast("Conteúdo enviado para revisão do cliente.", "success"); router.refresh(); }
     } finally { setLoading(false); }
   }
 
@@ -248,7 +236,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "reject", feedback: adminFeedback }),
       });
-      if (res.ok) { const data = await res.json(); setStatus(data.status); setAdminFeedbackMode(false); setAdminFeedback(""); router.refresh(); }
+      if (res.ok) { const data = await res.json(); setStatus(data.status); setAdminFeedbackMode(false); setAdminFeedback(""); showToast("Conteúdo devolvido ao colaborador.", "info"); router.refresh(); }
     } finally { setLoading(false); }
   }
 
@@ -259,7 +247,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "approve" }),
       });
-      if (res.ok) { const data = await res.json(); setStatus(data.status); router.refresh(); }
+      if (res.ok) { const data = await res.json(); setStatus(data.status); showToast("Conteúdo aprovado!", "success"); router.refresh(); }
     } finally { setLoading(false); }
   }
 
@@ -276,6 +264,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
       setStatus(data.status);
       setClientRejectMode(false);
       setClientRejectReason("");
+      showToast("Revisão enviada ao editor.", "info");
       router.refresh();
     } finally { setLoading(false); }
   }
@@ -285,6 +274,10 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
       <Link href="/dashboard/content" className="flex items-center gap-2 text-slate-400 hover:text-[#1a0d2c] mb-6 text-sm transition-colors">
         <ChevronLeft className="w-4 h-4" /> Voltar para conteúdos
       </Link>
+
+      <div className="mb-6">
+        <ContentStepper status={status} />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6 lg:order-1 order-2">
@@ -341,19 +334,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                     className="flex items-center gap-1 text-[#e67efa] hover:opacity-75 text-sm">
                     <ImagePlus className="w-3.5 h-3.5" /> Alterar mídia
                   </button>
-                  <button onClick={async () => {
-                    if (!confirm("Remover a mídia deste conteúdo?")) return;
-                    try {
-                      const res = await fetch(`/api/content/${content.id}`, {
-                        method: "PUT", headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ mediaFiles: "[]", mediaUrl: null }),
-                      });
-                      if (!res.ok) throw new Error("Erro ao remover mídia");
-                      setMediaFilesState([]);
-                      setMediaUrlState(null);
-                      setEditedMedia([{ url: "", label: "", inputType: "link" as const }]);
-                    } catch { alert("Erro ao remover mídia. Tente novamente."); }
-                  }} className="flex items-center gap-1 text-red-400 hover:text-red-600 hover:opacity-75 text-sm">
+                  <button onClick={() => setConfirmRemoveMedia(true)} className="flex items-center gap-1 text-red-400 hover:text-red-600 hover:opacity-75 text-sm">
                     <Trash2 className="w-3.5 h-3.5" /> Remover
                   </button>
                 </div>
@@ -388,7 +369,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                       setEditedMedia(newEntry.map(e => ({ ...e, inputType: "link" as const })));
                       router.refresh();
                     } catch (err: any) {
-                      alert(err.message || "Erro ao enviar mídia. Tente novamente.");
+                      showToast(err.message || "Erro ao enviar mídia. Tente novamente.", "error");
                     } finally { setSavingMedia(false); }
                   }}
                 />
@@ -451,7 +432,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                 </div>
               </div>
             ) : (
-              <p className="text-slate-600 text-sm whitespace-pre-wrap break-all overflow-hidden">{caption || <span className="text-slate-400 italic">Sem legenda</span>}</p>
+              <p className="text-slate-600 text-sm whitespace-pre-wrap break-words overflow-hidden">{caption || <span className="text-slate-400 italic">Sem legenda</span>}</p>
             )}
           </div>
 
@@ -544,12 +525,13 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                   const data = await res.json();
                   if (res.ok) {
                     setStatus(data.status);
+                    showToast("Conteúdo enviado para revisão interna.", "success");
                     router.refresh();
                   } else {
-                    alert(data.error || "Erro ao enviar para aprovação.");
+                    showToast(data.error || "Erro ao enviar para aprovação.", "error");
                   }
                 } catch {
-                  alert("Erro de conexão. Tente novamente.");
+                  showToast("Erro de conexão. Tente novamente.", "error");
                 } finally { setLoading(false); }
               }} disabled={loading}
                 className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-sm disabled:opacity-50 transition-colors"
@@ -865,6 +847,32 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
             </div>
           </div>
         </div>
+      )}
+
+      {/* Remove media confirm modal */}
+      {confirmRemoveMedia && (
+        <ConfirmModal
+          title="Remover mídia"
+          message="A mídia deste conteúdo será removida permanentemente."
+          confirmLabel="Remover"
+          onConfirm={async () => {
+            try {
+              const res = await fetch(`/api/content/${content.id}`, {
+                method: "PUT", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mediaFiles: "[]", mediaUrl: null }),
+              });
+              if (!res.ok) throw new Error("Erro ao remover mídia");
+              setMediaFilesState([]);
+              setMediaUrlState(null);
+              setEditedMedia([{ url: "", label: "", inputType: "link" as const }]);
+            } catch {
+              showToast("Erro ao remover mídia. Tente novamente.", "error");
+            } finally {
+              setConfirmRemoveMedia(false);
+            }
+          }}
+          onCancel={() => setConfirmRemoveMedia(false)}
+        />
       )}
 
       {/* Delete confirm modal */}

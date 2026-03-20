@@ -71,7 +71,7 @@ export default function Navbar() {
               Entrar
             </Link>
             <Link
-              href="/login"
+              href="/signup"
               className="text-sm font-semibold text-white px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 transition-all shadow-lg shadow-violet-500/25"
             >
               Comece Grátis
@@ -118,7 +118,7 @@ export default function Navbar() {
                 Entrar
               </Link>
               <Link
-                href="/login"
+                href="/signup"
                 className="text-center text-sm font-semibold text-white py-2.5 rounded-lg bg-violet-600 hover:bg-violet-700"
                 onClick={() => setMenuOpen(false)}
               >

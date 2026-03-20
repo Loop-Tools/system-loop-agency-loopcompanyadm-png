@@ -2,7 +2,7 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Search, X } from "lucide-react";
+import { Search, X, ClipboardList } from "lucide-react";
 import { Avatar } from "@/components/operational/ui/Avatar";
 import { STATUS_CONFIG } from "@/components/operational/constants";
 
@@ -145,7 +145,15 @@ export default function TasksOverviewClient({ tasks, clients, collaborators }: P
       {/* Table */}
       <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 text-sm">Nenhuma tarefa encontrada</div>
+          <div className="p-12 text-center flex flex-col items-center gap-3">
+            <ClipboardList className="w-10 h-10 text-slate-200" />
+            <p className="text-slate-500 font-medium">Sem tarefas pendentes.</p>
+            <a href="/dashboard/operational"
+              className="px-4 py-2 rounded-lg text-sm font-semibold text-[#1a0d2c] transition-opacity hover:opacity-80"
+              style={{ background: "#e67efa" }}>
+              Ir para Operacional
+            </a>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

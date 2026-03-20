@@ -8,6 +8,7 @@ import {
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { STATUS_LABELS, STATUS_COLORS } from "@/lib/utils";
+import { showToast } from "@/lib/toast";
 import {
   MessageSquare, Calendar, Search, FileText, Image, Video, List,
   ChevronLeft, ChevronRight, MoreHorizontal, CalendarClock, Trash2, X, Loader2,
@@ -20,7 +21,7 @@ interface Content {
   comments: { id: string }[];
 }
 interface Client { id: string; name: string; }
-interface Props { contents: Content[]; isAdmin: boolean; isCollaborator?: boolean; clients: Client[]; }
+interface Props { contents: Content[]; isAdmin: boolean; isCollaborator?: boolean; clients: Client[]; page: number; totalPages: number; total: number; }
 
 const STATUS_OPTS_INTERNAL = [
   { value: "ALL", label: "Todos" }, { value: "PENDING", label: "Em análise" },
@@ -138,13 +139,18 @@ function Thumbnail({ mediaFiles, mediaUrl, type }: { mediaFiles: string; mediaUr
   );
 }
 
-function CalendarView({ filtered }: { filtered: Content[] }) {
+function CalendarView({ filtered, isAdmin }: { filtered: Content[]; isAdmin: boolean }) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
   const startPad = getDay(monthStart);
+  const monthContents = filtered.filter(c => {
+    const d = new Date(c.date);
+    return d >= monthStart && d <= monthEnd;
+  });
+  const isCurrentMonth = format(currentMonth, "yyyy-MM") === format(new Date(), "yyyy-MM");
 
   return (
     <div className="bg-white rounded-xl border border-slate-100 overflow-hidden">
@@ -153,9 +159,17 @@ function CalendarView({ filtered }: { filtered: Content[] }) {
           className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors">
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <span className="font-semibold text-[#1a0d2c] capitalize">
-          {format(currentMonth, "MMMM yyyy", { locale: ptBR })}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-[#1a0d2c] capitalize">
+            {format(currentMonth, "MMMM yyyy", { locale: ptBR })}
+          </span>
+          {!isCurrentMonth && (
+            <button onClick={() => setCurrentMonth(new Date())}
+              className="text-xs px-2 py-0.5 rounded-md border border-slate-200 text-slate-500 hover:bg-slate-100 transition-colors">
+              Hoje
+            </button>
+          )}
+        </div>
         <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
           className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors">
           <ChevronRight className="w-4 h-4" />
@@ -238,11 +252,24 @@ function CalendarView({ filtered }: { filtered: Content[] }) {
           );
         })}
       </div>
+
+      {monthContents.length === 0 && (
+        <div className="flex flex-col items-center justify-center py-12 gap-3 border-t border-slate-50">
+          <p className="text-slate-400 text-sm">Nenhum conteúdo agendado para este mês.</p>
+          {isAdmin && (
+            <a href="/dashboard/admin/content/new"
+              className="px-4 py-2 rounded-lg text-sm font-semibold text-[#1a0d2c] transition-opacity hover:opacity-80"
+              style={{ background: "#e67efa" }}>
+              + Novo Conteúdo
+            </a>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-export default function ContentList({ contents, isAdmin, isCollaborator, clients }: Props) {
+export default function ContentList({ contents, isAdmin, isCollaborator, clients, page, totalPages, total }: Props) {
   const isInternal = isAdmin || isCollaborator;
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -262,6 +289,29 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
 
   // 3-dot menu state
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [tabsScrollState, setTabsScrollState] = useState({ left: false, right: false });
+
+  function updateTabsScroll() {
+    const el = tabsRef.current;
+    if (!el) return;
+    setTabsScrollState({
+      left: el.scrollLeft > 4,
+      right: el.scrollLeft < el.scrollWidth - el.clientWidth - 4,
+    });
+  }
+
+  useEffect(() => {
+    updateTabsScroll();
+    const el = tabsRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", updateTabsScroll, { passive: true });
+    window.addEventListener("resize", updateTabsScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", updateTabsScroll);
+      window.removeEventListener("resize", updateTabsScroll);
+    };
+  }, [clients]);
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Reschedule modal state
@@ -289,6 +339,12 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
     const params = new URLSearchParams(window.location.search);
     params.set("client", id);
     router.replace(`?${params.toString()}`, { scroll: false });
+  }, [router]);
+
+  const goToPage = useCallback((p: number) => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("page", String(p));
+    router.push(`?${params.toString()}`, { scroll: false });
   }, [router]);
 
   const filtered = contents.filter((c) => {
@@ -324,13 +380,14 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Erro ao reagendar conteúdo. Tenta novamente.");
+        showToast(data.error || "Erro ao reagendar conteúdo. Tente novamente.", "error");
         return;
       }
       setRescheduleItem(null);
+      showToast("Conteúdo reagendado.", "success");
       router.refresh();
     } catch {
-      alert("Erro ao reagendar conteúdo. Verifica a tua ligação e tenta novamente.");
+      showToast("Erro ao reagendar conteúdo. Verifique sua ligação e tente novamente.", "error");
     } finally {
       setActionLoading(false);
     }
@@ -343,13 +400,14 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
       const res = await fetch(`/api/content/${deleteItem.id}`, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Erro ao eliminar conteúdo. Tenta novamente.");
+        showToast(data.error || "Erro ao eliminar conteúdo. Tente novamente.", "error");
         return;
       }
       setDeleteItem(null);
+      showToast("Conteúdo eliminado.", "success");
       router.refresh();
     } catch {
-      alert("Erro ao eliminar conteúdo. Verifica a tua ligação e tenta novamente.");
+      showToast("Erro ao eliminar conteúdo. Verifique sua ligação e tente novamente.", "error");
     } finally {
       setActionLoading(false);
     }
@@ -364,7 +422,18 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
       {/* Client tabs */}
       {isInternal && clients.length > 0 && (
         <div className="mb-6 border-b border-slate-100">
-          <div className="flex gap-1 overflow-x-auto pb-0">
+          <div className="relative">
+            {/* Left fade */}
+            {tabsScrollState.left && (
+              <div className="absolute left-0 top-0 bottom-0 w-8 z-10 pointer-events-none"
+                style={{ background: "linear-gradient(to right, white, transparent)" }} />
+            )}
+            {/* Right fade */}
+            {tabsScrollState.right && (
+              <div className="absolute right-0 top-0 bottom-0 w-8 z-10 pointer-events-none"
+                style={{ background: "linear-gradient(to left, white, transparent)" }} />
+            )}
+          <div ref={tabsRef} className="flex gap-1 overflow-x-auto pb-0 scrollbar-hide">
             {/* "Todos" tab */}
             <button onClick={() => selectClient("")}
               className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all border-b-2 -mb-px"
@@ -396,6 +465,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
                 </button>
               );
             })}
+          </div>
           </div>
         </div>
       )}
@@ -429,7 +499,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
       </div>
 
       {/* Calendar view */}
-      {view === "calendar" && <CalendarView filtered={filtered} />}
+      {view === "calendar" && <CalendarView filtered={filtered} isAdmin={isAdmin} />}
 
       {/* List view */}
       {view === "list" && (
@@ -445,9 +515,24 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
           </div>
 
           {filtered.length === 0 ? (
-            <div className="text-center py-16 text-slate-400">
-              <p className="text-base">Nenhum conteúdo encontrado</p>
-              <p className="text-sm mt-1">Tente ajustar os filtros</p>
+            <div className="text-center py-16 text-slate-400 flex flex-col items-center gap-3">
+              <FileText className="w-10 h-10 text-slate-200" />
+              {contents.length === 0 && isAdmin ? (
+                <>
+                  <p className="text-base text-slate-500 font-medium">Ainda não há conteúdos.</p>
+                  <p className="text-sm">Crie o primeiro conteúdo para começar.</p>
+                  <a href="/dashboard/admin/content/new"
+                    className="mt-1 px-4 py-2 rounded-lg text-sm font-semibold text-[#1a0d2c] transition-opacity hover:opacity-80"
+                    style={{ background: "#e67efa" }}>
+                    + Novo Conteúdo
+                  </a>
+                </>
+              ) : (
+                <>
+                  <p className="text-base">Nenhum conteúdo encontrado</p>
+                  <p className="text-sm">Tente ajustar os filtros</p>
+                </>
+              )}
             </div>
           ) : (
             filtered.map((item, idx) => (
@@ -519,7 +604,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
 
                   {/* 3-dot menu button */}
                   {isInternal && (
-                    <div className="hidden sm:flex items-center justify-center">
+                    <div className="flex items-center justify-center">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -560,6 +645,34 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {view === "list" && totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <p className="text-sm text-slate-400">
+            {Math.min((page - 1) * 50 + 1, total)}–{Math.min(page * 50, total)} de {total} conteúdos
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => goToPage(page - 1)}
+              disabled={page <= 1}
+              className="flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" /> Anterior
+            </button>
+            <span className="text-sm text-slate-500 px-2">
+              {page} / {totalPages}
+            </span>
+            <button
+              onClick={() => goToPage(page + 1)}
+              disabled={page >= totalPages}
+              className="flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Próxima <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -610,7 +723,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
                 style={{ background: "#e67efa", color: "#1a0d2c" }}
               >
                 {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CalendarClock className="w-4 h-4" />}
-                Guardar
+                Salvar
               </button>
             </div>
           </div>

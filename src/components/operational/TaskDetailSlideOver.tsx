@@ -13,6 +13,8 @@ import { Avatar } from "./ui/Avatar";
 import { COLOR } from "./constants";
 import type { Task, Person, SubItem, TaskComment, ActivityLogEntry } from "./types";
 import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
+import ConfirmModal from "@/components/ConfirmModal";
+import { showToast } from "@/lib/toast";
 
 type Tab = "details" | "subitems" | "comments" | "activity";
 
@@ -41,6 +43,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
   const [tab, setTab] = useState<Tab>("details");
   const [draft, setDraft] = useState(task);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [comment, setComment] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
   const [subitems, setSubitems] = useState<SubItem[]>(task.subItems || []);
@@ -89,10 +92,10 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
   }
 
   async function handleDelete() {
-    if (!confirm(`Eliminar tarefa "${task.title}"?`)) return;
     const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
     if (!res.ok) return;
     onDelete(task.id);
+    showToast("Tarefa eliminada.", "success");
     handleClose();
   }
 
@@ -227,7 +230,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
             )}
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            <button onClick={handleDelete} className="p-1.5 rounded hover:bg-red-50 transition-colors" title="Eliminar tarefa">
+            <button onClick={() => setConfirmDelete(true)} className="p-1.5 rounded hover:bg-red-50 transition-colors" title="Eliminar tarefa">
               <Trash2 className="w-4 h-4" style={{ color: COLOR.danger }} />
             </button>
             <button onClick={handleClose} className="p-1.5 rounded hover:bg-slate-100 transition-colors">
@@ -553,11 +556,21 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
               className="px-4 py-2 rounded text-white text-sm font-medium disabled:opacity-60"
               style={{ background: COLOR.blue }}
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin inline" /> : "Guardar"}
+              {saving ? <Loader2 className="w-4 h-4 animate-spin inline" /> : "Salvar"}
             </button>
           </div>
         </div>
       </div>
+
+      {confirmDelete && (
+        <ConfirmModal
+          title="Eliminar tarefa"
+          message={`Tem certeza que deseja eliminar "${task.title}"?`}
+          confirmLabel="Eliminar"
+          onConfirm={async () => { await handleDelete(); setConfirmDelete(false); }}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
     </>
   );
 }

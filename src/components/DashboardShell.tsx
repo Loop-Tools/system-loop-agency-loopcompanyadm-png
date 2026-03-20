@@ -1,8 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { Menu, Bell, MessageCircle, AtSign } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Link from "next/link";
+import Logo from "./Logo";
+import ToastContainer from "./ToastContainer";
 
 interface Props {
   user: { name?: string; email?: string; role: string; avatar?: string | null };
@@ -10,24 +13,16 @@ interface Props {
   children: React.ReactNode;
 }
 
-function LoopLogoMobile() {
-  return (
-    <div className="flex items-center gap-1">
-      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 900, fontSize: 22, color: "#1a0d2c", letterSpacing: 3 }}>L</span>
-      <svg viewBox="0 0 54 22" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-6">
-        <path
-          d="M40 11 C40 5.5, 32.5 2, 27 5.5 C23 8, 21 12, 17 14.5 C13 17, 8 15.5, 8 11 C8 6.5, 13 4, 17 4 C21 4, 23 8, 27 10.5 C31 13, 36 16.5, 40 11Z"
-          fill="none" stroke="#e67efa" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"
-        />
-      </svg>
-      <span style={{ fontFamily: "Arial, sans-serif", fontWeight: 900, fontSize: 22, color: "#1a0d2c", letterSpacing: 3 }}>P</span>
-    </div>
-  );
-}
 
 export default function DashboardShell({ user, unreadCount, children }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const pathname = usePathname();
+
+  // Auto-close sidebar on mobile when the route changes
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
 
   return (
     <div className="flex h-screen bg-slate-50" style={{ height: "100dvh" }}>
@@ -60,7 +55,7 @@ export default function DashboardShell({ user, unreadCount, children }: Props) {
 
           {/* Mobile: logo center | Desktop: hidden */}
           <div className="md:hidden">
-            <LoopLogoMobile />
+            <Logo className="h-8 w-auto" />
           </div>
 
           {/* Desktop: push bell to right */}
@@ -86,9 +81,13 @@ export default function DashboardShell({ user, unreadCount, children }: Props) {
         </header>
 
         <main className="flex-1 overflow-auto">
-          {children}
+          <div className="pb-20 sm:pb-0">
+            {children}
+          </div>
         </main>
       </div>
+
+      <ToastContainer />
 
       {/* Support floating button */}
       <a

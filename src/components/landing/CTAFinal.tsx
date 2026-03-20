@@ -28,10 +28,10 @@ export default function CTAFinal() {
           Junte-se a centenas de equipas que já trocaram 4 ferramentas por uma.
         </p>
         <Link
-          href="/login"
+          href="/signup"
           className="inline-flex items-center gap-2 px-10 py-4 rounded-full font-bold text-violet-700 bg-white hover:bg-violet-50 shadow-2xl shadow-black/20 transition-all hover:scale-[1.02] text-base"
         >
-          Comece grátis por 7 dias →
+          Comece grátis por 14 dias →
         </Link>
         <p className="mt-4 text-sm text-violet-300">
           Sem cartão de crédito · Cancele quando quiser

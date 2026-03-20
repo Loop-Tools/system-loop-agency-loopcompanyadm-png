@@ -9,6 +9,7 @@ import {
   LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2,
   ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks, FolderPlus, Check,
 } from "lucide-react";
+import { showToast } from "@/lib/toast";
 
 interface Props {
   user: { name?: string; email?: string; role: string; avatar?: string | null };
@@ -67,10 +68,10 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
         setNewFolderColor(FOLDER_COLORS_SIDEBAR[0]);
         setShowNewFolder(false);
       } else {
-        alert("Erro ao criar pasta: " + (data?.error || res.status));
+        showToast("Erro ao criar pasta: " + (data?.error || res.status), "error");
       }
     } catch (err: any) {
-      alert("Erro ao criar pasta: " + err.message);
+      showToast("Erro ao criar pasta: " + err.message, "error");
     } finally { setSavingFolder(false); }
   }
 

@@ -8,7 +8,7 @@ const commonFeatures = [
   "Publicação nas redes sociais",
   "Até 5 utilizadores",
   "Suporte por email",
-  "7 dias grátis",
+  "14 dias grátis",
 ];
 
 const annualExtra = [
@@ -58,7 +58,7 @@ export default function Pricing() {
             </div>
 
             <Link
-              href="/login"
+              href="/signup"
               className="block w-full text-center py-3 rounded-xl font-semibold text-violet-700 dark:text-violet-400 border-2 border-violet-200 dark:border-violet-500/30 hover:bg-violet-50 dark:hover:bg-violet-500/10 transition-all mb-7"
             >
               Começar agora
@@ -100,7 +100,7 @@ export default function Pricing() {
             </div>
 
             <Link
-              href="/login"
+              href="/signup"
               className="relative block w-full text-center py-3 rounded-xl font-bold text-white bg-violet-600 hover:bg-violet-700 shadow-lg shadow-violet-500/30 transition-all mb-7"
             >
               Começar agora
@@ -118,7 +118,7 @@ export default function Pricing() {
         </div>
 
         <p className="text-center text-sm text-gray-400 dark:text-gray-600 mt-8">
-          7 dias grátis em qualquer plano · Cancele quando quiser · Sem cartão de crédito
+          14 dias grátis em qualquer plano · Cancele quando quiser · Sem cartão de crédito
         </p>
       </div>
     </section>

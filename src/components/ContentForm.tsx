@@ -3,6 +3,7 @@ import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { detectMediaSource } from "@/lib/media";
 import { Loader2, Plus, Trash2, Upload, Link2, X } from "lucide-react";
+import { showToast } from "@/lib/toast";
 
 const ALL_NETWORKS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "Twitter/X"];
 
@@ -58,6 +59,7 @@ export default function ContentForm({ clients, onSuccess }: Props) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao criar");
+      showToast("Conteúdo criado com sucesso!", "success");
       router.push(`/dashboard/content/${data.id}`); router.refresh(); onSuccess?.();
     } catch (e: any) { setError(e.message); } finally { setLoading(false); }
   }
@@ -84,7 +86,9 @@ export default function ContentForm({ clients, onSuccess }: Props) {
             className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
         </div>
         <div>
-          <label className="block text-sm font-medium text-[#1a0d2c] mb-1">LC</label>
+          <label className="block text-sm font-medium text-[#1a0d2c] mb-1">
+            LC <span className="text-slate-400 font-normal text-xs" title="Linha de Conteúdo — identificador interno para organizar o calendário">(Linha de Conteúdo)</span>
+          </label>
           <input type="text" value={form.lc} onChange={(e) => setField("lc", e.target.value)} placeholder="001"
             className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
         </div>
@@ -190,7 +194,7 @@ export default function ContentForm({ clients, onSuccess }: Props) {
                   ) : (
                     <button type="button" onClick={() => fileRefs.current[i]?.click()} disabled={entry.uploading}
                       className="w-full border-2 border-dashed border-slate-200 rounded-lg py-4 text-sm text-slate-500 hover:border-[#e67efa] hover:text-[#e67efa] transition-colors flex items-center justify-center gap-2">
-                      {entry.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</> : <><Upload className="w-4 h-4" /> Clique para selecionar</>}
+                      {entry.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</> : <><Upload className="w-4 h-4" /> Clique para selecionar <span className="text-xs font-normal text-slate-400 ml-1">máx. 200MB</span></>}
                     </button>
                   )}
                 </div>

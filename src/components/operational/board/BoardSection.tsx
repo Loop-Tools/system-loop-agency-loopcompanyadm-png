@@ -9,6 +9,8 @@ import { InlineTaskCreate } from "./InlineTaskCreate";
 import { GroupFooter } from "./GroupFooter";
 import { COLOR } from "../constants";
 import type { Task, TaskGroup, Person } from "../types";
+import ConfirmModal from "@/components/ConfirmModal";
+import { showToast } from "@/lib/toast";
 
 interface BoardSectionProps {
   group: TaskGroup;
@@ -38,6 +40,7 @@ export function BoardSection({
   onGroupUpdate, onGroupDelete, onUpload,
 }: BoardSectionProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(false);
 
   // DnD for the group itself (so groups can be reordered)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -73,14 +76,17 @@ export function BoardSection({
     if (res.ok) onGroupUpdate(await res.json());
   }
 
-  async function handleDelete() {
-    if (tasks.length > 0) {
-      alert(`Este grupo tem ${tasks.length} tarefas. Mova-as antes de eliminar.`);
-      return;
-    }
-    if (!confirm(`Eliminar grupo "${group.name}"?`)) return;
+  async function doDeleteGroup() {
     const res = await fetch(`/api/task-groups/${group.id}`, { method: "DELETE" });
     if (res.ok) onGroupDelete(group.id);
+  }
+
+  function handleDelete() {
+    if (tasks.length > 0) {
+      showToast(`Este grupo tem ${tasks.length} tarefa(s). Mova-as antes de eliminar.`, "error");
+      return;
+    }
+    setConfirmDeleteGroup(true);
   }
 
   return (
@@ -142,6 +148,16 @@ export function BoardSection({
           </div>
           <GroupFooter tasks={tasks} />
         </>
+      )}
+
+      {confirmDeleteGroup && (
+        <ConfirmModal
+          title="Eliminar grupo"
+          message={`Tem certeza que deseja eliminar o grupo "${group.name}"?`}
+          confirmLabel="Eliminar"
+          onConfirm={async () => { await doDeleteGroup(); setConfirmDeleteGroup(false); }}
+          onCancel={() => setConfirmDeleteGroup(false)}
+        />
       )}
     </div>
   );

@@ -149,7 +149,7 @@ export default async function DashboardPage() {
       <div className="bg-white rounded-xl shadow-sm border border-slate-100">
         <div className="p-6 border-b border-slate-100 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-800">Atividade Recente</h2>
-          <Link href="/dashboard/content" className="text-sky-500 hover:text-sky-600 text-sm font-medium">
+          <Link href="/dashboard/content" className="text-sm font-medium transition-opacity hover:opacity-75" style={{ color: "#e67efa" }}>
             Ver todos →
           </Link>
         </div>

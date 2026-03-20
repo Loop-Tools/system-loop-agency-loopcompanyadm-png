@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight } from "lucide-react";
+import ConfirmModal from "@/components/ConfirmModal";
 import Link from "next/link";
 
 const FOLDER_COLORS = ["#579BFC","#A25DDC","#FDAB3D","#E2445C","#00C875","#0086C0","#FF158A","#037F4C"];
@@ -92,6 +93,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   const [newFolderColor, setNewFolderColor] = useState(FOLDER_COLORS[0]);
   const [folderLoading, setFolderLoading] = useState(false);
   const [editClientFolderId, setEditClientFolderId] = useState<string | null | undefined>(undefined);
+  const [deleteFolderId, setDeleteFolderId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/client-folders").then((r) => r.json()).then((d) => setFolders(Array.isArray(d) ? d : [])).catch(() => {});
@@ -151,11 +153,12 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     } finally { setFolderLoading(false); }
   }
 
-  async function deleteFolder(folderId: string) {
-    if (!confirm("Eliminar esta pasta?")) return;
-    const res = await fetch(`/api/client-folders/${folderId}`, { method: "DELETE" });
+  async function deleteFolder() {
+    if (!deleteFolderId) return;
+    const res = await fetch(`/api/client-folders/${deleteFolderId}`, { method: "DELETE" });
     if (!res.ok) return;
-    setFolders((prev) => prev.filter((f) => f.id !== folderId));
+    setFolders((prev) => prev.filter((f) => f.id !== deleteFolderId));
+    setDeleteFolderId(null);
   }
 
   async function saveClientFolder(clientId: string, folderId: string | null) {
@@ -500,7 +503,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                     <span className="w-3 h-3 rounded-sm flex-shrink-0" style={{ background: folder.color }} />
                     <span className="text-sm font-medium text-[#1a0d2c] flex-1">{folder.name}</span>
                     <span className="text-xs text-slate-400">{folder.clients.length} cliente{folder.clients.length !== 1 ? "s" : ""}</span>
-                    <button onClick={() => deleteFolder(folder.id)}
+                    <button onClick={() => setDeleteFolderId(folder.id)}
                       className="p-1 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -530,6 +533,17 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
             </div>
           </div>
         </div>
+      )}
+
+      {/* Delete Folder Confirm Modal */}
+      {deleteFolderId && (
+        <ConfirmModal
+          title="Eliminar pasta"
+          message="A pasta será eliminada. Os clientes dentro dela ficarão sem pasta."
+          confirmLabel="Eliminar"
+          onConfirm={deleteFolder}
+          onCancel={() => setDeleteFolderId(null)}
+        />
       )}
     </div>
   );

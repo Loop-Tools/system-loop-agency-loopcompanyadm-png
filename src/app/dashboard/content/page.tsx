@@ -6,7 +6,9 @@ import ContentList from "@/components/ContentList";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
-export default async function ContentPage() {
+const PAGE_SIZE = 50;
+
+export default async function ContentPage({ searchParams }: { searchParams: { page?: string } }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -15,20 +17,27 @@ export default async function ContentPage() {
   const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isInternal = isAdmin;
 
-  // Statuses visible to the client: only after reviewer approves (CLIENT_REVIEW onwards)
   const CLIENT_VISIBLE_STATUSES = ["CLIENT_REVIEW", "CLIENT_APPROVED", "APPROVED", "SCHEDULED", "PUBLISHED", "REJECTED"];
-
   const where: any = isAdmin ? {} : { userId: session.user.id!, status: { in: CLIENT_VISIBLE_STATUSES } };
 
-  const contents = await prisma.content.findMany({
-    where,
-    include: {
-      user: { select: { id: true, name: true } },
-      comments: { select: { id: true } },
-    },
-    orderBy: { date: "asc" },
-    take: 500,
-  });
+  const page = Math.max(1, parseInt(searchParams.page || "1", 10));
+  const skip = (page - 1) * PAGE_SIZE;
+
+  const [contents, total] = await Promise.all([
+    prisma.content.findMany({
+      where,
+      include: {
+        user: { select: { id: true, name: true } },
+        comments: { select: { id: true } },
+      },
+      orderBy: { date: "asc" },
+      take: PAGE_SIZE,
+      skip,
+    }),
+    prisma.content.count({ where }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   let clients: { id: string; name: string }[] = [];
   if (isAdmin) {
@@ -51,7 +60,15 @@ export default async function ContentPage() {
         )}
       </div>
       <Suspense fallback={<div className="text-slate-400 text-sm py-8 text-center">A carregar...</div>}>
-        <ContentList contents={contents as any} isAdmin={isAdmin} isCollaborator={false} clients={clients} />
+        <ContentList
+          contents={contents as any}
+          isAdmin={isAdmin}
+          isCollaborator={false}
+          clients={clients}
+          page={page}
+          totalPages={totalPages}
+          total={total}
+        />
       </Suspense>
     </div>
   );

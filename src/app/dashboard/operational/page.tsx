@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { isAdminLevel } from "@/lib/roles";
 import OperationalView from "@/components/OperationalView";
-import { Briefcase } from "lucide-react";
+import OperationalClientPicker from "@/components/OperationalClientPicker";
 
 export default async function OperationalPage({ searchParams }: { searchParams: { clientId?: string } }) {
   const session = await auth();
@@ -12,7 +12,7 @@ export default async function OperationalPage({ searchParams }: { searchParams: 
 
   const clientId = searchParams.clientId;
 
-  const [internalUsers, client] = await Promise.all([
+  const [internalUsers, client, allClients] = await Promise.all([
     prisma.user.findMany({
       where: { role: { in: ["ADMIN", "DIRECTOR", "COLLABORATOR"] } },
       select: { id: true, name: true, role: true, avatar: true },
@@ -24,17 +24,17 @@ export default async function OperationalPage({ searchParams }: { searchParams: 
           select: { id: true, name: true, email: true, avatar: true },
         })
       : Promise.resolve(null),
+    !clientId
+      ? prisma.user.findMany({
+          where: { role: "CLIENT" },
+          select: { id: true, name: true, email: true },
+          orderBy: { name: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   if (!client) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24 text-slate-400 h-full">
-        <Briefcase className="w-12 h-12 mb-4 opacity-25" />
-        <p className="text-base text-center px-8">
-          Selecione um cliente na barra lateral para ver os elementos operacionais.
-        </p>
-      </div>
-    );
+    return <OperationalClientPicker clients={allClients as any} />;
   }
 
   return (

@@ -116,7 +116,7 @@ function ResetForm() {
       <button type="submit" disabled={loading}
         className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-lg text-sm disabled:opacity-50 transition-opacity"
         style={{ background: "#e67efa", color: "#1a0d2c" }}>
-        {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> A guardar...</> : "Guardar nova senha"}
+        {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</> : "Salvar nova senha"}
       </button>
 
       <div className="text-center">

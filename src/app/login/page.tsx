@@ -1,9 +1,21 @@
 "use client";
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, X, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
 import Logo from "@/components/Logo";
+
+function RegistrationSuccess() {
+  const searchParams = useSearchParams();
+  if (searchParams.get("registered") !== "1") return null;
+  return (
+    <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+      <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+      Conta criada com sucesso! Faça login para continuar.
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -41,7 +53,7 @@ export default function LoginPage() {
       if (!res.ok) throw new Error(data.error);
       setForgotDone(true);
     } catch (err: any) {
-      setForgotError(err.message || "Erro ao enviar. Tenta novamente.");
+      setForgotError(err.message || "Erro ao enviar. Tente novamente.");
     } finally { setForgotLoading(false); }
   }
 
@@ -72,6 +84,9 @@ export default function LoginPage() {
           <p className="text-sm mb-8" style={{ color: "#94a3b8" }}>Faça login para acessar o painel</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <Suspense>
+              <RegistrationSuccess />
+            </Suspense>
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">{error}</div>
             )}
@@ -110,6 +125,13 @@ export default function LoginPage() {
               {loading ? "Entrando..." : "Entrar"}
             </button>
           </form>
+
+          <p className="mt-6 text-center text-sm" style={{ color: "#94a3b8" }}>
+            Não tem conta?{" "}
+            <Link href="/signup" className="font-medium transition-opacity hover:opacity-70" style={{ color: "#e67efa" }}>
+              Criar conta grátis
+            </Link>
+          </p>
         </div>
       </div>
 
