@@ -194,6 +194,12 @@ export default function InsightsClient({ clients, isInternal }: Props) {
 
   return (
     <div>
+      {/* Demo data notice */}
+      <div className="mb-4 px-4 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-center gap-2">
+        <span>⚠️</span>
+        <span>Os dados apresentados são demonstrativos. Integração com dados reais em breve.</span>
+      </div>
+
       {/* Client tabs */}
       {isInternal && clients.length > 0 && (
         <div className="flex gap-2 flex-wrap mb-6 overflow-x-auto pb-1">

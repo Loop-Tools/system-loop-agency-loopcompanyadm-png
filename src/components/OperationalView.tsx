@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useEffect, useMemo } from "react";
+import { useRef, useState, useEffect, useMemo, useCallback } from "react";
 import { Figtree } from "next/font/google";
 import { Loader2, X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown } from "lucide-react";
 import { PersonCell } from "./operational/ui/PersonCell";
@@ -91,7 +91,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
   const bulkDateRef = useRef<HTMLInputElement>(null);
   const [agentOpen, setAgentOpen] = useState(false);
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     return Promise.all([
       fetch(`/api/tasks?clientId=${client.id}`).then(r => r.json()),
       fetch(`/api/task-groups?clientId=${client.id}`).then(r => r.json()),
@@ -99,7 +99,7 @@ export default function OperationalView({ client, internalUsers }: Props) {
       setTasks(Array.isArray(t) ? t : []);
       setGroups(Array.isArray(g) ? g : []);
     }).catch(() => {});
-  }
+  }, [client.id]);
 
   useEffect(() => {
     setLoading(true);

@@ -89,7 +89,7 @@ export async function sendWelcomeEmail(params: {
   await createTransporter().sendMail({
     from: FROM,
     to: params.email,
-    subject: `🎉 Bem-vindo(a) ao Loop — seus dados de acesso`,
+    subject: `Bem-vindo(a) ao Loop — seus dados de acesso`,
     html,
   });
 }
@@ -131,7 +131,7 @@ export async function sendRejectionEmail(params: {
   await createTransporter().sendMail({
     from: FROM,
     to: params.recipients.join(", "),
-    subject: `⚠️ Conteúdo reprovado: ${params.contentTitle}`,
+    subject: `[Aviso] Conteúdo reprovado: ${params.contentTitle}`,
     html,
   });
 }
@@ -178,7 +178,7 @@ export async function sendReminderEmail(params: {
   await createTransporter().sendMail({
     from: FROM,
     to: params.clientEmail,
-    subject: `🔔 Aprovação pendente: ${params.contentTitle} — publicação em 48h`,
+    subject: `[Notificação] Aprovação pendente: ${params.contentTitle} — publicação em 48h`,
     html,
   });
 }
@@ -209,7 +209,7 @@ export async function sendAdminReviewEmail(params: {
   await createTransporter().sendMail({
     from: FROM,
     to: params.adminEmails.join(", "),
-    subject: `📋 Conteúdo para revisão: ${params.contentTitle}`,
+    subject: `[Notificação] Conteúdo para revisão: ${params.contentTitle}`,
     html,
   });
 }
@@ -240,7 +240,7 @@ export async function sendClientReviewEmail(params: {
   await createTransporter().sendMail({
     from: FROM,
     to: params.clientEmail,
-    subject: `✨ Novo conteúdo para aprovar: ${params.contentTitle}`,
+    subject: `[Notificação] Novo conteúdo para aprovar: ${params.contentTitle}`,
     html,
   });
 }
@@ -275,7 +275,7 @@ export async function sendCollaboratorRejectionEmail(params: {
   await createTransporter().sendMail({
     from: FROM,
     to: params.collaboratorEmail,
-    subject: `🔄 Conteúdo devolvido para ajuste: ${params.contentTitle}`,
+    subject: `[Revisão] Conteúdo devolvido para ajuste: ${params.contentTitle}`,
     html,
   });
 }
@@ -306,7 +306,7 @@ export async function sendClientApprovalEmail(params: {
   await createTransporter().sendMail({
     from: FROM,
     to: params.adminEmails.join(", "),
-    subject: `✅ Cliente aprovou: ${params.contentTitle}`,
+    subject: `[Aprovado] Cliente aprovou: ${params.contentTitle}`,
     html,
   });
 }
@@ -368,11 +368,11 @@ export async function sendClientRejectionUrgentEmail(params: {
     </a>
   `);
 
-  const emojiMap: Record<string, string> = { LOW: "🟢", MEDIUM: "🟡", HIGH: "🔴" };
+  const urgencyPrefixMap: Record<string, string> = { LOW: "[Aprovado]", MEDIUM: "[Revisão]", HIGH: "[Rejeitado]" };
   await createTransporter().sendMail({
     from: FROM,
     to: params.recipientEmails.join(", "),
-    subject: `${emojiMap[params.urgency]} Reprovado pelo cliente: ${params.contentTitle}`,
+    subject: `${urgencyPrefixMap[params.urgency]} Reprovado pelo cliente: ${params.contentTitle}`,
     html,
   });
 }
@@ -408,7 +408,7 @@ export async function sendRevisedEmail(params: {
   await createTransporter().sendMail({
     from: FROM,
     to: params.clientEmail,
-    subject: `✅ Conteúdo revisado: ${params.contentTitle}`,
+    subject: `[Aprovado] Conteúdo revisado: ${params.contentTitle}`,
     html,
   });
 }

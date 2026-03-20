@@ -31,6 +31,16 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     include: { user: { select: { id: true, name: true } } },
   });
 
+  // FIX 8: Log comment activity
+  await prisma.taskActivityLog.create({
+    data: {
+      taskId: task.id,
+      userId: session.user.id!,
+      action: "comment_added",
+      details: `Comentário adicionado`,
+    },
+  });
+
   // Process @mentions (fire-and-forget)
   if (text?.trim()) {
     processMentions({

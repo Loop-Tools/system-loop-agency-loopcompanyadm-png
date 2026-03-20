@@ -4,152 +4,170 @@ import { prisma } from "@/lib/db";
 import { taskInclude } from "@/lib/taskInclude";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const session = await auth();
+    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const task = await prisma.task.findUnique({ where: { id: params.id }, include: taskInclude });
-  if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const task = await prisma.task.findUnique({ where: { id: params.id }, include: taskInclude });
+    if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const role = (session.user as any).role;
-  const isAdmin = role === "ADMIN" || role === "DIRECTOR";
-  const isAssignee = task.assignees?.some((a: { userId?: string; user?: { id: string } }) => a.userId === session.user.id || a.user?.id === session.user.id);
-  if (!isAdmin && task.collaboratorId !== session.user.id && !isAssignee) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const role = (session.user as any).role;
+    const isAdmin = role === "ADMIN" || role === "DIRECTOR";
+    const isAssignee = task.assignees?.some((a: { userId?: string; user?: { id: string } }) => a.userId === session.user.id || a.user?.id === session.user.id);
+    if (!isAdmin && task.collaboratorId !== session.user.id && !isAssignee) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    return NextResponse.json(task);
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
   }
-  return NextResponse.json(task);
 }
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const session = await auth();
+    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const role = (session.user as any).role as string;
-  const userId = session.user.id!;
-  const body = await req.json();
+    const role = (session.user as any).role as string;
+    const userId = session.user.id!;
+    const body = await req.json();
 
-  const task = await prisma.task.findUnique({ where: { id: params.id } });
-  if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const task = await prisma.task.findUnique({ where: { id: params.id } });
+    if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  if (role === "COLLABORATOR") {
-    if (task.collaboratorId !== session.user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (role === "COLLABORATOR") {
+      if (task.collaboratorId !== session.user.id) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      const oldStatus = task.status;
+      const updated = await prisma.task.update({
+        where: { id: params.id },
+        data: {
+          status: body.status ?? task.status,
+          contentFile: body.contentFile !== undefined ? (body.contentFile || null) : task.contentFile,
+          contentUrl: body.contentUrl !== undefined ? (body.contentUrl || null) : task.contentUrl,
+        },
+        include: taskInclude,
+      });
+      // Log status change
+      if (body.status && body.status !== oldStatus) {
+        await prisma.taskActivityLog.create({
+          data: {
+            taskId: params.id, userId,
+            action: "status_changed",
+            details: JSON.stringify({ from: oldStatus, to: body.status }),
+          },
+        });
+      }
+      return NextResponse.json(updated);
     }
+
+    if (role !== "ADMIN" && role !== "DIRECTOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
     const oldStatus = task.status;
+    const oldCollaboratorId = task.collaboratorId;
+
+    // Handle multi-assignees
+    let newCollaboratorId = body.collaboratorId !== undefined ? (body.collaboratorId || null) : task.collaboratorId;
+    if (body.assigneeIds !== undefined) {
+      const ids: string[] = Array.from(new Set(body.assigneeIds as string[])); // deduplicate
+      await prisma.taskAssignee.deleteMany({ where: { taskId: params.id } });
+      for (const uid of ids) {
+        await prisma.taskAssignee.create({
+          data: { taskId: params.id, userId: uid },
+        });
+      }
+      newCollaboratorId = ids[0] ?? null;
+    }
+
     const updated = await prisma.task.update({
       where: { id: params.id },
       data: {
+        title: body.title ?? task.title,
+        type: body.type ?? task.type,
         status: body.status ?? task.status,
+        groupId: body.groupId !== undefined ? (body.groupId || null) : task.groupId,
+        collaboratorId: newCollaboratorId,
+        reviewerId: body.reviewerId !== undefined ? (body.reviewerId || null) : task.reviewerId,
+        contentId: body.contentId !== undefined ? (body.contentId || null) : task.contentId,
+        startDate: body.startDate !== undefined ? (body.startDate ? new Date(body.startDate) : null) : task.startDate,
+        endDate: body.endDate !== undefined ? (body.endDate ? new Date(body.endDate) : null) : task.endDate,
+        notes: body.notes !== undefined ? (body.notes || null) : task.notes,
+        address: body.address !== undefined ? (body.address || null) : task.address,
+        videoCount: body.videoCount !== undefined ? (body.videoCount != null ? parseInt(body.videoCount) : null) : task.videoCount,
+        briefFile: body.briefFile !== undefined ? (body.briefFile || null) : task.briefFile,
         contentFile: body.contentFile !== undefined ? (body.contentFile || null) : task.contentFile,
         contentUrl: body.contentUrl !== undefined ? (body.contentUrl || null) : task.contentUrl,
+        sortOrder: body.sortOrder !== undefined ? body.sortOrder : task.sortOrder,
       },
       include: taskInclude,
     });
-    // Log status change
+
+    // Log activity
+    const logs: any[] = [];
     if (body.status && body.status !== oldStatus) {
-      await prisma.taskActivityLog.create({
-        data: {
-          taskId: params.id, userId,
-          action: "status_changed",
-          details: JSON.stringify({ from: oldStatus, to: body.status }),
-        },
-      });
+      logs.push({ taskId: params.id, userId, action: "status_changed", details: JSON.stringify({ from: oldStatus, to: body.status }) });
     }
+    if (body.collaboratorId !== undefined && body.collaboratorId !== oldCollaboratorId) {
+      logs.push({ taskId: params.id, userId, action: "assigned", details: JSON.stringify({ collaboratorId: body.collaboratorId }) });
+    }
+    if (logs.length > 0) {
+      await prisma.taskActivityLog.createMany({ data: logs });
+    }
+
+    // Run automations (FIX 11: deduplication guard)
+    const automations = await prisma.taskAutomation.findMany({
+      where: { clientId: task.clientId, active: true },
+    });
+
+    const firedAutomations = new Set<string>();
+    let automationFired = false;
+    for (const auto of automations) {
+      if (firedAutomations.has(auto.id)) continue;
+      let triggered = false;
+      if (auto.triggerType === "STATUS_CHANGED_TO") {
+        triggered = body.status !== undefined && body.status !== oldStatus && body.status === auto.triggerValue;
+      } else if (auto.triggerType === "ASSIGNED_TO") {
+        triggered = body.collaboratorId !== undefined && body.collaboratorId !== oldCollaboratorId && body.collaboratorId === auto.triggerValue;
+      } else if (auto.triggerType === "MOVED_TO_GROUP") {
+        triggered = body.groupId !== undefined && body.groupId !== task.groupId && body.groupId === auto.triggerValue;
+      }
+      if (!triggered) continue;
+      firedAutomations.add(auto.id);
+      automationFired = true;
+      if (auto.actionType === "MOVE_TO_GROUP") {
+        await prisma.task.update({ where: { id: params.id }, data: { groupId: auto.actionValue } });
+      } else if (auto.actionType === "CHANGE_STATUS") {
+        await prisma.task.update({ where: { id: params.id }, data: { status: auto.actionValue } });
+      } else if (auto.actionType === "ASSIGN_TO") {
+        await prisma.task.update({ where: { id: params.id }, data: { collaboratorId: auto.actionValue } });
+      }
+    }
+
+    if (automationFired) {
+      const final = await prisma.task.findUnique({ where: { id: params.id }, include: taskInclude });
+      return NextResponse.json(final);
+    }
+
     return NextResponse.json(updated);
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
   }
-
-  if (role !== "ADMIN" && role !== "DIRECTOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const oldStatus = task.status;
-  const oldCollaboratorId = task.collaboratorId;
-
-  // Handle multi-assignees
-  let newCollaboratorId = body.collaboratorId !== undefined ? (body.collaboratorId || null) : task.collaboratorId;
-  if (body.assigneeIds !== undefined) {
-    const ids: string[] = Array.from(new Set(body.assigneeIds as string[])); // deduplicate
-    await prisma.taskAssignee.deleteMany({ where: { taskId: params.id } });
-    for (const uid of ids) {
-      await prisma.taskAssignee.create({
-        data: { taskId: params.id, userId: uid },
-      });
-    }
-    newCollaboratorId = ids[0] ?? null;
-  }
-
-  const updated = await prisma.task.update({
-    where: { id: params.id },
-    data: {
-      title: body.title ?? task.title,
-      type: body.type ?? task.type,
-      status: body.status ?? task.status,
-      groupId: body.groupId !== undefined ? (body.groupId || null) : task.groupId,
-      collaboratorId: newCollaboratorId,
-      reviewerId: body.reviewerId !== undefined ? (body.reviewerId || null) : task.reviewerId,
-      contentId: body.contentId !== undefined ? (body.contentId || null) : task.contentId,
-      startDate: body.startDate !== undefined ? (body.startDate ? new Date(body.startDate) : null) : task.startDate,
-      endDate: body.endDate !== undefined ? (body.endDate ? new Date(body.endDate) : null) : task.endDate,
-      notes: body.notes !== undefined ? (body.notes || null) : task.notes,
-      address: body.address !== undefined ? (body.address || null) : task.address,
-      videoCount: body.videoCount !== undefined ? (body.videoCount != null ? parseInt(body.videoCount) : null) : task.videoCount,
-      briefFile: body.briefFile !== undefined ? (body.briefFile || null) : task.briefFile,
-      contentFile: body.contentFile !== undefined ? (body.contentFile || null) : task.contentFile,
-      contentUrl: body.contentUrl !== undefined ? (body.contentUrl || null) : task.contentUrl,
-      sortOrder: body.sortOrder !== undefined ? body.sortOrder : task.sortOrder,
-    },
-    include: taskInclude,
-  });
-
-  // Log activity
-  const logs: any[] = [];
-  if (body.status && body.status !== oldStatus) {
-    logs.push({ taskId: params.id, userId, action: "status_changed", details: JSON.stringify({ from: oldStatus, to: body.status }) });
-  }
-  if (body.collaboratorId !== undefined && body.collaboratorId !== oldCollaboratorId) {
-    logs.push({ taskId: params.id, userId, action: "assigned", details: JSON.stringify({ collaboratorId: body.collaboratorId }) });
-  }
-  if (logs.length > 0) {
-    await prisma.taskActivityLog.createMany({ data: logs });
-  }
-
-  // Run automations
-  const automations = await prisma.taskAutomation.findMany({
-    where: { clientId: task.clientId, active: true },
-  });
-
-  let automationFired = false;
-  for (const auto of automations) {
-    let triggered = false;
-    if (auto.triggerType === "STATUS_CHANGED_TO") {
-      triggered = body.status !== undefined && body.status !== oldStatus && body.status === auto.triggerValue;
-    } else if (auto.triggerType === "ASSIGNED_TO") {
-      triggered = body.collaboratorId !== undefined && body.collaboratorId !== oldCollaboratorId && body.collaboratorId === auto.triggerValue;
-    } else if (auto.triggerType === "MOVED_TO_GROUP") {
-      triggered = body.groupId !== undefined && body.groupId !== task.groupId && body.groupId === auto.triggerValue;
-    }
-    if (!triggered) continue;
-    automationFired = true;
-    if (auto.actionType === "MOVE_TO_GROUP") {
-      await prisma.task.update({ where: { id: params.id }, data: { groupId: auto.actionValue } });
-    } else if (auto.actionType === "CHANGE_STATUS") {
-      await prisma.task.update({ where: { id: params.id }, data: { status: auto.actionValue } });
-    } else if (auto.actionType === "ASSIGN_TO") {
-      await prisma.task.update({ where: { id: params.id }, data: { collaboratorId: auto.actionValue } });
-    }
-  }
-
-  if (automationFired) {
-    const final = await prisma.task.findUnique({ where: { id: params.id }, include: taskInclude });
-    return NextResponse.json(final);
-  }
-
-  return NextResponse.json(updated);
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  const roleD = (session?.user as any)?.role;
-  if (!session?.user || (roleD !== "ADMIN" && roleD !== "DIRECTOR")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const session = await auth();
+    const roleD = (session?.user as any)?.role;
+    if (!session?.user || (roleD !== "ADMIN" && roleD !== "DIRECTOR")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    await prisma.task.delete({ where: { id: params.id } });
+    return NextResponse.json({ success: true });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
   }
-  await prisma.task.delete({ where: { id: params.id } });
-  return NextResponse.json({ success: true });
 }

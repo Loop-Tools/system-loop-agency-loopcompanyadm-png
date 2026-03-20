@@ -4,55 +4,69 @@ import { prisma } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { sendWelcomeEmail } from "@/lib/email";
 import { isAdminLevel } from "@/lib/roles";
+import { validateOrigin } from "@/lib/csrf";
 
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  try {
+    const session = await auth();
+    if (!session?.user || !isAdminLevel((session.user as any).role)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-  const { searchParams } = new URL(req.url);
-  const role = searchParams.get("role") || "CLIENT";
+    const { searchParams } = new URL(req.url);
+    const role = searchParams.get("role") || "CLIENT";
 
-  const users = await prisma.user.findMany({
-    where: { role },
-    select: {
-      id: true, name: true, email: true, role: true, createdAt: true,
-      clientOf: {
-        include: { client: { select: { id: true, name: true } } },
+    const users = await prisma.user.findMany({
+      where: { role },
+      select: {
+        id: true, name: true, email: true, role: true, createdAt: true,
+        clientOf: {
+          include: { client: { select: { id: true, name: true } } },
+        },
       },
-    },
-    orderBy: { name: "asc" },
-  });
+      orderBy: { name: "asc" },
+    });
 
-  return NextResponse.json(users);
+    return NextResponse.json(users);
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    if (!validateOrigin(req)) {
+      return NextResponse.json({ error: "Origem inválida" }, { status: 403 });
+    }
+    const session = await auth();
+    if (!session?.user || !isAdminLevel((session.user as any).role)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json();
+
+    const existing = await prisma.user.findUnique({ where: { email: body.email } });
+    if (existing) return NextResponse.json({ error: "Email já cadastrado" }, { status: 400 });
+
+    const hashed = await bcrypt.hash(body.password, 10);
+    const allowedRoles = ["COLLABORATOR", "DIRECTOR", "ADMIN", "CLIENT"];
+    const role = allowedRoles.includes(body.role) ? body.role : "COLLABORATOR";
+
+    const user = await prisma.user.create({
+      data: { name: body.name, email: body.email, password: hashed, role },
+      select: { id: true, name: true, email: true, role: true, createdAt: true },
+    });
+
+    // Send welcome email (fire-and-forget)
+    const emailRole = (role === "ADMIN" || role === "DIRECTOR") ? "COLLABORATOR" : role;
+    sendWelcomeEmail({ name: body.name, email: body.email, role: emailRole as "CLIENT" | "COLLABORATOR" }).catch((err) => {
+      console.error("[sendWelcomeEmail] Erro ao enviar email:", err?.message || err);
+    });
+
+    return NextResponse.json(user, { status: 201 });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
   }
-
-  const body = await req.json();
-
-  const existing = await prisma.user.findUnique({ where: { email: body.email } });
-  if (existing) return NextResponse.json({ error: "Email já cadastrado" }, { status: 400 });
-
-  const hashed = await bcrypt.hash(body.password, 10);
-  const allowedRoles = ["COLLABORATOR", "DIRECTOR", "ADMIN", "CLIENT"];
-  const role = allowedRoles.includes(body.role) ? body.role : "COLLABORATOR";
-
-  const user = await prisma.user.create({
-    data: { name: body.name, email: body.email, password: hashed, role },
-    select: { id: true, name: true, email: true, role: true, createdAt: true },
-  });
-
-  // Send welcome email (fire-and-forget)
-  const emailRole = (role === "ADMIN" || role === "DIRECTOR") ? "COLLABORATOR" : role;
-  sendWelcomeEmail({ name: body.name, email: body.email, role: emailRole as "CLIENT" | "COLLABORATOR" }).catch((err) => {
-    console.error("[sendWelcomeEmail] Erro ao enviar email:", err?.message || err);
-  });
-
-  return NextResponse.json(user, { status: 201 });
 }

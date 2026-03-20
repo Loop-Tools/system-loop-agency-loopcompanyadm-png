@@ -5,35 +5,35 @@ import { prisma } from "@/lib/db";
 import { notifyAdminReview } from "@/lib/notify";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const session = await auth();
+    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const role = (session.user as any).role;
-  if (role !== "COLLABORATOR" && role !== "ADMIN" && role !== "DIRECTOR") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+    const role = (session.user as any).role;
+    if (role !== "COLLABORATOR" && role !== "ADMIN" && role !== "DIRECTOR") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
-  const content = await prisma.content.findUnique({
-    where: { id: params.id },
-    include: {
-      user: { select: { id: true, name: true, email: true } },
-      tasks: {
-        include: {
-          reviewer: { select: { id: true, name: true } },
+    const content = await prisma.content.findUnique({
+      where: { id: params.id },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        tasks: {
+          include: {
+            reviewer: { select: { id: true, name: true } },
+          },
         },
       },
-    },
-  });
-  if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    });
+    if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  // Update content status to ADMIN_REVIEW
-  const updated = await prisma.content.update({
-    where: { id: params.id },
-    data: { status: "ADMIN_REVIEW", adminFeedback: null },
-  });
+    // Update content status to ADMIN_REVIEW
+    const updated = await prisma.content.update({
+      where: { id: params.id },
+      data: { status: "ADMIN_REVIEW", adminFeedback: null },
+    });
 
-  // Update linked tasks to IN_APPROVAL and notify reviewers
-  (async () => {
+    // FIX 9: Update linked tasks to IN_APPROVAL and notify reviewers — awaited (not fire-and-forget)
     try {
       // Notify admins about content review
       const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "DIRECTOR"] } }, select: { id: true, email: true } });
@@ -66,7 +66,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         }
       }
     } catch (e) { console.error("submit-for-review side-effects error:", e); }
-  })();
 
-  return NextResponse.json(updated);
+    return NextResponse.json(updated);
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
+  }
 }

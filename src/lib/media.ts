@@ -1,20 +1,14 @@
 // ─── Google Drive ─────────────────────────────────────────────────────────────
 
-export function extractDriveFileId(url: string): string | null {
-  if (!url) return null;
-  const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (fileMatch) return fileMatch[1];
-  const idMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (idMatch) return idMatch[1];
-  return null;
-}
+import { extractDriveFileId as _extractDriveFileId } from "@/lib/drive";
+export { extractDriveFileId } from "@/lib/drive";
 
 export function isDriveUrl(url: string) {
   return url.includes("drive.google.com");
 }
 
 export function toDriveEmbedUrl(url: string): string {
-  const id = extractDriveFileId(url);
+  const id = _extractDriveFileId(url);
   return id ? `https://drive.google.com/file/d/${id}/preview` : url;
 }
 

@@ -18,7 +18,8 @@ export default async function TasksPage() {
         reviewer: { select: { id: true, name: true, avatar: true } },
         group: { select: { id: true, name: true, color: true } },
       },
-      orderBy: [{ updatedAt: "desc" }],
+      orderBy: { createdAt: "desc" },
+      take: 500,
     }),
     prisma.user.findMany({
       where: { role: "CLIENT" },

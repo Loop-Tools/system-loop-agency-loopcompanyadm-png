@@ -24,26 +24,28 @@ export async function processMentions({
 
   if (matches.length === 0) return;
 
-  // Fetch all users and find matches by name or email prefix
-  const users = await prisma.user.findMany({
-    select: { id: true, name: true, email: true },
-  });
-
   const mentionedUserIds = new Set<string>();
+
   for (const match of matches) {
+    // FIX 12: Query DB with filter instead of loading all users
+    const users = await prisma.user.findMany({
+      where: {
+        OR: [
+          { name: { contains: match, mode: "insensitive" } },
+          { email: { contains: match, mode: "insensitive" } },
+        ],
+      },
+      select: { id: true, name: true, email: true },
+      take: 10,
+    });
+
     for (const user of users) {
       if (user.id === mentionerId) continue; // Don't notify yourself
-      const nameLower = user.name.toLowerCase();
-      const emailLower = user.email.toLowerCase();
-      if (nameLower.includes(match) || emailLower.startsWith(match) || emailLower === match) {
-        mentionedUserIds.add(user.id);
-      }
+      mentionedUserIds.add(user.id);
     }
   }
 
   if (mentionedUserIds.size === 0) return;
-
-  const context = taskId ? "tarefa" : "conteúdo";
 
   await prisma.notification.createMany({
     data: Array.from(mentionedUserIds).map(userId => ({

@@ -33,7 +33,7 @@ export default function LoginPage() {
     setForgotLoading(true);
     setForgotError("");
     try {
-      const res = await fetch("/api/forgot-password", {
+      const res = await fetch("/api/auth/forgot-password", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: forgotEmail }),
       });

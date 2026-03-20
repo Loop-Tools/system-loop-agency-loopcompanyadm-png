@@ -13,25 +13,12 @@ export default async function ContentPage() {
   const role = (session.user as any).role as string;
   if (role === "COLLABORATOR") redirect("/dashboard");
   const isAdmin = role === "ADMIN" || role === "DIRECTOR";
-  const isCollaborator = false;
-  const isInternal = isAdmin || isCollaborator;
-
-  let assignedClientIds: string[] = [];
-  if (isCollaborator) {
-    const assignments = await prisma.clientCollaborator.findMany({
-      where: { collaboratorId: session.user.id! },
-      select: { clientId: true },
-    });
-    assignedClientIds = assignments.map((a) => a.clientId);
-  }
+  const isInternal = isAdmin;
 
   // Statuses visible to the client: only after reviewer approves (CLIENT_REVIEW onwards)
   const CLIENT_VISIBLE_STATUSES = ["CLIENT_REVIEW", "CLIENT_APPROVED", "APPROVED", "SCHEDULED", "PUBLISHED", "REJECTED"];
 
-  let where: any = {};
-  if (isAdmin) { where = {}; }
-  else if (isCollaborator) { where = assignedClientIds.length > 0 ? { userId: { in: assignedClientIds } } : { id: "none" }; }
-  else { where = { userId: session.user.id!, status: { in: CLIENT_VISIBLE_STATUSES } }; }
+  const where: any = isAdmin ? {} : { userId: session.user.id!, status: { in: CLIENT_VISIBLE_STATUSES } };
 
   const contents = await prisma.content.findMany({
     where,
@@ -40,13 +27,12 @@ export default async function ContentPage() {
       comments: { select: { id: true } },
     },
     orderBy: { date: "asc" },
+    take: 500,
   });
 
   let clients: { id: string; name: string }[] = [];
   if (isAdmin) {
     clients = await prisma.user.findMany({ where: { role: "CLIENT" }, select: { id: true, name: true }, orderBy: { name: "asc" } });
-  } else if (isCollaborator && assignedClientIds.length > 0) {
-    clients = await prisma.user.findMany({ where: { id: { in: assignedClientIds }, role: "CLIENT" }, select: { id: true, name: true }, orderBy: { name: "asc" } });
   }
 
   return (
@@ -65,7 +51,7 @@ export default async function ContentPage() {
         )}
       </div>
       <Suspense fallback={<div className="text-slate-400 text-sm py-8 text-center">A carregar...</div>}>
-        <ContentList contents={contents as any} isAdmin={isAdmin} isCollaborator={isCollaborator} clients={clients} />
+        <ContentList contents={contents as any} isAdmin={isAdmin} isCollaborator={false} clients={clients} />
       </Suspense>
     </div>
   );

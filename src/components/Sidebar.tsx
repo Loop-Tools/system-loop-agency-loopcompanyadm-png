@@ -79,7 +79,8 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
   }, [isOnOperational]);
 
   useEffect(() => {
-    if (!isAdmin || !operationalOpen || folders.length > 0) return;
+    if (!isAdmin || !operationalOpen) return;
+    setFolders([]);
     setClientsLoading(true);
     Promise.all([
       fetch("/api/client-folders").then((r) => r.json()),
@@ -98,7 +99,7 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
       })
       .catch(() => {})
       .finally(() => setClientsLoading(false));
-  }, [isAdmin, operationalOpen, folders.length, activeClientId]);
+  }, [isAdmin, operationalOpen, activeClientId]);
 
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },

@@ -3,36 +3,40 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { notifyClientReview, notifyCollaboratorRejection } from "@/lib/notify";
+import { validateOrigin } from "@/lib/csrf";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  const roleAR = (session?.user as any)?.role;
-  if (!session?.user || (roleAR !== "ADMIN" && roleAR !== "DIRECTOR")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  try {
+    if (!validateOrigin(req)) {
+      return NextResponse.json({ error: "Origem inválida" }, { status: 403 });
+    }
+    const session = await auth();
+    const roleAR = (session?.user as any)?.role;
+    if (!session?.user || (roleAR !== "ADMIN" && roleAR !== "DIRECTOR")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-  const { action, feedback } = await req.json();
-  if (!action || !["approve", "reject"].includes(action)) {
-    return NextResponse.json({ error: "action deve ser 'approve' ou 'reject'" }, { status: 400 });
-  }
+    const { action, feedback } = await req.json();
+    if (!action || !["approve", "reject"].includes(action)) {
+      return NextResponse.json({ error: "action deve ser 'approve' ou 'reject'" }, { status: 400 });
+    }
 
-  const content = await prisma.content.findUnique({
-    where: { id: params.id },
-    include: {
-      user: { select: { id: true, name: true, email: true } },
-      collaborator: { select: { id: true, name: true, email: true } },
-    },
-  });
-  if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  if (action === "approve") {
-    const updated = await prisma.content.update({
+    const content = await prisma.content.findUnique({
       where: { id: params.id },
-      data: { status: "CLIENT_REVIEW", adminFeedback: null },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        collaborator: { select: { id: true, name: true, email: true } },
+      },
     });
+    if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    // Notify client
-    (async () => {
+    if (action === "approve") {
+      const updated = await prisma.content.update({
+        where: { id: params.id },
+        data: { status: "CLIENT_REVIEW", adminFeedback: null },
+      });
+
+      // FIX 9: Notify client — awaited (not fire-and-forget)
       try {
         await notifyClientReview({
           contentId: content.id,
@@ -40,23 +44,21 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
           client: { id: content.user.id, name: content.user.name, email: content.user.email },
         });
       } catch (e) { console.error("notify client review error:", e); }
-    })();
 
-    return NextResponse.json(updated);
-  }
+      return NextResponse.json(updated);
+    }
 
-  // reject → back to collaborator
-  if (!feedback?.trim()) {
-    return NextResponse.json({ error: "Feedback obrigatório ao reprovar" }, { status: 400 });
-  }
+    // reject → back to collaborator
+    if (!feedback?.trim()) {
+      return NextResponse.json({ error: "Feedback obrigatório ao reprovar" }, { status: 400 });
+    }
 
-  const updated = await prisma.content.update({
-    where: { id: params.id },
-    data: { status: "ADMIN_REVIEW_REJECTED", adminFeedback: feedback },
-  });
+    const updated = await prisma.content.update({
+      where: { id: params.id },
+      data: { status: "ADMIN_REVIEW_REJECTED", adminFeedback: feedback },
+    });
 
-  // Notify collaborator
-  (async () => {
+    // FIX 9: Notify collaborator — awaited (not fire-and-forget)
     try {
       if (content.collaborator) {
         await notifyCollaboratorRejection({
@@ -67,7 +69,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         });
       }
     } catch (e) { console.error("notify collaborator rejection error:", e); }
-  })();
 
-  return NextResponse.json(updated);
+    return NextResponse.json(updated);
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
+  }
 }
