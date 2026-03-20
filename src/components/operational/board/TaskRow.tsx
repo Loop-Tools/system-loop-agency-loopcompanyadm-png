@@ -104,15 +104,15 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
 
         {/* Comentários */}
         <div className="flex items-center justify-center px-1">
-          {task.taskComments.length > 0 ? (
+          {(task.taskComments?.length ?? 0) > 0 ? (
             <button onClick={onClick} className="flex items-center gap-0.5 hover:opacity-70 transition-opacity" title={`${task.taskComments.length} comentário(s)`}>
               <MessageSquare className="w-3.5 h-3.5" style={{ color: COLOR.blue }} />
               <span style={{ fontSize: 11, color: COLOR.blue, fontWeight: 600 }}>{task.taskComments.length}</span>
             </button>
           ) : (
-            <span style={{ color: COLOR.placeholder }}>
-              <MessageSquare className="w-3.5 h-3.5 opacity-30" />
-            </span>
+            <button onClick={onClick} className="flex items-center hover:opacity-70 transition-opacity" title="Comentários">
+              <MessageSquare className="w-3.5 h-3.5 opacity-30" style={{ color: COLOR.secondaryText }} />
+            </button>
           )}
         </div>
 
