@@ -6,7 +6,7 @@ import { Providers } from "./providers";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Loop",
+  title: "Loop Tools",
   description: "Plataforma de aprovação de conteúdo",
 };
 
