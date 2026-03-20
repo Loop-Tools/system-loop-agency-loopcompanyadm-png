@@ -1,7 +1,7 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { Figtree } from "next/font/google";
-import { Loader2, X, UserCheck } from "lucide-react";
+import { Loader2, X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown } from "lucide-react";
 import { PersonCell } from "./operational/ui/PersonCell";
 import { BoardToolbar } from "./operational/ui/BoardToolbar";
 import { BoardView } from "./operational/board/BoardView";
@@ -10,9 +10,50 @@ import { TimelineView } from "./operational/TimelineView";
 import { CalendarView } from "./operational/CalendarView";
 import { AutomationView } from "./operational/AutomationView";
 import { TaskDetailSlideOver } from "./operational/TaskDetailSlideOver";
-import { COLOR } from "./operational/constants";
+import { COLOR, STATUS_CONFIG } from "./operational/constants";
 import type { Task, TaskGroup, Person, BoardView as BoardViewType, BoardFilters } from "./operational/types";
 import type { MentionUser } from "./CommentInput";
+
+function BulkStatusDropdown({ onSelect }: { onSelect: (s: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative flex-shrink-0">
+      <button
+        onClick={() => setOpen(v => !v)}
+        className="flex items-center gap-1.5 text-white/70 hover:text-white text-sm transition-colors px-2 py-1 rounded hover:bg-white/10"
+      >
+        <Tag className="w-4 h-4" />
+        <span>Status</span>
+        <ChevronDown className="w-3 h-3" />
+      </button>
+      {open && (
+        <div className="absolute top-full left-0 mt-1 bg-white rounded-lg shadow-xl border border-slate-200 py-1 min-w-[160px] z-50">
+          {STATUS_CONFIG.map(s => (
+            <button
+              key={s.value}
+              onClick={() => { onSelect(s.value); setOpen(false); }}
+              className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-slate-50 transition-colors text-left"
+            >
+              <div className="rounded-sm flex-shrink-0" style={{ background: s.bg, width: 10, height: 10 }} />
+              <span style={{ fontSize: 13, color: "#323338" }}>{s.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const figtree = Figtree({
   subsets: ["latin"],
@@ -45,6 +86,8 @@ export default function OperationalView({ client, internalUsers }: Props) {
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
   const [bulkAssigning, setBulkAssigning] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const bulkDateRef = useRef<HTMLInputElement>(null);
 
   async function loadData() {
     return Promise.all([
@@ -132,6 +175,85 @@ export default function OperationalView({ client, internalUsers }: Props) {
     }
   }
 
+  async function handleBulkStatus(status: string) {
+    if (selectedTaskIds.size === 0) return;
+    setBulkLoading(true);
+    try {
+      await Promise.all(
+        Array.from(selectedTaskIds).map(id =>
+          fetch(`/api/tasks/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status }),
+          }).then(r => r.ok ? r.json() : null)
+        )
+      );
+      setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, status } : t));
+    } finally {
+      setBulkLoading(false);
+      setSelectedTaskIds(new Set());
+    }
+  }
+
+  async function handleBulkReviewer(personId: string | null) {
+    if (selectedTaskIds.size === 0) return;
+    setBulkLoading(true);
+    try {
+      await Promise.all(
+        Array.from(selectedTaskIds).map(id =>
+          fetch(`/api/tasks/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reviewerId: personId }),
+          }).then(r => r.ok ? r.json() : null)
+        )
+      );
+      const person = personId ? internalUsers.find(u => u.id === personId) ?? null : null;
+      setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, reviewerId: personId, reviewer: person } : t));
+    } finally {
+      setBulkLoading(false);
+      setSelectedTaskIds(new Set());
+    }
+  }
+
+  async function handleBulkDate(date: string | null) {
+    if (selectedTaskIds.size === 0) return;
+    setBulkLoading(true);
+    try {
+      await Promise.all(
+        Array.from(selectedTaskIds).map(id =>
+          fetch(`/api/tasks/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endDate: date }),
+          }).then(r => r.ok ? r.json() : null)
+        )
+      );
+      setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, endDate: date } : t));
+    } finally {
+      setBulkLoading(false);
+      setSelectedTaskIds(new Set());
+    }
+  }
+
+  async function handleBulkDelete() {
+    if (selectedTaskIds.size === 0) return;
+    if (!confirm(`Eliminar ${selectedTaskIds.size} elemento(s) selecionado(s)?`)) return;
+    setBulkLoading(true);
+    try {
+      await Promise.all(
+        Array.from(selectedTaskIds).map(id =>
+          fetch(`/api/tasks/${id}`, { method: "DELETE" })
+        )
+      );
+      const deleted = new Set(selectedTaskIds);
+      setTasks(ts => ts.filter(t => !deleted.has(t.id)));
+      setSelectedTaskIds(new Set());
+    } finally {
+      setBulkLoading(false);
+    }
+  }
+
   if (loading) {
     return (
       <div
@@ -157,27 +279,74 @@ export default function OperationalView({ client, internalUsers }: Props) {
     >
       {/* Bulk action bar */}
       {selectedTaskIds.size > 0 && (
-        <div className="sticky top-0 z-30 flex items-center gap-3 px-4 py-2 border-b shadow-md"
+        <div className="sticky top-0 z-30 flex items-center gap-1 px-4 py-2 border-b shadow-md overflow-x-auto"
           style={{ background: "#1a0d2c", borderColor: "#2d1a4a" }}>
-          <span className="text-sm font-semibold text-white">
+          {/* Count */}
+          <span className="text-sm font-semibold text-white whitespace-nowrap mr-2">
             {selectedTaskIds.size} {selectedTaskIds.size === 1 ? "selecionado" : "selecionados"}
           </span>
-          <div className="flex items-center gap-1.5 ml-2 text-white/70 text-sm">
+
+          <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
+
+          {/* Atribuir a */}
+          <div className="flex items-center gap-1.5 text-white/70 text-sm flex-shrink-0">
             <UserCheck className="w-4 h-4 flex-shrink-0" />
             <span className="whitespace-nowrap">Atribuir a:</span>
           </div>
-          <div style={{ minWidth: 180 }}>
-            <PersonCell
-              value={null}
-              options={internalUsers}
-              onChange={handleBulkAssign}
-              size={24}
-            />
+          <div style={{ minWidth: 150 }} className="flex-shrink-0">
+            <PersonCell value={null} options={internalUsers} onChange={handleBulkAssign} size={24} />
           </div>
-          {bulkAssigning && <Loader2 className="w-4 h-4 animate-spin text-white/60" />}
+
+          <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
+
+          {/* Status */}
+          <BulkStatusDropdown onSelect={handleBulkStatus} />
+
+          <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
+
+          {/* Revisor */}
+          <div className="flex items-center gap-1.5 text-white/70 text-sm flex-shrink-0">
+            <span className="whitespace-nowrap">Revisor:</span>
+          </div>
+          <div style={{ minWidth: 150 }} className="flex-shrink-0">
+            <PersonCell value={null} options={internalUsers} onChange={handleBulkReviewer} size={24} placeholder="Revisor" />
+          </div>
+
+          <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
+
+          {/* Data */}
+          <label className="flex items-center gap-1.5 text-white/70 hover:text-white text-sm transition-colors px-2 py-1 rounded hover:bg-white/10 cursor-pointer flex-shrink-0">
+            <CalendarDays className="w-4 h-4" />
+            <span>Data</span>
+            <input
+              ref={bulkDateRef}
+              type="date"
+              className="sr-only"
+              onChange={e => { if (e.target.value) { handleBulkDate(e.target.value); e.target.value = ""; } }}
+            />
+          </label>
+
+          <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
+
+          {/* Eliminar */}
+          <button
+            onClick={handleBulkDelete}
+            disabled={bulkLoading}
+            className="flex items-center gap-1.5 text-red-400 hover:text-red-300 text-sm transition-colors px-2 py-1 rounded hover:bg-red-900/30 flex-shrink-0"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Eliminar</span>
+          </button>
+
+          {/* Loading spinner */}
+          {(bulkAssigning || bulkLoading) && (
+            <Loader2 className="w-4 h-4 animate-spin text-white/60 flex-shrink-0 ml-1" />
+          )}
+
+          {/* Limpar seleção */}
           <button
             onClick={() => setSelectedTaskIds(new Set())}
-            className="ml-auto flex items-center gap-1 text-xs text-white/50 hover:text-white transition-colors px-2 py-1 rounded"
+            className="ml-auto flex items-center gap-1 text-xs text-white/50 hover:text-white transition-colors px-2 py-1 rounded flex-shrink-0"
           >
             <X className="w-3.5 h-3.5" /> Limpar seleção
           </button>
