@@ -200,7 +200,7 @@ O clientId atual é: ${clientId}`;
 
         for (let i = 0; i < 30; i++) {
           const response = await anthropic.messages.create({
-            model: "claude-opus-4-6",
+            model: "claude-haiku-4-5",
             max_tokens: 4096,
             system: systemPrompt,
             tools: TOOLS,

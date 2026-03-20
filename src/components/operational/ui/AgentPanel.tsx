@@ -487,8 +487,8 @@ export function AgentPanel({ clientId, onClose, onTasksChanged }: AgentPanelProp
             <Sparkles className="w-4 h-4" style={{ color: "#e67efa" }} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-white">Agente IA</p>
-            <p className="text-xs text-white/40">Loop · Claude Opus</p>
+            <p className="text-sm font-semibold text-white">Loop IA</p>
+            <p className="text-xs text-white/40">Loop · Claude Haiku</p>
           </div>
           <button
             onClick={onClose}

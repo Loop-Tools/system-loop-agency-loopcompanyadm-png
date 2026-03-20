@@ -71,7 +71,7 @@ export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChang
             style={{ background: "#e67efa", color: "#1a0d2c" }}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Agente IA</span>
+            <span className="hidden sm:inline">Loop IA</span>
           </button>
         )}
 
