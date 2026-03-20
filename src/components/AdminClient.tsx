@@ -67,6 +67,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newClientFolderId, setNewClientFolderId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -107,7 +108,18 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setClients((prev) => [...prev, { ...data, _count: { contents: 0 } }]);
-      setShowForm(false); setName(""); setEmail(""); setPassword("");
+      if (newClientFolderId) {
+        const folder = folders.find((f) => f.id === newClientFolderId);
+        if (folder) {
+          const newClientIds = [...folder.clients.map((c) => c.id), data.id];
+          await fetch(`/api/client-folders/${newClientFolderId}`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ clientIds: newClientIds }),
+          });
+          setFolders((prev) => prev.map((f) => f.id === newClientFolderId ? { ...f, clients: [...f.clients, { id: data.id, name: data.name }] } : f));
+        }
+      }
+      setShowForm(false); setName(""); setEmail(""); setPassword(""); setNewClientFolderId("");
       router.refresh();
     } catch (e: any) { setError(e.message); }
     finally { setLoading(false); }
@@ -242,6 +254,21 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                 className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
                 placeholder="Mínimo 6 caracteres" />
             </div>
+            {folders.length > 0 && (
+              <div>
+                <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Pasta <span className="text-slate-400 font-normal">(opcional)</span></label>
+                <select
+                  value={newClientFolderId}
+                  onChange={(e) => setNewClientFolderId(e.target.value)}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] bg-white"
+                >
+                  <option value="">Sem pasta</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>{f.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="flex gap-3">
               <button type="submit" disabled={loading}
                 className="px-6 py-2 rounded-lg text-sm font-bold transition-opacity disabled:opacity-50 hover:opacity-90"
