@@ -12,7 +12,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
   const role = (session.user as any).role;
   const isAdmin = role === "ADMIN" || role === "DIRECTOR";
-  if (!isAdmin && task.collaboratorId !== session.user.id) {
+  const isAssignee = task.assignees?.some((a: { userId?: string; user?: { id: string } }) => a.userId === session.user.id || a.user?.id === session.user.id);
+  if (!isAdmin && task.collaboratorId !== session.user.id && !isAssignee) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   return NextResponse.json(task);

@@ -59,7 +59,6 @@ function baseLayout(body: string) {
 export async function sendWelcomeEmail(params: {
   name: string;
   email: string;
-  password: string;
   role: "CLIENT" | "COLLABORATOR";
 }) {
   if (!process.env.SMTP_HOST) return;
@@ -70,17 +69,16 @@ export async function sendWelcomeEmail(params: {
   const html = baseLayout(`
     <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">Bem-vindo(a) ao Loop!</h2>
     <p style="margin:0 0 20px;color:#6b7280;font-size:15px;">
-      Olá, <strong>${params.name}</strong>! Seu acesso como <strong>${roleLabel}</strong> foi criado. Use as credenciais abaixo para entrar na plataforma.
+      Olá, <strong>${params.name}</strong>! Seu acesso como <strong>${roleLabel}</strong> foi criado.
     </p>
 
     <div style="background:#f9fafb;border-radius:8px;padding:20px 24px;margin-bottom:24px;">
-      <p style="margin:0 0 10px;font-size:13px;color:#6b7280;font-weight:600;">SUAS CREDENCIAIS</p>
-      <p style="margin:0 0 6px;font-size:15px;color:#374151;"><strong>Email:</strong> ${params.email}</p>
-      <p style="margin:0;font-size:15px;color:#374151;"><strong>Senha:</strong> ${params.password}</p>
+      <p style="margin:0 0 10px;font-size:13px;color:#6b7280;font-weight:600;">SEU EMAIL DE ACESSO</p>
+      <p style="margin:0;font-size:15px;color:#374151;"><strong>Email:</strong> ${params.email}</p>
     </div>
 
     <p style="margin:0 0 20px;color:#6b7280;font-size:13px;">
-      Por segurança, recomendamos alterar sua senha após o primeiro acesso.
+      A tua senha foi enviada separadamente pelo administrador. Por segurança, recomendamos alterar a senha após o primeiro acesso.
     </p>
 
     <a href="${link}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;text-decoration:none;">

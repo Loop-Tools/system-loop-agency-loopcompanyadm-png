@@ -18,7 +18,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   });
 
   if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (content.status !== "REJECTED") {
+  if (!["REJECTED", "CLIENT_REJECTED", "ADMIN_REVIEW_REJECTED"].includes(content.status)) {
     return NextResponse.json({ error: "Content is not rejected" }, { status: 400 });
   }
 

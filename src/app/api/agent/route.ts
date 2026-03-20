@@ -138,7 +138,7 @@ async function executeTool(
       if (input.status) data.status = input.status;
       if (input.endDate) data.endDate = new Date(input.endDate as string);
       const task = await prisma.task.update({
-        where: { id: input.taskId as string },
+        where: { id: input.taskId as string, clientId },
         data,
         select: { id: true, title: true, status: true },
       });
@@ -147,11 +147,12 @@ async function executeTool(
 
     case "delete_task": {
       const task = await prisma.task.findUnique({
-        where: { id: input.taskId as string },
+        where: { id: input.taskId as string, clientId },
         select: { title: true },
       });
-      await prisma.task.delete({ where: { id: input.taskId as string } });
-      return `Eliminado: "${task?.title ?? input.taskId}"`;
+      if (!task) return `Tarefa não encontrada ou sem permissão.`;
+      await prisma.task.delete({ where: { id: input.taskId as string, clientId } });
+      return `Eliminado: "${task.title}"`;
     }
 
     default:

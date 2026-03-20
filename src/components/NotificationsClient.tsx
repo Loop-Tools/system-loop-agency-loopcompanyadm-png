@@ -10,15 +10,17 @@ interface Notification {
   read: boolean; createdAt: string;
   content: { id: string; title: string } | null;
   taskId?: string | null;
+  clientId?: string | null;
 }
 interface Props { notifications: Notification[]; filter?: "all" | "mentions"; }
 
 const TYPE_ICON: Record<string, React.ReactNode> = {
-  REJECTION: <XCircle className="w-5 h-5 text-red-500" />,
-  REMINDER:  <Clock className="w-5 h-5 text-amber-500" />,
-  REVISED:   <RefreshCw className="w-5 h-5 text-green-500" />,
-  APPROVED:  <CheckCheck className="w-5 h-5 text-green-600" />,
-  MENTION:   <AtSign className="w-5 h-5 text-[#e67efa]" />,
+  REJECTION:     <XCircle className="w-5 h-5 text-red-500" />,
+  REMINDER:      <Clock className="w-5 h-5 text-amber-500" />,
+  REVISED:       <RefreshCw className="w-5 h-5 text-green-500" />,
+  APPROVED:      <CheckCheck className="w-5 h-5 text-green-600" />,
+  MENTION:       <AtSign className="w-5 h-5 text-[#e67efa]" />,
+  TASK_APPROVAL: <CheckCheck className="w-5 h-5 text-blue-500" />,
 };
 
 export default function NotificationsClient({ notifications: initial, filter: initialFilter = "all" }: Props) {
@@ -47,7 +49,10 @@ export default function NotificationsClient({ notifications: initial, filter: in
   }
 
   function getLink(n: Notification) {
-    if (n.taskId) return `/dashboard/operational`;
+    if (n.taskId) {
+      if (n.clientId) return `/dashboard/operational?client=${n.clientId}`;
+      return `/dashboard/operational`;
+    }
     if (n.content) return `/dashboard/content/${n.content.id}`;
     return null;
   }

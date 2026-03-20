@@ -5,13 +5,13 @@ import { PersonCell } from "../ui/PersonCell";
 import { DateBadge } from "../ui/DateBadge";
 import { StatusPill } from "../ui/StatusPill";
 import { BOARD_COLS, COLOR } from "../constants";
-import type { Person } from "../types";
+import type { Person, Task } from "../types";
 
 interface InlineTaskCreateProps {
   groupId: string;
   clientId: string;
   internalUsers: Person[];
-  onCreate: (task: any) => void;
+  onCreate: (task: Task) => void;
 }
 
 export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }: InlineTaskCreateProps) {

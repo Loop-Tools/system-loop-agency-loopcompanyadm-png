@@ -140,7 +140,9 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   }
 
   async function deleteFolder(folderId: string) {
-    await fetch(`/api/client-folders/${folderId}`, { method: "DELETE" });
+    if (!confirm("Eliminar esta pasta?")) return;
+    const res = await fetch(`/api/client-folders/${folderId}`, { method: "DELETE" });
+    if (!res.ok) return;
     setFolders((prev) => prev.filter((f) => f.id !== folderId));
   }
 

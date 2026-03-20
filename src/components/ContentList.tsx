@@ -314,7 +314,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
       const newScheduledAt = rescheduleTime
         ? new Date(`${rescheduleDate}T${rescheduleTime}:00`)
         : null;
-      await fetch(`/api/content/${rescheduleItem.id}`, {
+      const res = await fetch(`/api/content/${rescheduleItem.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -322,8 +322,15 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
           ...(newScheduledAt ? { scheduledAt: newScheduledAt.toISOString() } : {}),
         }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Erro ao reagendar conteúdo. Tenta novamente.");
+        return;
+      }
       setRescheduleItem(null);
       router.refresh();
+    } catch {
+      alert("Erro ao reagendar conteúdo. Verifica a tua ligação e tenta novamente.");
     } finally {
       setActionLoading(false);
     }
@@ -333,9 +340,16 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
     if (!deleteItem) return;
     setActionLoading(true);
     try {
-      await fetch(`/api/content/${deleteItem.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/content/${deleteItem.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Erro ao eliminar conteúdo. Tenta novamente.");
+        return;
+      }
       setDeleteItem(null);
       router.refresh();
+    } catch {
+      alert("Erro ao eliminar conteúdo. Verifica a tua ligação e tenta novamente.");
     } finally {
       setActionLoading(false);
     }

@@ -13,7 +13,7 @@ export const STATUS_LABELS: Record<string, string> = {
   REJECTED: "Não aprovado",
   ADMIN_REVIEW: "Aguarda revisão interna",
   ADMIN_REVIEW_REJECTED: "Devolvido ao editor",
-  CLIENT_REVIEW: "Em análise",
+  CLIENT_REVIEW: "Aguardando aprovação",
   CLIENT_APPROVED: "Aprovado pelo cliente",
   CLIENT_REJECTED: "Reprovado pelo cliente",
 };

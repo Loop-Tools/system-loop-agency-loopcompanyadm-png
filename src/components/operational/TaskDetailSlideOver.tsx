@@ -90,7 +90,8 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
 
   async function handleDelete() {
     if (!confirm(`Eliminar tarefa "${task.title}"?`)) return;
-    await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+    if (!res.ok) return;
     onDelete(task.id);
     handleClose();
   }
@@ -115,16 +116,20 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
   }
 
   async function handleSendCommentWithAttachment(text: string, attachment: Attachment | null) {
-    const res = await fetch(`/api/tasks/${task.id}/comment`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, attachmentUrl: attachment?.url || null, attachmentType: attachment?.type || null }),
-    });
-    if (res.ok) {
-      const newComment = await res.json();
-      const updated = { ...draft, taskComments: [...(draft.taskComments || []), newComment] };
-      setDraft(updated);
-      onUpdate(updated);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/comment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, attachmentUrl: attachment?.url || null, attachmentType: attachment?.type || null }),
+      });
+      if (res.ok) {
+        const newComment = await res.json();
+        const updated = { ...draft, taskComments: [...(draft.taskComments || []), newComment] };
+        setDraft(updated);
+        onUpdate(updated);
+      }
+    } catch (err) {
+      console.error("[handleSendCommentWithAttachment] Erro ao enviar comentário:", err);
     }
   }
 

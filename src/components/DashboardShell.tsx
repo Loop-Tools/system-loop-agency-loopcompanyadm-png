@@ -92,7 +92,7 @@ export default function DashboardShell({ user, unreadCount, children }: Props) {
 
       {/* Support floating button */}
       <a
-        href="https://wa.me/351926214798?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20no%20Loop!"
+        href={`https://wa.me/${process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "351926214798"}?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20no%20Loop!`}
         target="_blank"
         rel="noopener noreferrer"
         className="fixed bottom-6 right-6 z-30 flex items-center gap-2 px-4 py-3 rounded-full shadow-lg font-semibold text-sm transition-opacity hover:opacity-90 active:opacity-75"

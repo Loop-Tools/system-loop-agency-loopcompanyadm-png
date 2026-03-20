@@ -39,7 +39,8 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
   async function handleDelete(e: React.MouseEvent) {
     e.stopPropagation();
     if (!confirm(`Eliminar "${task.title}"?`)) return;
-    await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+    if (!res.ok) return;
     onDelete(task.id);
   }
 
@@ -214,7 +215,13 @@ function SubItemRowInline({ subItem, internalUsers, taskId, onUpdate }: {
       }}>
       {/* Checkbox + indent */}
       <div className="flex items-center justify-center px-1 pl-8">
-        <input type="checkbox" className="rounded" style={{ accentColor: COLOR.blue, width: 12, height: 12 }} />
+        <input
+          type="checkbox"
+          checked={subItem.status === "DONE" || subItem.status === "FINALIZADO"}
+          onChange={e => patch({ status: e.target.checked ? "DONE" : "PENDING" } as any)}
+          className="rounded"
+          style={{ accentColor: COLOR.blue, width: 12, height: 12 }}
+        />
       </div>
 
       {/* Name */}

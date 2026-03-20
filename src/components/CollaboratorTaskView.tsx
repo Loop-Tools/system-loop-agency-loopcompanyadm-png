@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { StatusPill } from "@/components/operational/ui/StatusPill";
 import { TaskDetailSlideOver } from "@/components/operational/TaskDetailSlideOver";
-import type { Task as OpTask, Person } from "@/components/operational/types";
+import type { Task as OpTask, Person, TaskComment } from "@/components/operational/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Task {
@@ -23,7 +23,7 @@ interface Task {
   client: { id: string; name: string };
   collaborator: { id: string; name: string } | null;
   content: { id: string; title: string; status: string; scheduledAt: string | null } | null;
-  taskComments: any[];
+  taskComments: TaskComment[];
 }
 
 type ViewMode = "list" | "kanban" | "calendar" | "timeline";

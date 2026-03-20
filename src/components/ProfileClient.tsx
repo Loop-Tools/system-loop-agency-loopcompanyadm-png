@@ -15,6 +15,7 @@ interface UserProfile {
 
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: "Admin",
+  DIRECTOR: "Diretor",
   COLLABORATOR: "Colaborador",
   CLIENT: "Cliente",
 };
