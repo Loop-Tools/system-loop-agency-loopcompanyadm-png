@@ -7,6 +7,7 @@ import { ptBR } from "date-fns/locale";
 import Link from "next/link";
 import { isAdminLevel } from "@/lib/roles";
 import { isRedesign } from "@/lib/feature-flags";
+import { LayoutGrid, Clock, CheckCircle2, XCircle, ClipboardList, Zap } from "lucide-react";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -52,27 +53,40 @@ export default async function DashboardPage() {
     return (
       <div className="p-4 sm:p-8">
         <div className="mb-6 sm:mb-8">
-          <h1 className="text-2xl font-bold text-slate-800">
-            Olá, {session.user.name?.split(" ")[0]}!
-          </h1>
-          <p className="text-slate-500 mt-1">Aqui está o resumo das suas tarefas</p>
+          {v2 ? (
+            <>
+              <p className="text-[11px] font-semibold mb-1.5 uppercase tracking-widest" style={{ color: "#e67efa" }}>
+                {format(new Date(), "EEEE, d 'de' MMMM", { locale: ptBR })}
+              </p>
+              <h1 className="text-2xl font-bold" style={{ color: "#1a0d2c" }}>
+                Olá, {session.user.name?.split(" ")[0]}!
+              </h1>
+            </>
+          ) : (
+            <>
+              <h1 className="text-2xl font-bold text-slate-800">
+                Olá, {session.user.name?.split(" ")[0]}!
+              </h1>
+              <p className="text-slate-500 mt-1">Aqui está o resumo das suas tarefas</p>
+            </>
+          )}
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
           {[
-            { label: "Total de Tarefas",  value: totalTasks,      icon: "📋", accent: "#6366f1", bg: "rgba(99,102,241,0.10)" },
-            { label: "Pendentes",         value: pendingTasks,    icon: "⏳", accent: "#f59e0b", bg: "rgba(245,158,11,0.10)" },
-            { label: "Em andamento",      value: inProgressTasks, icon: "⚡", accent: "#3b82f6", bg: "rgba(59,130,246,0.10)" },
-            { label: "Concluídas",        value: doneTasks,       icon: "✅", accent: "#10b981", bg: "rgba(16,185,129,0.10)" },
+            { label: "Total de Tarefas",  value: totalTasks,      Icon: ClipboardList, accent: "#6366f1", bg: "rgba(99,102,241,0.10)" },
+            { label: "Pendentes",         value: pendingTasks,    Icon: Clock,         accent: "#f59e0b", bg: "rgba(245,158,11,0.10)" },
+            { label: "Em andamento",      value: inProgressTasks, Icon: Zap,           accent: "#3b82f6", bg: "rgba(59,130,246,0.10)" },
+            { label: "Concluídas",        value: doneTasks,       Icon: CheckCircle2,  accent: "#10b981", bg: "rgba(16,185,129,0.10)" },
           ].map((stat) => (
             v2 ? (
               <div key={stat.label} className="rounded-2xl p-5 transition-all"
                 style={{ background: "#ffffff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-xs font-medium text-slate-500">{stat.label}</p>
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-base"
+                  <div className="w-8 h-8 rounded-xl flex items-center justify-center"
                     style={{ background: stat.bg }}>
-                    {stat.icon}
+                    <stat.Icon className="w-4 h-4" style={{ color: stat.accent }} />
                   </div>
                 </div>
                 <p className="text-3xl font-bold" style={{ color: "#1a0d2c" }}>{stat.value}</p>
@@ -86,9 +100,10 @@ export default async function DashboardPage() {
           ))}
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-slate-100">
-          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-800">Tarefas Recentes</h2>
+        <div className={v2 ? "rounded-2xl overflow-hidden" : "bg-white rounded-xl shadow-sm border border-slate-100"}
+          style={v2 ? { background: "#ffffff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" } : {}}>
+          <div className={`${v2 ? "p-5" : "p-6"} border-b border-slate-100 flex items-center justify-between`}>
+            <h2 className={v2 ? "text-base font-semibold" : "text-lg font-semibold text-slate-800"} style={v2 ? { color: "#1a0d2c" } : {}}>Tarefas Recentes</h2>
             <Link href="/dashboard/my-tasks" className="text-[#e67efa] hover:opacity-75 text-sm font-medium transition-opacity">
               Ver todas →
             </Link>
@@ -137,27 +152,40 @@ export default async function DashboardPage() {
   return (
     <div className="p-4 sm:p-8">
       <div className="mb-6 sm:mb-8">
-        <h1 className="text-2xl font-bold text-slate-800">
-          Olá, {session.user.name?.split(" ")[0]}!
-        </h1>
-        <p className="text-slate-500 mt-1">Aqui está o resumo do seu conteúdo</p>
+        {v2 ? (
+          <>
+            <p className="text-[11px] font-semibold mb-1.5 uppercase tracking-widest" style={{ color: "#e67efa" }}>
+              {format(new Date(), "EEEE, d 'de' MMMM", { locale: ptBR })}
+            </p>
+            <h1 className="text-2xl font-bold" style={{ color: "#1a0d2c" }}>
+              Olá, {session.user.name?.split(" ")[0]}!
+            </h1>
+          </>
+        ) : (
+          <>
+            <h1 className="text-2xl font-bold text-slate-800">
+              Olá, {session.user.name?.split(" ")[0]}!
+            </h1>
+            <p className="text-slate-500 mt-1">Aqui está o resumo do seu conteúdo</p>
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
         {[
-          { label: "Total de Conteúdos", value: totalContent,  icon: "🗂️", accent: "#6366f1", bg: "rgba(99,102,241,0.10)" },
-          { label: "Em Análise",         value: pendingCount,  icon: "⏳", accent: "#f59e0b", bg: "rgba(245,158,11,0.10)" },
-          { label: "Aprovados",          value: approvedCount, icon: "✅", accent: "#10b981", bg: "rgba(16,185,129,0.10)" },
-          { label: "Reprovados",         value: rejectedCount, icon: "❌", accent: "#ef4444", bg: "rgba(239,68,68,0.10)" },
+          { label: "Total de Conteúdos", value: totalContent,  Icon: LayoutGrid,   accent: "#6366f1", bg: "rgba(99,102,241,0.10)" },
+          { label: "Em Análise",         value: pendingCount,  Icon: Clock,        accent: "#f59e0b", bg: "rgba(245,158,11,0.10)" },
+          { label: "Aprovados",          value: approvedCount, Icon: CheckCircle2, accent: "#10b981", bg: "rgba(16,185,129,0.10)" },
+          { label: "Reprovados",         value: rejectedCount, Icon: XCircle,      accent: "#ef4444", bg: "rgba(239,68,68,0.10)" },
         ].map((stat) => (
           v2 ? (
             <div key={stat.label} className="rounded-2xl p-5 transition-all"
               style={{ background: "#ffffff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
               <div className="flex items-center justify-between mb-3">
                 <p className="text-xs font-medium text-slate-500">{stat.label}</p>
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-base"
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center"
                   style={{ background: stat.bg }}>
-                  {stat.icon}
+                  <stat.Icon className="w-4 h-4" style={{ color: stat.accent }} />
                 </div>
               </div>
               <p className="text-3xl font-bold" style={{ color: "#1a0d2c" }}>{stat.value}</p>

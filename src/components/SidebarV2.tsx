@@ -401,7 +401,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
             )}
             <div className="flex-1 min-w-0">
               <p className="text-[13px] font-medium text-white/90 truncate group-hover:text-white transition-colors">{user.name}</p>
-              <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.28)" }}>{user.email}</p>
+              <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.45)" }}>{user.email}</p>
             </div>
           </Link>
         )}
@@ -425,7 +425,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
             "flex items-center text-[13px] w-full rounded-lg transition-all hover:bg-white/[0.06] active:bg-white/10",
             collapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
           )}
-          style={{ color: "rgba(255,255,255,0.3)" }}
+          style={{ color: "rgba(255,255,255,0.45)" }}
         >
           <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
           {!collapsed && "Sair"}
