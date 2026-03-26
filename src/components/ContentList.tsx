@@ -147,6 +147,7 @@ function CalendarView({ filtered, isAdmin }: { filtered: Content[]; isAdmin: boo
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
   const startPad = getDay(monthStart);
   const monthContents = filtered.filter(c => {
+    if (!c.date) return false;
     const d = new Date(c.date);
     return d >= monthStart && d <= monthEnd;
   });
@@ -190,7 +191,7 @@ function CalendarView({ filtered, isAdmin }: { filtered: Content[]; isAdmin: boo
         ))}
 
         {days.map((day, idx) => {
-          const dayContents = filtered.filter((c) => isSameDay(new Date(c.date), day));
+          const dayContents = filtered.filter((c) => c.date && isSameDay(new Date(c.date), day));
           const isLastCol = (startPad + idx) % 7 === 6;
 
           return (
@@ -356,7 +357,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
 
   function openReschedule(item: Content) {
     setOpenMenuId(null);
-    const d = new Date(item.date);
+    const d = item.date ? new Date(item.date) : new Date();
     setRescheduleDate(format(d, "yyyy-MM-dd"));
     setRescheduleTime(item.scheduledAt ? format(new Date(item.scheduledAt), "HH:mm") : "");
     setRescheduleItem(item);
@@ -568,7 +569,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
                         </span>
                         <span className="text-xs text-slate-400 flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
-                          {format(new Date(item.date), "dd MMM", { locale: ptBR })}
+                          {item.date ? format(new Date(item.date), "dd MMM", { locale: ptBR }) : "Sem data"}
                         </span>
                         {item.networks.split(",").slice(0, 2).map((n) => (
                           <span key={n} className="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">{n.trim()}</span>
@@ -587,7 +588,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
                   {/* Date */}
                   <div className="hidden sm:flex items-center gap-1.5 text-sm text-slate-500">
                     <Calendar className="w-3.5 h-3.5 text-slate-300 flex-shrink-0" />
-                    {format(new Date(item.date), "dd MMM yyyy", { locale: ptBR })}
+                    {item.date ? format(new Date(item.date), "dd MMM yyyy", { locale: ptBR }) : "Sem data"}
                   </div>
 
                   {/* Networks */}

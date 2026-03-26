@@ -4,7 +4,7 @@ import { Plus, Paperclip } from "lucide-react";
 import { PersonCell } from "../ui/PersonCell";
 import { DateBadge } from "../ui/DateBadge";
 import { StatusPill } from "../ui/StatusPill";
-import { BOARD_COLS, COLOR } from "../constants";
+import { buildBoardCols, COLOR } from "../constants";
 import type { Person, Task } from "../types";
 
 interface InlineTaskCreateProps {
@@ -12,9 +12,10 @@ interface InlineTaskCreateProps {
   clientId: string;
   internalUsers: Person[];
   onCreate: (task: Task) => void;
+  hiddenCols?: Set<string>;
 }
 
-export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }: InlineTaskCreateProps) {
+export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate, hiddenCols = new Set() }: InlineTaskCreateProps) {
   const [active, setActive] = useState(false);
   const [name, setName] = useState("");
   const [status, setStatus] = useState("PENDING");
@@ -76,7 +77,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }:
       style={{
         borderTop: `1px solid ${COLOR.border}`,
         display: "grid",
-        gridTemplateColumns: BOARD_COLS,
+        gridTemplateColumns: buildBoardCols(hiddenCols),
         height: 36,
         alignItems: "center",
         background: "#F0F6FF",
@@ -105,7 +106,11 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }:
         />
       </div>
 
+      {/* Comentários — empty placeholder */}
+      {!hiddenCols.has("comments") && <div />}
+
       {/* Pessoa */}
+      {!hiddenCols.has("person") && (
       <div className="flex items-center justify-center px-1 border-r" style={{ borderColor: COLOR.border }}>
         <PersonCell
           value={internalUsers.find(u => u.id === collaboratorId) ?? null}
@@ -114,18 +119,24 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }:
           size={26}
         />
       </div>
+      )}
 
       {/* Data */}
+      {!hiddenCols.has("date") && (
       <div className="flex items-center justify-center px-1 border-r" style={{ borderColor: COLOR.border }}>
         <DateBadge value={endDate} onChange={setEndDate} minDate={new Date().toISOString().split("T")[0]} />
       </div>
+      )}
 
       {/* Status */}
+      {!hiddenCols.has("status") && (
       <div className="px-2 border-r" style={{ borderColor: COLOR.border }}>
         <StatusPill status={status} onChange={setStatus} />
       </div>
+      )}
 
       {/* Revisor */}
+      {!hiddenCols.has("reviewer") && (
       <div className="flex items-center justify-center px-1 border-r" style={{ borderColor: COLOR.border }}>
         <PersonCell
           value={internalUsers.find(u => u.id === reviewerId) ?? null}
@@ -135,18 +146,24 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }:
           size={26}
         />
       </div>
+      )}
 
       {/* Conteúdo — placeholder */}
+      {!hiddenCols.has("content") && (
       <div className="flex items-center justify-center px-1 border-r" style={{ borderColor: COLOR.border }}>
         <span style={{ fontSize: 12, color: COLOR.placeholder }}>+ Criar</span>
       </div>
+      )}
 
       {/* Anexo — placeholder */}
+      {!hiddenCols.has("attachment") && (
       <div className="flex items-center justify-center px-1 border-r" style={{ borderColor: COLOR.border }}>
         <Paperclip className="w-3.5 h-3.5" style={{ color: COLOR.placeholder }} />
       </div>
+      )}
 
-      {/* Submit button */}
+      {/* Submit button (in updated column) */}
+      {!hiddenCols.has("updated") && (
       <div className="px-2 flex items-center gap-1.5">
         <button
           onClick={submit}
@@ -164,6 +181,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }:
           Esc
         </button>
       </div>
+      )}
     </div>
   );
 }

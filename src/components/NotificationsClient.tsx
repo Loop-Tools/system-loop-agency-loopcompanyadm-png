@@ -11,6 +11,7 @@ interface Notification {
   content: { id: string; title: string } | null;
   taskId?: string | null;
   clientId?: string | null;
+  link?: string | null;
 }
 interface Props { notifications: Notification[]; filter?: "all" | "mentions"; }
 
@@ -21,6 +22,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   APPROVED:      <CheckCheck className="w-5 h-5 text-green-600" />,
   MENTION:       <AtSign className="w-5 h-5 text-[#e67efa]" />,
   TASK_APPROVAL: <CheckCheck className="w-5 h-5 text-blue-500" />,
+  CHAT_MENTION:  <AtSign className="w-5 h-5 text-[#b870fc]" />,
 };
 
 export default function NotificationsClient({ notifications: initial, filter: initialFilter = "all" }: Props) {
@@ -49,6 +51,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
   }
 
   function getLink(n: Notification) {
+    if (n.link) return n.link;
     if (n.taskId) {
       if (n.clientId) return `/dashboard/operational?clientId=${n.clientId}`;
       return `/dashboard/operational`;

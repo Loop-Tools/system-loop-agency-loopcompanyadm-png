@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Loader2, Trash2, Plus, Paperclip } from "lucide-react";
+import { X, Loader2, Trash2, Plus, Paperclip, ExternalLink, Link2, Calendar as CalendarIcon } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusPill } from "./ui/StatusPill";
@@ -15,6 +15,7 @@ import type { Task, Person, SubItem, TaskComment, ActivityLogEntry } from "./typ
 import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
+import { linkifyText, renderTextWithMentions } from "@/lib/linkify";
 
 type Tab = "details" | "subitems" | "comments" | "activity";
 
@@ -50,6 +51,9 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
   const [newSubitemName, setNewSubitemName] = useState("");
   const [addingSubitem, setAddingSubitem] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [showLinkInput, setShowLinkInput] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkLabel, setLinkLabel] = useState("");
 
   useEffect(() => { requestAnimationFrame(() => setVisible(true)); }, []);
 
@@ -388,6 +392,89 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                     }} />
                 </label>
               </div>
+
+              {/* Link attachment */}
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Link</label>
+                {draft.contentUrl ? (
+                  <div className="flex items-center gap-2 border rounded-lg p-3" style={{ borderColor: COLOR.blue }}>
+                    <ExternalLink className="w-4 h-4 flex-shrink-0" style={{ color: COLOR.blue }} />
+                    <a href={draft.contentUrl} target="_blank" rel="noopener noreferrer"
+                      className="text-sm truncate hover:underline flex-1" style={{ color: COLOR.blue }}>
+                      {draft.contentUrl}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setDraft(d => ({ ...d, contentUrl: null }))}
+                      className="p-1 rounded hover:bg-red-50 flex-shrink-0"
+                      style={{ color: COLOR.danger }}>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : !showLinkInput ? (
+                  <button
+                    onClick={() => setShowLinkInput(true)}
+                    className="flex items-center gap-2 border rounded-lg p-3 w-full hover:bg-slate-50 transition-colors"
+                    style={{ borderColor: COLOR.border, color: COLOR.secondaryText, fontSize: 14 }}>
+                    <Link2 className="w-4 h-4" />
+                    <span>Anexar link</span>
+                  </button>
+                ) : (
+                  <div className="border rounded-lg p-3 space-y-2" style={{ borderColor: COLOR.border }}>
+                    <input
+                      type="url"
+                      value={linkUrl}
+                      onChange={e => setLinkUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1"
+                      style={{ borderColor: COLOR.border }}
+                      autoFocus
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => {
+                          if (linkUrl.trim()) {
+                            setDraft(d => ({ ...d, contentUrl: linkUrl.trim() }));
+                            setLinkUrl("");
+                            setLinkLabel("");
+                            setShowLinkInput(false);
+                          }
+                        }}
+                        disabled={!linkUrl.trim()}
+                        className="px-3 py-1 text-xs font-semibold rounded-lg text-white disabled:opacity-50"
+                        style={{ background: COLOR.blue }}>
+                        Guardar
+                      </button>
+                      <button
+                        onClick={() => { setShowLinkInput(false); setLinkUrl(""); setLinkLabel(""); }}
+                        className="px-3 py-1 text-xs rounded-lg border"
+                        style={{ borderColor: COLOR.border, color: COLOR.secondaryText }}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Google Calendar */}
+              {draft.endDate && (
+                <div>
+                  <a
+                    href={(() => {
+                      const start = draft.startDate ? new Date(draft.startDate) : new Date(draft.endDate!);
+                      const end = new Date(draft.endDate!);
+                      const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+                      return `https://calendar.google.com/calendar/event?action=TEMPLATE&text=${encodeURIComponent(draft.title)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(draft.notes || "Tarefa do Loop Tools")}&location=Loop Tools`;
+                    })()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 border rounded-lg p-3 hover:bg-slate-50 transition-colors w-full"
+                    style={{ borderColor: COLOR.border, color: COLOR.secondaryText, fontSize: 14 }}>
+                    <CalendarIcon className="w-4 h-4" />
+                    <span>Adicionar ao Google Agenda</span>
+                  </a>
+                </div>
+              )}
             </div>
           )}
 
@@ -500,7 +587,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                           {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true, locale: ptBR })}
                         </span>
                       </div>
-                      {c.text && <p className="text-sm leading-relaxed" style={{ color: COLOR.primaryText }}>{c.text}</p>}
+                      {c.text && <p className="text-sm leading-relaxed" style={{ color: COLOR.primaryText }}>{renderTextWithMentions(c.text)}</p>}
                       {c.attachmentUrl && c.attachmentType && (
                         <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
                       )}

@@ -30,11 +30,34 @@ export const DEFAULT_GROUP_NAMES = [
   "Design Gráfico",
 ];
 
-// Grid columns: checkbox | name | comentários | pessoa | data | status | revisor | conteúdo | anexo | atualizado
-export const BOARD_COLS = "40px minmax(250px,1fr) 50px 120px 100px 130px 120px 130px 110px 120px";
-export const COL_HEADERS = [
-  "", "Elemento", "💬", "Pessoa", "Data", "Status", "Revisor", "Conteúdo", "Anexo", "Atualizado",
-];
+// Column definitions for the board
+export const COLUMN_DEFS = [
+  { key: "checkbox",    header: "",           width: "40px",              hideable: false },
+  { key: "title",       header: "Elemento",   width: "minmax(250px,1fr)", hideable: false },
+  { key: "comments",    header: "💬",         width: "50px",              hideable: true },
+  { key: "person",      header: "Pessoa",     width: "120px",             hideable: true },
+  { key: "date",        header: "Data",       width: "100px",             hideable: true },
+  { key: "status",      header: "Status",     width: "130px",             hideable: true },
+  { key: "reviewer",    header: "Revisor",    width: "120px",             hideable: true },
+  { key: "content",     header: "Conteúdo",   width: "130px",             hideable: true },
+  { key: "attachment",  header: "Anexo",      width: "110px",             hideable: true },
+  { key: "updated",     header: "Atualizado", width: "120px",             hideable: true },
+] as const;
+
+export type ColumnKey = typeof COLUMN_DEFS[number]["key"];
+
+// Build grid template from visible columns
+export function buildBoardCols(hiddenCols: Set<string>): string {
+  return COLUMN_DEFS.filter(c => !hiddenCols.has(c.key)).map(c => c.width).join(" ");
+}
+
+export function getVisibleHeaders(hiddenCols: Set<string>): string[] {
+  return COLUMN_DEFS.filter(c => !hiddenCols.has(c.key)).map(c => c.header);
+}
+
+// Legacy exports for backwards compatibility
+export const BOARD_COLS = COLUMN_DEFS.map(c => c.width).join(" ");
+export const COL_HEADERS = COLUMN_DEFS.map(c => c.header);
 
 export const COLOR = {
   primaryText: "#323338",

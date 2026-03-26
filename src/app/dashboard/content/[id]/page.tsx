@@ -10,7 +10,7 @@ export default async function ContentDetailPage({ params }: { params: { id: stri
   const content = await prisma.content.findUnique({
     where: { id: params.id },
     include: {
-      user: { select: { id: true, name: true, email: true } },
+      user: { select: { id: true, name: true, email: true, whatsapp: true, notifyWhatsapp: true } },
       collaborator: { select: { id: true, name: true } },
       comments: {
         include: { user: { select: { id: true, name: true } } },

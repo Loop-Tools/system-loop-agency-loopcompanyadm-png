@@ -16,16 +16,18 @@ import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/comp
 import ContentStepper from "@/components/ContentStepper";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
+import { generateWhatsAppLink, buildContentReviewMessage } from "@/lib/whatsapp";
+import { linkifyText, renderTextWithMentions } from "@/lib/linkify";
 
 interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
 interface Content {
-  id: string; lc: string | null; date: string; title: string; pillar: string | null;
+  id: string; lc: string | null; date: string | null; title: string; pillar: string | null;
   type: string | null; networks: string; brief: string | null; notes: string | null;
   mediaUrl: string | null; mediaFiles: string; caption: string | null;
   captionEditedById: string | null; captionEditedAt: string | null; captionEditedRole: string | null;
   status: string; scheduledAt: string | null; bufferId: string | null;
   adminFeedback: string | null;
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; whatsapp?: string | null; notifyWhatsapp?: boolean };
   collaborator: { id: string; name: string } | null;
   comments: Comment[];
 }
@@ -123,6 +125,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   // Reschedule
   const [rescheduleMode, setRescheduleMode] = useState(false);
   const [newDate, setNewDate] = useState(content.date ? new Date(content.date).toISOString().slice(0, 10) : "");
+  const contentHasDate = !!(content.date);
   const [newTime, setNewTime] = useState(content.scheduledAt ? new Date(content.scheduledAt).toISOString().slice(11, 16) : "");
   const [rescheduling, setRescheduling] = useState(false);
 
@@ -217,6 +220,15 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   const [clientRejectMode, setClientRejectMode] = useState(false);
   const [clientRejectReason, setClientRejectReason] = useState("");
 
+  // AWAITING_DATE flow
+  const [awaitingDateDate, setAwaitingDateDate] = useState("");
+  const [awaitingDateTime, setAwaitingDateTime] = useState("");
+  const [settingDate, setSettingDate] = useState(false);
+  const [showNoDateModal, setShowNoDateModal] = useState(false);
+  const [inlineSetDate, setInlineSetDate] = useState(false);
+  const [inlineDateVal, setInlineDateVal] = useState("");
+  const [inlineTimeVal, setInlineTimeVal] = useState("");
+
   async function handleAdminApproveForClient() {
     setLoading(true);
     try {
@@ -269,6 +281,69 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     } finally { setLoading(false); }
   }
 
+  // Handle set-date for AWAITING_DATE content
+  async function handleSetDateAndSend() {
+    if (!awaitingDateDate) return;
+    setSettingDate(true);
+    try {
+      const scheduledAt = awaitingDateDate && awaitingDateTime
+        ? new Date(`${awaitingDateDate}T${awaitingDateTime}:00`).toISOString()
+        : undefined;
+      const res = await fetch(`/api/content/${content.id}/set-date`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: new Date(`${awaitingDateDate}T00:00:00`).toISOString(), scheduledAt }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStatus(data.status);
+        showToast("Data definida e conteúdo enviado ao cliente.", "success");
+        router.refresh();
+      } else {
+        const data = await res.json();
+        showToast(data.error || "Erro ao definir data.", "error");
+      }
+    } finally { setSettingDate(false); }
+  }
+
+  // Admin approve with no-date check
+  function handleAdminApproveWithCheck() {
+    const hasDate = !!(content.date || (newDate && newDate.trim()));
+    if (!hasDate && !content.scheduledAt) {
+      setShowNoDateModal(true);
+    } else {
+      handleAdminApproveForClient();
+    }
+  }
+
+  // Handle inline set date during approval (from modal)
+  async function handleInlineSetDateAndApprove() {
+    if (!inlineDateVal) return;
+    setLoading(true);
+    try {
+      const scheduledAt = inlineDateVal && inlineTimeVal
+        ? new Date(`${inlineDateVal}T${inlineTimeVal}:00`).toISOString()
+        : undefined;
+      // First set the date
+      await fetch(`/api/content/${content.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: new Date(`${inlineDateVal}T00:00:00`).toISOString(), scheduledAt }),
+      });
+      // Then approve for client
+      const res = await fetch(`/api/content/${content.id}/admin-review`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "approve" }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStatus(data.status);
+        setShowNoDateModal(false);
+        setInlineSetDate(false);
+        showToast("Data definida e conteúdo enviado ao cliente.", "success");
+        router.refresh();
+      }
+    } finally { setLoading(false); }
+  }
+
   return (
     <div className="p-4 sm:p-8 max-w-4xl mx-auto">
       <Link href="/dashboard/content" className="flex items-center gap-2 text-slate-400 hover:text-[#1a0d2c] mb-6 text-sm transition-colors">
@@ -307,7 +382,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
             <div className="grid grid-cols-2 gap-4 mt-4 text-sm">
               <div className="flex items-center gap-2 text-slate-500">
                 <Calendar className="w-4 h-4" />
-                <span>{format(new Date(content.date), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}</span>
+                <span>{content.date ? format(new Date(content.date), "dd 'de' MMMM 'de' yyyy", { locale: ptBR }) : "Data não definida"}</span>
               </div>
               {content.scheduledAt && (
                 <div className="flex items-center gap-2 text-slate-500">
@@ -432,7 +507,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                 </div>
               </div>
             ) : (
-              <p className="text-slate-600 text-sm whitespace-pre-wrap break-words overflow-hidden">{caption || <span className="text-slate-400 italic">Sem legenda</span>}</p>
+              <p className="text-slate-600 text-sm whitespace-pre-wrap break-words overflow-hidden">{caption ? linkifyText(caption) : <span className="text-slate-400 italic">Sem legenda</span>}</p>
             )}
           </div>
 
@@ -443,8 +518,8 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                 <span className="text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wide" style={{ background: "#1a0d2c", color: "#e67efa" }}>Interno</span>
                 <span className="text-xs text-slate-400">Visível apenas para a equipe</span>
               </div>
-              {content.brief && <div><h2 className="font-semibold text-[#1a0d2c] mb-2">Briefing Criativo</h2><p className="text-slate-600 text-sm whitespace-pre-wrap">{content.brief}</p></div>}
-              {content.notes && <div><h2 className="font-semibold text-[#1a0d2c] mb-2">Notas</h2><p className="text-slate-600 text-sm whitespace-pre-wrap">{content.notes}</p></div>}
+              {content.brief && <div><h2 className="font-semibold text-[#1a0d2c] mb-2">Briefing Criativo</h2><p className="text-slate-600 text-sm whitespace-pre-wrap">{linkifyText(content.brief)}</p></div>}
+              {content.notes && <div><h2 className="font-semibold text-[#1a0d2c] mb-2">Notas</h2><p className="text-slate-600 text-sm whitespace-pre-wrap">{linkifyText(content.notes)}</p></div>}
             </div>
           )}
 
@@ -462,7 +537,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                       <span className="text-xs font-semibold text-slate-700">{c.user.name}</span>
                       <span className="text-xs text-slate-400">{format(new Date(c.createdAt), "dd/MM 'às' HH:mm")}</span>
                     </div>
-                    {c.text && <p className="text-sm text-slate-600">{c.text}</p>}
+                    {c.text && <p className="text-sm text-slate-600">{renderTextWithMentions(c.text)}</p>}
                     {c.attachmentUrl && c.attachmentType && (
                       <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
                     )}
@@ -549,7 +624,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
               <p className="text-xs text-slate-500 mb-4">O colaborador submeteu este conteúdo. Aprova para enviar ao cliente ou devolve com feedback.</p>
               {!adminFeedbackMode ? (
                 <div className="space-y-3">
-                  <button onClick={handleAdminApproveForClient} disabled={loading}
+                  <button onClick={handleAdminApproveWithCheck} disabled={loading}
                     className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-white bg-blue-500 hover:bg-blue-600 transition-colors disabled:opacity-50">
                     <CheckCircle2 className="w-5 h-5" /> Aprovar para o cliente
                   </button>
@@ -608,6 +683,36 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
             </div>
           )}
 
+          {/* AWAITING_DATE: admin approved but no date set */}
+          {isAdmin && status === "AWAITING_DATE" && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+              <div className="flex items-center gap-2 mb-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                <h3 className="font-semibold text-amber-800 text-sm">Definir data de publicação</h3>
+              </div>
+              <p className="text-xs text-amber-700 mb-4">
+                Este conteúdo foi aprovado internamente mas precisa de uma data de publicação antes de ser enviado ao cliente.
+              </p>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium text-amber-800 mb-1">Data *</label>
+                  <input type="date" value={awaitingDateDate} onChange={(e) => setAwaitingDateDate(e.target.value)}
+                    className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-amber-800 mb-1">Horário</label>
+                  <input type="time" value={awaitingDateTime} onChange={(e) => setAwaitingDateTime(e.target.value)}
+                    className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <button onClick={handleSetDateAndSend} disabled={settingDate || !awaitingDateDate}
+                  className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-white bg-amber-500 hover:bg-amber-600 transition-colors disabled:opacity-50">
+                  <Calendar className="w-4 h-4" />
+                  {settingDate ? "Enviando..." : "Definir data e enviar ao cliente"}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* CLIENT_REVIEW: client approves or rejects */}
           {status === "CLIENT_REVIEW" && (content.user.id === currentUser.id || isAdmin) && (
             <div className="bg-white rounded-xl border border-violet-200 shadow-sm p-5">
@@ -642,6 +747,30 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* WhatsApp notification for admin when content is in CLIENT_REVIEW */}
+          {isAdmin && status === "CLIENT_REVIEW" && content.user.whatsapp && content.user.notifyWhatsapp && (
+            <div className="bg-white rounded-xl border border-green-200 shadow-sm p-5">
+              <h3 className="font-semibold text-[#1a0d2c] mb-2 text-sm">Notificar via WhatsApp</h3>
+              <p className="text-xs text-slate-500 mb-3">Enviar notificação para o WhatsApp do cliente.</p>
+              <a
+                href={generateWhatsAppLink(
+                  content.user.whatsapp,
+                  buildContentReviewMessage({
+                    clientName: content.user.name,
+                    contentTitle: content.title,
+                    contentId: content.id,
+                  })
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2 font-semibold py-2.5 rounded-lg text-white bg-green-500 hover:bg-green-600 transition-colors text-sm"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                Enviar via WhatsApp
+              </a>
             </div>
           )}
 
@@ -715,7 +844,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
               {content.lc && <div className="flex justify-between"><dt className="text-slate-500">LC</dt><dd className="font-medium">{content.lc}</dd></div>}
               <div className="flex justify-between"><dt className="text-slate-500">Cliente</dt><dd className="font-medium">{content.user.name}</dd></div>
               {content.collaborator && canSeeInternal && <div className="flex justify-between"><dt className="text-slate-500">Responsável</dt><dd className="font-medium">{content.collaborator.name}</dd></div>}
-              <div className="flex justify-between"><dt className="text-slate-500">Data</dt><dd className="font-medium">{format(new Date(content.date), "dd/MM/yyyy")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Data</dt><dd className="font-medium">{content.date ? format(new Date(content.date), "dd/MM/yyyy") : "Não definida"}</dd></div>
               {content.scheduledAt && <div className="flex justify-between"><dt className="text-slate-500">Horário</dt><dd className="font-medium">{format(new Date(content.scheduledAt), "HH:mm")}</dd></div>}
             </dl>
           </div>
@@ -873,6 +1002,65 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
           }}
           onCancel={() => setConfirmRemoveMedia(false)}
         />
+      )}
+
+      {/* No-date approval warning modal */}
+      {showNoDateModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div className="flex items-center gap-2 mb-3">
+              <AlertCircle className="w-5 h-5 text-amber-500" />
+              <h2 className="font-bold text-[#1a0d2c] text-lg">Sem data de publicação</h2>
+            </div>
+            {!inlineSetDate ? (
+              <>
+                <p className="text-slate-500 text-sm mb-6">
+                  Este conteúdo não tem data de publicação definida. Será marcado como &quot;Definir data&quot; e <strong>não será enviado ao cliente</strong> até definir a data. Deseja continuar?
+                </p>
+                <div className="space-y-2">
+                  <button onClick={() => { setShowNoDateModal(false); handleAdminApproveForClient(); }}
+                    className="w-full font-semibold py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition-colors">
+                    Sim, aprovar sem data
+                  </button>
+                  <button onClick={() => setInlineSetDate(true)}
+                    className="w-full font-semibold py-2.5 rounded-lg border border-slate-200 text-[#1a0d2c] hover:bg-slate-50 transition-colors">
+                    Definir data agora
+                  </button>
+                  <button onClick={() => setShowNoDateModal(false)}
+                    className="w-full text-slate-500 text-sm py-2 hover:text-slate-700">
+                    Cancelar
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-3 mb-4">
+                  <div>
+                    <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Data de publicação *</label>
+                    <input type="date" value={inlineDateVal} onChange={(e) => setInlineDateVal(e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Horário</label>
+                    <input type="time" value={inlineTimeVal} onChange={(e) => setInlineTimeVal(e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <button onClick={handleInlineSetDateAndApprove} disabled={loading || !inlineDateVal}
+                    className="w-full font-semibold py-2.5 rounded-lg text-white disabled:opacity-50 transition-colors"
+                    style={{ background: "#e67efa" }}>
+                    {loading ? "Enviando..." : "Definir data e enviar ao cliente"}
+                  </button>
+                  <button onClick={() => { setInlineSetDate(false); setInlineDateVal(""); setInlineTimeVal(""); }}
+                    className="w-full text-slate-500 text-sm py-2 hover:text-slate-700">
+                    Voltar
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Delete confirm modal */}

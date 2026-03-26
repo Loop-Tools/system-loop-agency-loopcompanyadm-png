@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight } from "lucide-react";
+import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight, Phone } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
 import Link from "next/link";
 
@@ -15,6 +15,7 @@ interface Client {
   id: string;
   name: string;
   email: string;
+  whatsapp: string | null;
   createdAt: string;
   _count: { contents: number };
 }
@@ -68,6 +69,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
   const [newClientFolderId, setNewClientFolderId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -77,6 +79,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editPassword, setEditPassword] = useState("");
+  const [editWhatsapp, setEditWhatsapp] = useState("");
   const [showEditPwd, setShowEditPwd] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
@@ -105,7 +108,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     try {
       const res = await fetch("/api/users", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, role: "CLIENT" }),
+        body: JSON.stringify({ name, email, password, role: "CLIENT", ...(whatsapp && { whatsapp: whatsapp.replace(/\D/g, "") }) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -121,7 +124,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
           setFolders((prev) => prev.map((f) => f.id === newClientFolderId ? { ...f, clients: [...f.clients, { id: data.id, name: data.name }] } : f));
         }
       }
-      setShowForm(false); setName(""); setEmail(""); setPassword(""); setNewClientFolderId("");
+      setShowForm(false); setName(""); setEmail(""); setPassword(""); setWhatsapp(""); setNewClientFolderId("");
       router.refresh();
     } catch (e: any) { setError(e.message); }
     finally { setLoading(false); }
@@ -132,6 +135,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     setEditName(client.name);
     setEditEmail(client.email);
     setEditPassword("");
+    setEditWhatsapp(client.whatsapp || "");
     setEditError("");
     setShowEditPwd(false);
     const currentFolder = folders.find((f) => f.clients.some((c) => c.id === client.id));
@@ -193,7 +197,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     try {
       const res = await fetch(`/api/admin/users/${editClient.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName, email: editEmail, ...(editPassword && { newPassword: editPassword }) }),
+        body: JSON.stringify({ name: editName, email: editEmail, whatsapp: editWhatsapp.replace(/\D/g, "") || null, ...(editPassword && { newPassword: editPassword }) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -251,11 +255,22 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                   placeholder="email@cliente.com" />
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Senha inicial</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6}
-                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
-                placeholder="Mínimo 6 caracteres" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Senha inicial</label>
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+                  placeholder="Mínimo 6 caracteres" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-[#1a0d2c] mb-1 flex items-center gap-1">
+                  <Phone className="w-3.5 h-3.5" /> WhatsApp <span className="text-slate-400 font-normal">(opcional)</span>
+                </label>
+                <input type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+                  placeholder="5511999999999" />
+                <p className="text-xs text-slate-400 mt-0.5">Código do país + número</p>
+              </div>
             </div>
             {folders.length > 0 && (
               <div>
@@ -424,6 +439,16 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                     {showEditPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-[#1a0d2c] mb-1 flex items-center gap-1">
+                  <Phone className="w-3.5 h-3.5" /> WhatsApp
+                </label>
+                <input type="tel" value={editWhatsapp} onChange={(e) => setEditWhatsapp(e.target.value)}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+                  placeholder="5511999999999" />
+                <p className="text-xs text-slate-400 mt-0.5">Código do país + número</p>
               </div>
 
               <div>
