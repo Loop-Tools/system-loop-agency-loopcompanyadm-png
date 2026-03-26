@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import ThemeProvider from "@/components/landing/ThemeProvider";
 import Navbar from "@/components/landing/Navbar";
 import Hero from "@/components/landing/Hero";
 import SocialProof from "@/components/landing/SocialProof";
@@ -17,7 +16,7 @@ export default async function Home() {
   if (session) redirect("/dashboard");
 
   return (
-    <ThemeProvider>
+    <>
       <Navbar />
       <main>
         <Hero />
@@ -30,6 +29,6 @@ export default async function Home() {
         <CTAFinal />
       </main>
       <Footer />
-    </ThemeProvider>
+    </>
   );
 }

@@ -1,14 +1,12 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Menu, X, Sun, Moon } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Logo from "@/components/Logo";
-import { useTheme } from "./ThemeProvider";
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { theme, toggle } = useTheme();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -30,96 +28,125 @@ export default function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className="fixed top-0 left-0 right-0 z-50 transition-all duration-300"
+      style={
         scrolled
-          ? "bg-white/80 dark:bg-[#09090B]/80 backdrop-blur-xl border-b border-gray-200/60 dark:border-white/8 shadow-sm"
-          : "bg-transparent"
-      }`}
+          ? {
+              background: "rgba(26,13,44,0.92)",
+              backdropFilter: "blur(20px)",
+              borderBottom: "1px solid rgba(255,255,255,0.08)",
+            }
+          : { background: "transparent" }
+      }
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Logo className="h-8 w-auto" />
+          <Logo className="h-8 w-auto" color="#b870fc" />
 
-          {/* Nav links */}
+          {/* Nav links — desktop */}
           <nav className="hidden md:flex items-center gap-1">
             {navLinks.map((item) => (
               <button
                 key={item.id}
                 onClick={() => scrollTo(item.id)}
-                className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-violet-700 dark:hover:text-violet-400 transition-colors rounded-lg hover:bg-violet-50 dark:hover:bg-violet-500/10"
+                className="text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                style={{ color: "rgba(255,255,255,0.65)" }}
+                onMouseEnter={(e) => {
+                  (e.currentTarget as HTMLButtonElement).style.color = "#ffffff";
+                  (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.07)";
+                }}
+                onMouseLeave={(e) => {
+                  (e.currentTarget as HTMLButtonElement).style.color = "rgba(255,255,255,0.65)";
+                  (e.currentTarget as HTMLButtonElement).style.background = "transparent";
+                }}
               >
                 {item.label}
               </button>
             ))}
           </nav>
 
-          {/* Right side */}
+          {/* Right side — desktop */}
           <div className="hidden md:flex items-center gap-2">
-            {/* Dark/light toggle */}
-            <button
-              onClick={toggle}
-              className="w-9 h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/8 transition-colors"
-              aria-label="Alternar tema"
-            >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
             <Link
               href="/login"
-              className="text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-violet-700 dark:hover:text-violet-400 px-4 py-2 rounded-lg border border-gray-200 dark:border-white/12 hover:border-violet-300 dark:hover:border-violet-500/50 transition-all"
+              className="text-sm font-medium text-white px-4 py-2 rounded-lg transition-all"
+              style={{ border: "1px solid rgba(255,255,255,0.2)" }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLAnchorElement).style.background = "rgba(255,255,255,0.08)";
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLAnchorElement).style.background = "transparent";
+              }}
             >
               Entrar
             </Link>
             <Link
               href="/signup"
-              className="text-sm font-semibold text-white px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 transition-all shadow-lg shadow-violet-500/25"
+              className="text-sm font-semibold text-white px-5 py-2 transition-all"
+              style={{
+                background: "#b870fc",
+                borderRadius: "8px",
+              }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLAnchorElement).style.background = "#a855f7";
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLAnchorElement).style.background = "#b870fc";
+              }}
             >
               Comece Grátis
             </Link>
           </div>
 
-          {/* Mobile: theme toggle + hamburger */}
-          <div className="md:hidden flex items-center gap-1">
-            <button
-              onClick={toggle}
-              className="w-9 h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/8 transition-colors"
-            >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button
-              className="w-9 h-9 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/8 rounded-lg transition-colors"
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
-              {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
+          {/* Mobile: hamburger */}
+          <button
+            className="md:hidden w-9 h-9 flex items-center justify-center rounded-lg transition-colors"
+            style={{ color: "rgba(255,255,255,0.8)" }}
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Menu"
+          >
+            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
 
-      {/* Mobile menu */}
+      {/* Mobile menu drawer */}
       {menuOpen && (
-        <div className="md:hidden bg-white dark:bg-[#0D0D10] border-t border-gray-100 dark:border-white/8 shadow-xl">
+        <div
+          className="md:hidden"
+          style={{
+            background: "#1a0d2c",
+            borderTop: "1px solid rgba(255,255,255,0.08)",
+          }}
+        >
           <div className="px-4 py-4 space-y-0.5">
             {navLinks.map((item) => (
               <button
                 key={item.id}
                 onClick={() => scrollTo(item.id)}
-                className="block w-full text-left text-sm text-gray-700 dark:text-gray-300 py-3 px-3 rounded-lg hover:bg-gray-50 dark:hover:bg-white/5 font-medium transition-colors"
+                className="block w-full text-left text-sm py-3 px-3 rounded-lg transition-colors font-medium"
+                style={{ color: "rgba(255,255,255,0.75)" }}
               >
                 {item.label}
               </button>
             ))}
-            <div className="flex flex-col gap-2 pt-3 border-t border-gray-100 dark:border-white/8 mt-2">
+            <div
+              className="flex flex-col gap-2 pt-3 mt-2"
+              style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}
+            >
               <Link
                 href="/login"
-                className="text-center text-sm font-medium text-gray-700 dark:text-gray-300 py-2.5 rounded-lg border border-gray-200 dark:border-white/12"
+                className="text-center text-sm font-medium text-white py-2.5 rounded-lg transition-all"
+                style={{ border: "1px solid rgba(255,255,255,0.2)" }}
                 onClick={() => setMenuOpen(false)}
               >
                 Entrar
               </Link>
               <Link
                 href="/signup"
-                className="text-center text-sm font-semibold text-white py-2.5 rounded-lg bg-violet-600 hover:bg-violet-700"
+                className="text-center text-sm font-semibold text-white py-2.5 rounded-lg transition-all"
+                style={{ background: "#b870fc" }}
                 onClick={() => setMenuOpen(false)}
               >
                 Comece Grátis
