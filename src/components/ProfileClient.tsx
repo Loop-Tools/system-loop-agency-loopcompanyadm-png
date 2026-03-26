@@ -2,7 +2,7 @@
 import { useState, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Camera, Save, Lock, User, Mail, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, Bell } from "lucide-react";
+import { Camera, Save, Lock, User, Mail, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff } from "lucide-react";
 import ImageCropModal from "./ImageCropModal";
 
 interface UserProfile {
@@ -11,9 +11,6 @@ interface UserProfile {
   email: string;
   role: string;
   avatar: string | null;
-  notifyEmail: boolean;
-  notifyWhatsapp: boolean;
-  notifyApp: boolean;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -46,15 +43,8 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
 
   const [saving, setSaving] = useState(false);
   const [savingPwd, setSavingPwd] = useState(false);
-  const [savingNotif, setSavingNotif] = useState(false);
   const [infoMsg, setInfoMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [pwdMsg, setPwdMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const [notifMsg, setNotifMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-
-  // Notification preferences
-  const [notifyEmail, setNotifyEmail] = useState(profile.notifyEmail);
-  const [notifyWhatsapp, setNotifyWhatsapp] = useState(profile.notifyWhatsapp);
-  const [notifyApp, setNotifyApp] = useState(profile.notifyApp);
 
   function handleFileSelect(file: File) {
     const reader = new FileReader();
@@ -118,25 +108,6 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
       setPwdMsg({ type: "err", text: err.message || "Erro ao alterar senha" });
     } finally {
       setSavingPwd(false);
-    }
-  }
-
-  async function handleSaveNotifications() {
-    setSavingNotif(true);
-    setNotifMsg(null);
-    try {
-      const res = await fetch("/api/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notifyEmail, notifyWhatsapp, notifyApp }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setNotifMsg({ type: "ok", text: "Preferências de notificação atualizadas!" });
-    } catch (err: any) {
-      setNotifMsg({ type: "err", text: err.message || "Erro ao salvar preferências" });
-    } finally {
-      setSavingNotif(false);
     }
   }
 
@@ -256,63 +227,6 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
             style={{ background: "#1a0d2c", color: "#e67efa" }}>
             {savingPwd ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
             {savingPwd ? "Alterando..." : "Alterar senha"}
-          </button>
-        </div>
-      </div>
-
-      {/* Notification Preferences */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-        <h2 className="font-semibold text-[#1a0d2c] mb-5 flex items-center gap-2">
-          <Bell className="w-4 h-4" style={{ color: "#e67efa" }} /> Preferências de Notificação
-        </h2>
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#1a0d2c]">Notificações no app</p>
-              <p className="text-xs text-slate-400">Receber notificações no sino do dashboard</p>
-            </div>
-            <button onClick={() => setNotifyApp(!notifyApp)} type="button"
-              className={`relative w-11 h-6 rounded-full transition-colors ${notifyApp ? "bg-[#e67efa]" : "bg-slate-200"}`}>
-              <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${notifyApp ? "translate-x-5" : ""}`} />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#1a0d2c]">Notificações por email</p>
-              <p className="text-xs text-slate-400">Receber notificações no email cadastrado</p>
-            </div>
-            <button onClick={() => setNotifyEmail(!notifyEmail)} type="button"
-              className={`relative w-11 h-6 rounded-full transition-colors ${notifyEmail ? "bg-[#e67efa]" : "bg-slate-200"}`}>
-              <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${notifyEmail ? "translate-x-5" : ""}`} />
-            </button>
-          </div>
-
-          {profile.role === "CLIENT" && (
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-[#1a0d2c]">Notificações por WhatsApp</p>
-                <p className="text-xs text-slate-400">Receber notificações via WhatsApp</p>
-              </div>
-              <button onClick={() => setNotifyWhatsapp(!notifyWhatsapp)} type="button"
-                className={`relative w-11 h-6 rounded-full transition-colors ${notifyWhatsapp ? "bg-[#e67efa]" : "bg-slate-200"}`}>
-                <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${notifyWhatsapp ? "translate-x-5" : ""}`} />
-              </button>
-            </div>
-          )}
-
-          {notifMsg && (
-            <div className={`flex items-center gap-2 text-sm px-3 py-2 rounded-lg ${notifMsg.type === "ok" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
-              {notifMsg.type === "ok" ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-              {notifMsg.text}
-            </div>
-          )}
-
-          <button onClick={handleSaveNotifications} disabled={savingNotif}
-            className="flex items-center gap-2 font-bold text-sm px-5 py-2.5 rounded-lg disabled:opacity-50 transition-opacity hover:opacity-90"
-            style={{ background: "#e67efa", color: "#1a0d2c" }}>
-            {savingNotif ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {savingNotif ? "Salvando..." : "Salvar preferências"}
           </button>
         </div>
       </div>

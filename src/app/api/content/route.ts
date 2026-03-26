@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     const content = await prisma.content.create({
       data: {
         lc: body.lc,
-        date: body.date ? new Date(body.date) : null,
+        date: new Date(body.date),
         title: body.title,
         pillar: body.pillar,
         type: body.type,

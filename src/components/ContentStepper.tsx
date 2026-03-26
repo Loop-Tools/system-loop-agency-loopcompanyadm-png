@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 
 const STEPS = [
   { label: "Criação",             statuses: ["PENDING", "REJECTED"] },
-  { label: "Revisão Interna",     statuses: ["ADMIN_REVIEW", "AWAITING_DATE"] },
+  { label: "Revisão Interna",     statuses: ["ADMIN_REVIEW"] },
   { label: "Revisão do Cliente",  statuses: ["CLIENT_REVIEW", "CLIENT_REJECTED", "CLIENT_APPROVED"] },
   { label: "Aprovado",            statuses: ["APPROVED"] },
   { label: "Agendado",            statuses: ["SCHEDULED"] },

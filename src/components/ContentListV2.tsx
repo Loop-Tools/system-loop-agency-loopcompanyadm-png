@@ -158,7 +158,6 @@ function CalendarView({ filtered, isAdmin }: { filtered: Content[]; isAdmin: boo
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
   const startPad = getDay(monthStart);
   const monthContents = filtered.filter(c => {
-    if (!c.date) return false;
     const d = new Date(c.date);
     return d >= monthStart && d <= monthEnd;
   });
@@ -199,7 +198,7 @@ function CalendarView({ filtered, isAdmin }: { filtered: Content[]; isAdmin: boo
           <div key={`pad-${i}`} className="min-h-[90px] sm:min-h-[110px] border-b border-r border-slate-50 bg-slate-50/50" />
         ))}
         {days.map((day, idx) => {
-          const dayContents = filtered.filter((c) => c.date && isSameDay(new Date(c.date), day));
+          const dayContents = filtered.filter((c) => isSameDay(new Date(c.date), day));
           const isLastCol = (startPad + idx) % 7 === 6;
           return (
             <div key={day.toISOString()}
@@ -348,7 +347,7 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
 
   function openReschedule(item: Content) {
     setOpenMenuId(null);
-    const d = item.date ? new Date(item.date) : new Date();
+    const d = new Date(item.date);
     setRescheduleDate(format(d, "yyyy-MM-dd"));
     setRescheduleTime(item.scheduledAt ? format(new Date(item.scheduledAt), "HH:mm") : "");
     setRescheduleItem(item);
@@ -549,7 +548,7 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
                       )}
                       <span className="text-xs text-slate-400 flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
-                        {item.date ? format(new Date(item.date), "dd MMM yyyy", { locale: ptBR }) : "Sem data"}
+                        {format(new Date(item.date), "dd MMM yyyy", { locale: ptBR })}
                       </span>
                       {item.networks.split(",").slice(0, 2).map((n) => (
                         <span key={n} className="text-xs px-1.5 py-0.5 rounded-md font-medium"

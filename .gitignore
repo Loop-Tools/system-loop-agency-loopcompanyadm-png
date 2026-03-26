@@ -23,4 +23,3 @@ prisma/*.db
 *.pem
 npm-debug.log*
 package-lock.json
-.vercel

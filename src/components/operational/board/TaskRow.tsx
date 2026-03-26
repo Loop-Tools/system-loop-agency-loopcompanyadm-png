@@ -9,7 +9,7 @@ import { MultiPersonCell } from "../ui/MultiPersonCell";
 import { DateBadge } from "../ui/DateBadge";
 import { AnexoCell } from "../ui/AnexoCell";
 import { LinkedContentCell } from "../ui/LinkedContentCell";
-import { buildBoardCols, BOARD_COLS, COLOR } from "../constants";
+import { BOARD_COLS, COLOR } from "../constants";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { Task, Person, SubItem } from "../types";
@@ -26,14 +26,13 @@ interface TaskRowProps {
   onDelete: (id: string) => void;
   onClick: () => void;
   onUpload?: (taskId: string, file: File) => Promise<string>;
-  hiddenCols?: Set<string>;
 }
 
 function relTime(d: string) {
   try { return formatDistanceToNow(new Date(d), { addSuffix: true, locale: ptBR }); } catch { return ""; }
 }
 
-export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect, onUpdate, onDelete, onClick, onUpload, hiddenCols = new Set() }: TaskRowProps) {
+export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect, onUpdate, onDelete, onClick, onUpload }: TaskRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const hasSubItems = task.subItems && task.subItems.length > 0;
@@ -71,7 +70,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
           opacity: isDragging ? 0.5 : 1,
           zIndex: isDragging ? 100 : undefined,
           display: "grid",
-          gridTemplateColumns: buildBoardCols(hiddenCols),
+          gridTemplateColumns: BOARD_COLS,
           height: 36,
           alignItems: "center",
           borderBottom: `1px solid ${COLOR.border}`,
@@ -107,7 +106,6 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
         </div>
 
         {/* Comentários */}
-        {!hiddenCols.has("comments") && (
         <div className="flex items-center justify-center px-1">
           {(task.taskComments?.length ?? 0) > 0 ? (
             <button onClick={onClick} className="flex items-center gap-0.5 hover:opacity-70 transition-opacity" title={`${task.taskComments.length} comentário(s)`}>
@@ -120,10 +118,8 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
             </button>
           )}
         </div>
-        )}
 
         {/* Pessoa */}
-        {!hiddenCols.has("person") && (
         <div className="flex items-center justify-center px-1">
           <MultiPersonCell
             value={task.assignees?.map(a => a.user) ?? (task.collaborator ? [task.collaborator] : [])}
@@ -131,34 +127,26 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
             onChange={ids => patch({ assigneeIds: ids } as any)}
             size={26} />
         </div>
-        )}
 
         {/* Data */}
-        {!hiddenCols.has("date") && (
         <div className="flex items-center justify-center px-1">
           <DateBadge value={task.endDate} taskStatus={task.status}
             onChange={v => patch({ endDate: v } as any)} />
         </div>
-        )}
 
         {/* Status */}
-        {!hiddenCols.has("status") && (
         <div className="px-2">
           <StatusPill status={task.status} onChange={s => patch({ status: s })} />
         </div>
-        )}
 
         {/* Revisor */}
-        {!hiddenCols.has("reviewer") && (
         <div className="flex items-center justify-center px-1">
           <PersonCell value={task.reviewer} options={internalUsers}
             onChange={id => patch({ reviewerId: id } as any)}
             placeholder="Revisor" size={26} />
         </div>
-        )}
 
         {/* Conteúdo */}
-        {!hiddenCols.has("content") && (
         <div className="px-1 overflow-hidden">
           <LinkedContentCell
             task={task}
@@ -166,20 +154,15 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
             onTaskUpdate={onUpdate}
             variant="inline" />
         </div>
-        )}
 
         {/* Anexo */}
-        {!hiddenCols.has("attachment") && (
         <div className="px-1">
           <AnexoCell
             value={task.briefFile}
-            linkUrl={task.contentUrl}
             onChange={url => patch({ briefFile: url } as any)} />
         </div>
-        )}
 
         {/* Atualizado / Eliminar */}
-        {!hiddenCols.has("updated") && (
         <div className="px-2 flex items-center overflow-hidden">
           <span className="truncate flex-1 group-hover/row:hidden" style={{ fontSize: 12, color: COLOR.secondaryText }}>
             {relTime(task.updatedAt)}
@@ -194,7 +177,6 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
             Eliminar
           </button>
         </div>
-        )}
       </div>
 
       {/* Subitems */}

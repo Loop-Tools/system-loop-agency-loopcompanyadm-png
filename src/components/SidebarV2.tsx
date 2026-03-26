@@ -7,7 +7,7 @@ import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2,
-  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks, FolderPlus, Check, MessageCircle,
+  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks, FolderPlus, Check,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 
@@ -51,17 +51,6 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
 
   const FOLDER_COLORS_SIDEBAR = ["#579BFC", "#A25DDC", "#FDAB3D", "#E2445C", "#00C875", "#0086C0"];
   const [newFolderColor, setNewFolderColor] = useState(FOLDER_COLORS_SIDEBAR[0]);
-  const [chatUnread, setChatUnread] = useState(0);
-
-  // Poll chat unread count
-  useEffect(() => {
-    function fetchUnread() {
-      fetch("/api/chat/unread").then(r => r.ok ? r.json() : null).then(d => d && setChatUnread(d.unread)).catch(() => {});
-    }
-    fetchUnread();
-    const i = setInterval(fetchUnread, 10000);
-    return () => clearInterval(i);
-  }, []);
 
   async function handleCreateFolder() {
     if (!newFolderName.trim() || savingFolder) return;
@@ -119,7 +108,6 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
     ...(isCollaborator
       ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
       : []),
-    ...(isInternal ? [{ href: "/dashboard/chat", label: "Chat", icon: MessageCircle, badge: chatUnread }] : []),
     ...(isAdmin ? [{ href: "/dashboard/integrations", label: "Integrações", icon: Link2 }] : []),
     ...(isAdmin
       ? [
@@ -204,12 +192,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
               }
             >
               <Icon className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isActive ? 2 : 1.5} />
-              {!collapsed && <span className="flex-1">{item.label}</span>}
-              {!collapsed && (item as any).badge > 0 && (
-                <span className="min-w-[18px] h-[18px] flex items-center justify-center rounded-full text-[10px] font-bold text-white bg-[#e67efa]">
-                  {(item as any).badge}
-                </span>
-              )}
+              {!collapsed && <span>{item.label}</span>}
             </Link>
           );
         })}

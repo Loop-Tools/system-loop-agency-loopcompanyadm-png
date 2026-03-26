@@ -3,7 +3,6 @@ import { useState, useEffect } from "react";
 import { X, Loader2, Check, RotateCcw } from "lucide-react";
 import MediaPreview from "@/components/MediaPreview";
 import type { MediaFile } from "@/components/MediaPreview";
-import { linkifyText } from "@/lib/linkify";
 import { COLOR } from "./constants";
 
 interface FullContent {
@@ -171,7 +170,7 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
                   <p className="text-xs font-semibold uppercase tracking-wide mb-1.5"
                     style={{ color: COLOR.secondaryText }}>Legenda</p>
                   <p className="text-sm whitespace-pre-wrap leading-relaxed"
-                    style={{ color: COLOR.primaryText }}>{linkifyText(content.caption)}</p>
+                    style={{ color: COLOR.primaryText }}>{content.caption}</p>
                 </div>
               )}
             </div>
@@ -228,7 +227,7 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
                     <p className="text-xs font-semibold uppercase tracking-wide mb-1"
                       style={{ color: COLOR.secondaryText }}>Brief</p>
                     <p className="text-sm whitespace-pre-wrap leading-relaxed"
-                      style={{ color: COLOR.primaryText }}>{linkifyText(content.brief)}</p>
+                      style={{ color: COLOR.primaryText }}>{content.brief}</p>
                   </div>
                 )}
               </div>

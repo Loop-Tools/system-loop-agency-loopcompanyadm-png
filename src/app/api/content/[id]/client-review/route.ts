@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { notifyClientApproval, notifyClientRejectionUrgent, notifyCollaboratorClientRejection } from "@/lib/notify";
+import { notifyClientApproval, notifyClientRejectionUrgent } from "@/lib/notify";
 import { validateOrigin } from "@/lib/csrf";
 
 function calcUrgency(scheduledAt: Date | null): "LOW" | "MEDIUM" | "HIGH" {
@@ -82,17 +82,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       data: { status: "CLIENT_REJECTED", adminFeedback: reason || null },
     });
 
-    // Update linked task status to IN_REVIEW
-    try {
-      await prisma.task.updateMany({
-        where: { contentId: content.id },
-        data: { status: "IN_REVIEW" },
-      });
-    } catch (e) { console.error("update task status error:", e); }
-
-    // Notify admins with urgency (app + email per prefs)
+    // FIX 9: Notify admin + collaborator with urgency — awaited (not fire-and-forget)
     try {
       const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true, email: true } });
+      const recipients = [...admins];
+      if (content.collaborator) recipients.push(content.collaborator);
 
       await notifyClientRejectionUrgent({
         contentId: content.id,
@@ -102,22 +96,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         urgency,
         deadline,
         scheduledAt: content.scheduledAt,
-        recipients: admins,
+        recipients,
       });
     } catch (e) { console.error("notify client rejection error:", e); }
-
-    // Notify collaborator specifically (app + email — exception for client rejection)
-    if (content.collaborator) {
-      try {
-        await notifyCollaboratorClientRejection({
-          contentId: content.id,
-          contentTitle: content.title,
-          clientName: content.user.name,
-          reason: reason || "Motivo não informado",
-          collaborator: content.collaborator,
-        });
-      } catch (e) { console.error("notify collaborator client rejection error:", e); }
-    }
 
     return NextResponse.json({ ...updated, urgency, deadline });
   } catch (e) {

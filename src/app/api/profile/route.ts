@@ -9,7 +9,7 @@ export async function GET() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id! },
-    select: { id: true, name: true, email: true, role: true, avatar: true, createdAt: true, notifyEmail: true, notifyWhatsapp: true, notifyApp: true },
+    select: { id: true, name: true, email: true, role: true, avatar: true, createdAt: true },
   });
 
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -21,7 +21,7 @@ export async function PUT(req: NextRequest) {
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { name, email, avatar, currentPassword, newPassword, notifyEmail, notifyWhatsapp, notifyApp } = body;
+  const { name, email, avatar, currentPassword, newPassword } = body;
 
   const user = await prisma.user.findUnique({ where: { id: session.user.id! } });
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -48,11 +48,8 @@ export async function PUT(req: NextRequest) {
       ...(email && { email }),
       ...(avatar !== undefined && { avatar }),
       ...(passwordHash && { password: passwordHash }),
-      ...(notifyEmail !== undefined && { notifyEmail }),
-      ...(notifyWhatsapp !== undefined && { notifyWhatsapp }),
-      ...(notifyApp !== undefined && { notifyApp }),
     },
-    select: { id: true, name: true, email: true, role: true, avatar: true, notifyEmail: true, notifyWhatsapp: true, notifyApp: true },
+    select: { id: true, name: true, email: true, role: true, avatar: true },
   });
 
   return NextResponse.json(updated);

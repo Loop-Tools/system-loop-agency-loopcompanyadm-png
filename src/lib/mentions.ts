@@ -2,7 +2,6 @@ import { prisma } from "@/lib/db";
 
 /**
  * Parses @Name mentions from comment text, finds matching users, and creates MENTION notifications.
- * Now includes direct link and respects notifyApp preference.
  */
 export async function processMentions({
   text,
@@ -10,14 +9,12 @@ export async function processMentions({
   mentionerName,
   taskId,
   contentId,
-  channelId,
 }: {
   text: string;
   mentionerId: string;
   mentionerName: string;
   taskId?: string | null;
   contentId?: string | null;
-  channelId?: string | null;
 }) {
   if (!text?.trim()) return;
 
@@ -30,6 +27,7 @@ export async function processMentions({
   const mentionedUserIds = new Set<string>();
 
   for (const match of matches) {
+    // FIX 12: Query DB with filter instead of loading all users
     const users = await prisma.user.findMany({
       where: {
         OR: [
@@ -49,34 +47,14 @@ export async function processMentions({
 
   if (mentionedUserIds.size === 0) return;
 
-  // Build direct link
-  let link: string | null = null;
-  if (channelId) {
-    link = `/dashboard/chat?channel=${channelId}`;
-  } else if (contentId) {
-    link = `/dashboard/content/${contentId}`;
-  } else if (taskId) {
-    link = `/dashboard/operational`;
-  }
-
-  // Check notifyApp preference for each user
-  const users = await prisma.user.findMany({
-    where: { id: { in: Array.from(mentionedUserIds) } },
-    select: { id: true, notifyApp: true },
-  });
-
-  const notifiableUserIds = users.filter(u => u.notifyApp).map(u => u.id);
-  if (notifiableUserIds.length === 0) return;
-
   await prisma.notification.createMany({
-    data: notifiableUserIds.map(userId => ({
+    data: Array.from(mentionedUserIds).map(userId => ({
       userId,
       type: "MENTION",
       title: `${mentionerName} mencionou-te`,
       message: `"${text.slice(0, 100)}${text.length > 100 ? "…" : ""}"`,
       taskId: taskId || null,
       contentId: contentId || null,
-      link,
     })),
   });
 }

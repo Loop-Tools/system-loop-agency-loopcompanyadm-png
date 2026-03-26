@@ -1,11 +1,10 @@
 "use client";
 import { useState, useRef } from "react";
-import { Paperclip, X, Loader2, FileText, FileSpreadsheet, Presentation, File, ExternalLink } from "lucide-react";
+import { Paperclip, X, Loader2, FileText, FileSpreadsheet, Presentation, File } from "lucide-react";
 import { COLOR } from "../constants";
 
 interface AnexoCellProps {
   value?: string | null;
-  linkUrl?: string | null;
   onChange?: (url: string | null) => void;
 }
 
@@ -29,7 +28,7 @@ function getFileName(url: string) {
   }
 }
 
-export function AnexoCell({ value, linkUrl, onChange }: AnexoCellProps) {
+export function AnexoCell({ value, onChange }: AnexoCellProps) {
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -52,37 +51,23 @@ export function AnexoCell({ value, linkUrl, onChange }: AnexoCellProps) {
     }
   }
 
-  if (value || linkUrl) {
+  if (value) {
     return (
-      <div className="flex flex-col gap-0.5 px-1">
-        {value && (
-          <div className="flex items-center gap-1">
-            <a href={value} target="_blank" rel="noopener noreferrer"
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 transition-colors max-w-full"
-              title={getFileName(value)}>
-              {getFileIcon(value)}
-              <span className="truncate" style={{ fontSize: 11, color: COLOR.blue, maxWidth: 60 }}>
-                {getFileName(value)}
-              </span>
-            </a>
-            {onChange && (
-              <button onClick={() => onChange(null)}
-                className="flex-shrink-0 p-0.5 rounded hover:bg-red-50 transition-colors"
-                style={{ color: COLOR.danger }}>
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-        )}
-        {linkUrl && (
-          <a href={linkUrl} target="_blank" rel="noopener noreferrer"
-            className="flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 transition-colors"
-            title={linkUrl}>
-            <ExternalLink className="w-3 h-3 flex-shrink-0" style={{ color: COLOR.blue }} />
-            <span className="truncate" style={{ fontSize: 11, color: COLOR.blue, maxWidth: 60 }}>
-              {(() => { try { return new URL(linkUrl).hostname; } catch { return "link"; } })()}
-            </span>
-          </a>
+      <div className="flex items-center gap-1 px-1">
+        <a href={value} target="_blank" rel="noopener noreferrer"
+          className="flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 transition-colors max-w-full"
+          title={getFileName(value)}>
+          {getFileIcon(value)}
+          <span className="truncate" style={{ fontSize: 11, color: COLOR.blue, maxWidth: 60 }}>
+            {getFileName(value)}
+          </span>
+        </a>
+        {onChange && (
+          <button onClick={() => onChange(null)}
+            className="flex-shrink-0 p-0.5 rounded hover:bg-red-50 transition-colors"
+            style={{ color: COLOR.danger }}>
+            <X className="w-3 h-3" />
+          </button>
         )}
       </div>
     );

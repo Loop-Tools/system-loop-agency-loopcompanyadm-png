@@ -54,8 +54,8 @@ export async function POST(req: NextRequest) {
     const role = allowedRoles.includes(body.role) ? body.role : "COLLABORATOR";
 
     const user = await prisma.user.create({
-      data: { name: body.name, email: body.email, password: hashed, role, ...(body.whatsapp && { whatsapp: body.whatsapp }) },
-      select: { id: true, name: true, email: true, role: true, whatsapp: true, createdAt: true },
+      data: { name: body.name, email: body.email, password: hashed, role },
+      select: { id: true, name: true, email: true, role: true, createdAt: true },
     });
 
     // Send welcome email (fire-and-forget)
@@ -63,29 +63,6 @@ export async function POST(req: NextRequest) {
     sendWelcomeEmail({ name: body.name, email: body.email, password: body.password, role: emailRole as "CLIENT" | "COLLABORATOR" }).catch((err) => {
       console.error("[sendWelcomeEmail] Erro ao enviar email:", err?.message || err);
     });
-
-    // Auto-create chat channel for new clients
-    if (role === "CLIENT") {
-      try {
-        const admins = await prisma.user.findMany({
-          where: { role: { in: ["ADMIN", "DIRECTOR"] } },
-          select: { id: true },
-        });
-        await prisma.channel.create({
-          data: {
-            name: body.name,
-            type: "client",
-            clientId: user.id,
-            members: {
-              create: [
-                { userId: user.id },
-                ...admins.map((a: { id: string }) => ({ userId: a.id })),
-              ],
-            },
-          },
-        });
-      } catch (e) { console.error("Auto-create channel error:", e); }
-    }
 
     return NextResponse.json(user, { status: 201 });
   } catch (e) {

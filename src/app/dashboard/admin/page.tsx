@@ -16,7 +16,6 @@ export default async function AdminPage() {
       id: true,
       name: true,
       email: true,
-      whatsapp: true,
       createdAt: true,
       _count: { select: { contents: true } },
     },

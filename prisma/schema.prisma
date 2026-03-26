@@ -28,13 +28,6 @@ model User {
   folderId         String?
   resetToken       String?
   resetTokenExpiry DateTime?
-
-  whatsapp String? // Phone with country code, e.g. 5511999999999
-
-  // Notification preferences
-  notifyEmail    Boolean @default(true)
-  notifyWhatsapp Boolean @default(false)
-  notifyApp      Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -59,10 +52,6 @@ model User {
   subItemsReviewed SubItem[] @relation("SubItemReviewer")
   taskActivityLog  TaskActivityLog[]
   taskAssignments  TaskAssignee[]
-
-  // Chat
-  channelMembers ChannelMember[]
-  chatMessages   Message[]
 }
 
 model TaskAssignee {
@@ -91,7 +80,7 @@ model ClientCollaborator {
 model Content {
   id       String   @id @default(cuid())
   lc       String?
-  date     DateTime?
+  date     DateTime
   title    String
   pillar   String?
   type     String?
@@ -278,47 +267,4 @@ model TaskActivityLog {
 
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-// ─── Chat ─────────────────────────────────────────────────────────────────────
-
-model Channel {
-  id        String   @id @default(cuid())
-  name      String
-  type      String   // "client" | "team" | "direct"
-  clientId  String?  // if type=client, links to User(CLIENT)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  members  ChannelMember[]
-  messages Message[]
-}
-
-model ChannelMember {
-  id         String   @id @default(cuid())
-  channelId  String
-  userId     String
-  muted      Boolean  @default(false)
-  lastReadAt DateTime @default(now())
-  createdAt  DateTime @default(now())
-
-  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([channelId, userId])
-}
-
-model Message {
-  id        String   @id @default(cuid())
-  channelId String
-  userId    String
-  content   String
-  mentions  String[] // array of userIds mentioned
-  parentId  String?  // for threads/replies
-  createdAt DateTime @default(now())
-
-  channel Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  parent  Message? @relation("MessageThread", fields: [parentId], references: [id])
-  replies Message[] @relation("MessageThread")
 }

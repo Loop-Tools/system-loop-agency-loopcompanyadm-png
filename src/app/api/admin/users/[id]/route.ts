@@ -12,7 +12,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 
   const body = await req.json();
-  const { name, email, newPassword, whatsapp } = body;
+  const { name, email, newPassword } = body;
 
   // DIRECTOR cannot change passwords — internal settings are ADMIN-only
   if (newPassword && !isAdminOnly(role)) {
@@ -32,10 +32,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     data: {
       ...(name && { name }),
       ...(email && { email }),
-      ...(whatsapp !== undefined && { whatsapp: whatsapp || null }),
       ...(newPassword && isAdminOnly(role) && { password: await bcrypt.hash(newPassword, 10) }),
     },
-    select: { id: true, name: true, email: true, role: true, whatsapp: true, createdAt: true, _count: { select: { contents: true } } },
+    select: { id: true, name: true, email: true, role: true, createdAt: true, _count: { select: { contents: true } } },
   });
 
   return NextResponse.json(updated);
