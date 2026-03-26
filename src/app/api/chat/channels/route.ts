@@ -4,8 +4,9 @@ import { prisma } from "@/lib/db";
 
 // GET — list channels for the current user
 export async function GET() {
+  try {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user) return NextResponse.json([], { status: 200 });
   const userId = (session.user as any).id;
 
   const channels = await prisma.channel.findMany({
@@ -32,6 +33,10 @@ export async function GET() {
   }));
 
   return NextResponse.json(result);
+  } catch (e) {
+    console.error("chat channels error:", e);
+    return NextResponse.json([]);
+  }
 }
 
 // POST — create a new channel
