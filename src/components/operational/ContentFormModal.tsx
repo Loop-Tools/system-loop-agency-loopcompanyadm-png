@@ -203,8 +203,8 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
             {/* Data + Horário */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium mb-1" style={{ color: COLOR.primaryText }}>Data de publicação *</label>
-                <input type="date" value={form.date} onChange={e => setField("date", e.target.value)} required
+                <label className="block text-sm font-medium mb-1" style={{ color: COLOR.primaryText }}>Data de publicação</label>
+                <input type="date" value={form.date} onChange={e => setField("date", e.target.value)}
                   className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2"
                   style={{ borderColor: COLOR.border }} />
               </div>

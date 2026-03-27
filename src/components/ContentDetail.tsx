@@ -19,7 +19,7 @@ import { showToast } from "@/lib/toast";
 
 interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
 interface Content {
-  id: string; lc: string | null; date: string; title: string; pillar: string | null;
+  id: string; lc: string | null; date: string | null; title: string; pillar: string | null;
   type: string | null; networks: string; brief: string | null; notes: string | null;
   mediaUrl: string | null; mediaFiles: string; caption: string | null;
   captionEditedById: string | null; captionEditedAt: string | null; captionEditedRole: string | null;
@@ -217,6 +217,15 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   const [clientRejectMode, setClientRejectMode] = useState(false);
   const [clientRejectReason, setClientRejectReason] = useState("");
 
+  // AWAITING_DATE flow
+  const [awaitingDateDate, setAwaitingDateDate] = useState("");
+  const [awaitingDateTime, setAwaitingDateTime] = useState("");
+  const [settingDate, setSettingDate] = useState(false);
+  const [showNoDateModal, setShowNoDateModal] = useState(false);
+  const [inlineSetDate, setInlineSetDate] = useState(false);
+  const [inlineDateVal, setInlineDateVal] = useState("");
+  const [inlineTimeVal, setInlineTimeVal] = useState("");
+
   async function handleAdminApproveForClient() {
     setLoading(true);
     try {
@@ -224,7 +233,57 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "approve" }),
       });
-      if (res.ok) { const data = await res.json(); setStatus(data.status); showToast("Conteúdo enviado para revisão do cliente.", "success"); router.refresh(); }
+      if (res.ok) {
+        const data = await res.json();
+        setStatus(data.status);
+        if (data.status === "AWAITING_DATE") {
+          showToast("Conteúdo aprovado internamente. Defina a data para enviar ao cliente.", "info");
+        } else {
+          showToast("Conteúdo enviado para revisão do cliente.", "success");
+        }
+        router.refresh();
+      }
+    } finally { setLoading(false); }
+  }
+
+  function handleAdminApproveWithCheck() {
+    if (!content.date) {
+      setShowNoDateModal(true);
+    } else {
+      handleAdminApproveForClient();
+    }
+  }
+
+  async function handleSetDateAndSend() {
+    if (!awaitingDateDate) return;
+    setSettingDate(true);
+    try {
+      const scheduledAt = awaitingDateDate && awaitingDateTime
+        ? new Date(`${awaitingDateDate}T${awaitingDateTime}:00`).toISOString() : undefined;
+      const res = await fetch(`/api/content/${content.id}/set-date`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: new Date(`${awaitingDateDate}T00:00:00`).toISOString(), scheduledAt }),
+      });
+      if (res.ok) { const data = await res.json(); setStatus(data.status); showToast("Data definida e conteúdo enviado ao cliente.", "success"); router.refresh(); }
+      else { const data = await res.json(); showToast(data.error || "Erro ao definir data.", "error"); }
+    } finally { setSettingDate(false); }
+  }
+
+  async function handleInlineSetDateAndApprove() {
+    if (!inlineDateVal) return;
+    setLoading(true);
+    try {
+      const scheduledAt = inlineDateVal && inlineTimeVal
+        ? new Date(`${inlineDateVal}T${inlineTimeVal}:00`).toISOString() : undefined;
+      await fetch(`/api/content/${content.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: new Date(`${inlineDateVal}T00:00:00`).toISOString(), scheduledAt }),
+      });
+      const res = await fetch(`/api/content/${content.id}/admin-review`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "approve" }),
+      });
+      if (res.ok) { const data = await res.json(); setStatus(data.status); setShowNoDateModal(false); setInlineSetDate(false); showToast("Data definida e conteúdo enviado ao cliente.", "success"); router.refresh(); }
     } finally { setLoading(false); }
   }
 
@@ -307,7 +366,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
             <div className="grid grid-cols-2 gap-4 mt-4 text-sm">
               <div className="flex items-center gap-2 text-slate-500">
                 <Calendar className="w-4 h-4" />
-                <span>{format(new Date(content.date), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}</span>
+                <span>{content.date ? format(new Date(content.date), "dd 'de' MMMM 'de' yyyy", { locale: ptBR }) : "Data não definida"}</span>
               </div>
               {content.scheduledAt && (
                 <div className="flex items-center gap-2 text-slate-500">
@@ -549,7 +608,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
               <p className="text-xs text-slate-500 mb-4">O colaborador submeteu este conteúdo. Aprova para enviar ao cliente ou devolve com feedback.</p>
               {!adminFeedbackMode ? (
                 <div className="space-y-3">
-                  <button onClick={handleAdminApproveForClient} disabled={loading}
+                  <button onClick={handleAdminApproveWithCheck} disabled={loading}
                     className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-white bg-blue-500 hover:bg-blue-600 transition-colors disabled:opacity-50">
                     <CheckCircle2 className="w-5 h-5" /> Aprovar para o cliente
                   </button>
@@ -605,6 +664,36 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                   <RefreshCw className="w-4 h-4" /> Resubmeter após correção
                 </button>
               )}
+            </div>
+          )}
+
+          {/* AWAITING_DATE: approved internally but no date */}
+          {isAdmin && status === "AWAITING_DATE" && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+              <div className="flex items-center gap-2 mb-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                <h3 className="font-semibold text-amber-800 text-sm">Definir data de publicação</h3>
+              </div>
+              <p className="text-xs text-amber-700 mb-4">
+                Este conteúdo foi aprovado internamente mas precisa de uma data de publicação antes de ser enviado ao cliente.
+              </p>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium text-amber-800 mb-1">Data *</label>
+                  <input type="date" value={awaitingDateDate} onChange={(e) => setAwaitingDateDate(e.target.value)}
+                    className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-amber-800 mb-1">Horário</label>
+                  <input type="time" value={awaitingDateTime} onChange={(e) => setAwaitingDateTime(e.target.value)}
+                    className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <button onClick={handleSetDateAndSend} disabled={settingDate || !awaitingDateDate}
+                  className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-white bg-amber-500 hover:bg-amber-600 transition-colors disabled:opacity-50">
+                  <Calendar className="w-4 h-4" />
+                  {settingDate ? "Enviando..." : "Definir data e enviar ao cliente"}
+                </button>
+              </div>
             </div>
           )}
 
@@ -715,7 +804,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
               {content.lc && <div className="flex justify-between"><dt className="text-slate-500">LC</dt><dd className="font-medium">{content.lc}</dd></div>}
               <div className="flex justify-between"><dt className="text-slate-500">Cliente</dt><dd className="font-medium">{content.user.name}</dd></div>
               {content.collaborator && canSeeInternal && <div className="flex justify-between"><dt className="text-slate-500">Responsável</dt><dd className="font-medium">{content.collaborator.name}</dd></div>}
-              <div className="flex justify-between"><dt className="text-slate-500">Data</dt><dd className="font-medium">{format(new Date(content.date), "dd/MM/yyyy")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Data</dt><dd className="font-medium">{content.date ? format(new Date(content.date), "dd/MM/yyyy") : "Não definida"}</dd></div>
               {content.scheduledAt && <div className="flex justify-between"><dt className="text-slate-500">Horário</dt><dd className="font-medium">{format(new Date(content.scheduledAt), "HH:mm")}</dd></div>}
             </dl>
           </div>
@@ -873,6 +962,60 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
           }}
           onCancel={() => setConfirmRemoveMedia(false)}
         />
+      )}
+
+      {/* No-date approval warning modal */}
+      {showNoDateModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div className="flex items-center gap-2 mb-3">
+              <AlertCircle className="w-5 h-5 text-amber-500" />
+              <h2 className="font-bold text-[#1a0d2c] text-lg">Sem data de publicação</h2>
+            </div>
+            {!inlineSetDate ? (
+              <>
+                <p className="text-slate-500 text-sm mb-6">
+                  Este conteúdo não tem data de publicação definida. Será marcado como &quot;Definir data&quot; e <strong>não será enviado ao cliente</strong> até definir a data. Deseja continuar?
+                </p>
+                <div className="space-y-2">
+                  <button onClick={() => { setShowNoDateModal(false); handleAdminApproveForClient(); }}
+                    className="w-full font-semibold py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition-colors">
+                    Sim, aprovar sem data
+                  </button>
+                  <button onClick={() => setInlineSetDate(true)}
+                    className="w-full font-semibold py-2.5 rounded-lg border border-slate-200 text-[#1a0d2c] hover:bg-slate-50 transition-colors">
+                    Definir data agora
+                  </button>
+                  <button onClick={() => setShowNoDateModal(false)}
+                    className="w-full text-slate-500 text-sm py-2 hover:text-slate-700">Cancelar</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-3 mb-4">
+                  <div>
+                    <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Data de publicação *</label>
+                    <input type="date" value={inlineDateVal} onChange={(e) => setInlineDateVal(e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Horário</label>
+                    <input type="time" value={inlineTimeVal} onChange={(e) => setInlineTimeVal(e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <button onClick={handleInlineSetDateAndApprove} disabled={loading || !inlineDateVal}
+                    className="w-full font-semibold py-2.5 rounded-lg text-white disabled:opacity-50" style={{ background: "#e67efa" }}>
+                    {loading ? "Enviando..." : "Definir data e enviar ao cliente"}
+                  </button>
+                  <button onClick={() => { setInlineSetDate(false); setInlineDateVal(""); setInlineTimeVal(""); }}
+                    className="w-full text-slate-500 text-sm py-2 hover:text-slate-700">Voltar</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Delete confirm modal */}

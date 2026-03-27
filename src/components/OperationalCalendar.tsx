@@ -73,7 +73,8 @@ export default function OperationalCalendar({ clients, contents, tasks, internal
 
   function contentsForDay(day: Date) {
     return contents.filter((c) => {
-      const d = c.scheduledAt ? new Date(c.scheduledAt) : new Date(c.date);
+      if (!c.scheduledAt && !c.date) return false;
+      const d = c.scheduledAt ? new Date(c.scheduledAt) : new Date(c.date!);
       if (!isSameDay(d, day)) return false;
       if (filterClientId !== "all" && c.userId !== filterClientId) return false;
       return true;

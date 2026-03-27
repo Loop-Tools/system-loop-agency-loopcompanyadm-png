@@ -183,7 +183,7 @@ export default async function DashboardPage() {
                 <p className="font-medium truncate text-sm" style={{ color: "#1a0d2c" }}>{item.title}</p>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {isAdmin && `${item.user.name} • `}
-                  {format(new Date(item.date), "dd MMM yyyy", { locale: ptBR })}
+                  {item.date ? format(new Date(item.date), "dd MMM yyyy", { locale: ptBR }) : "Sem data"}
                 </p>
               </div>
               <span className="ml-4 text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0"

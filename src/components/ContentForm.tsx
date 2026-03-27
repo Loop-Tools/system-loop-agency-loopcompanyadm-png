@@ -131,9 +131,10 @@ export default function ContentForm({ clients, onSuccess }: Props) {
       {/* Data + Horário */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Data de publicação *</label>
-          <input type="date" value={form.date} onChange={(e) => setField("date", e.target.value)} required
+          <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Data de publicação</label>
+          <input type="date" value={form.date} onChange={(e) => setField("date", e.target.value)}
             className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+          <p className="text-xs text-slate-400 mt-1">Pode definir depois</p>
         </div>
         <div>
           <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Horário</label>

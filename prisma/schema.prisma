@@ -80,7 +80,7 @@ model ClientCollaborator {
 model Content {
   id       String   @id @default(cuid())
   lc       String?
-  date     DateTime
+  date     DateTime?
   title    String
   pillar   String?
   type     String?

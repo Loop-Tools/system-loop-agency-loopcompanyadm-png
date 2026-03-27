@@ -31,19 +31,23 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     if (action === "approve") {
+      const hasDate = !!(content.date);
+      const newStatus = hasDate ? "CLIENT_REVIEW" : "AWAITING_DATE";
+
       const updated = await prisma.content.update({
         where: { id: params.id },
-        data: { status: "CLIENT_REVIEW", adminFeedback: null },
+        data: { status: newStatus, adminFeedback: null },
       });
 
-      // FIX 9: Notify client — awaited (not fire-and-forget)
-      try {
-        await notifyClientReview({
-          contentId: content.id,
-          contentTitle: content.title,
-          client: { id: content.user.id, name: content.user.name, email: content.user.email },
-        });
-      } catch (e) { console.error("notify client review error:", e); }
+      if (hasDate) {
+        try {
+          await notifyClientReview({
+            contentId: content.id,
+            contentTitle: content.title,
+            client: { id: content.user.id, name: content.user.name, email: content.user.email },
+          });
+        } catch (e) { console.error("notify client review error:", e); }
+      }
 
       return NextResponse.json(updated);
     }
