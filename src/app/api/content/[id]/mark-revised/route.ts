@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { notifyRevised } from "@/lib/notify";
+import { notifyRevised, notifyClientReview } from "@/lib/notify";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -23,19 +23,32 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json({ error: "Content is not rejected" }, { status: 400 });
     }
 
-    // Set back to PENDING so client can re-approve
+    // CLIENT_REJECTED → go directly to CLIENT_REVIEW (skip admin)
+    // Other rejections → go to PENDING (normal flow)
+    const wasClientRejected = content.status === "CLIENT_REJECTED";
+    const newStatus = wasClientRejected ? "CLIENT_REVIEW" : "PENDING";
+
     await prisma.content.update({
       where: { id: params.id },
-      data: { status: "PENDING" },
+      data: { status: newStatus },
     });
 
-    await notifyRevised({
-      contentId: content.id,
-      contentTitle: content.title,
-      client: content.user,
-    });
+    if (wasClientRejected) {
+      // Notify client directly — content goes back for their review
+      await notifyClientReview({
+        contentId: content.id,
+        contentTitle: content.title,
+        client: content.user,
+      });
+    } else {
+      await notifyRevised({
+        contentId: content.id,
+        contentTitle: content.title,
+        client: content.user,
+      });
+    }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, status: newStatus });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: "Erro interno" }, { status: 500 });
