@@ -105,13 +105,24 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       });
     } catch (e) { console.error("notify admin rejection error:", e); }
 
-    // Notify collaborator (app + email) — the responsible person for the task
-    if (content.collaborator) {
-      try {
+    // Notify collaborator — find from content OR from linked task
+    try {
+      let collaborator = content.collaborator;
+
+      // If content has no collaborator, check linked task
+      if (!collaborator) {
+        const linkedTask = await prisma.task.findFirst({
+          where: { contentId: content.id, collaboratorId: { not: null } },
+          select: { collaborator: { select: { id: true, name: true, email: true } } },
+        });
+        collaborator = linkedTask?.collaborator ?? null;
+      }
+
+      if (collaborator) {
         // App notification
         await prisma.notification.create({
           data: {
-            userId: content.collaborator.id,
+            userId: collaborator.id,
             type: "REJECTION",
             title: `Conteúdo reprovado pelo cliente`,
             message: `${content.user.name} reprovou "${content.title}". Motivo: ${reason || "Não informado"}`,
@@ -125,10 +136,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
           contentTitle: content.title,
           contentId: content.id,
           feedback: `Reprovado pelo cliente ${content.user.name}. Motivo: ${reason || "Não informado"}`,
-          collaboratorEmail: content.collaborator.email,
+          collaboratorEmail: collaborator.email,
         });
-      } catch (e) { console.error("notify collaborator rejection error:", e); }
-    }
+      }
+    } catch (e) { console.error("notify collaborator rejection error:", e); }
 
     return NextResponse.json({ ...updated, urgency, deadline });
   } catch (e) {
