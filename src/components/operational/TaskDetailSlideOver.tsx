@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Loader2, Trash2, Plus, Paperclip } from "lucide-react";
+import { X, Loader2, Trash2, Plus, Paperclip, Link2, ExternalLink } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusPill } from "./ui/StatusPill";
@@ -50,6 +50,8 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
   const [newSubitemName, setNewSubitemName] = useState("");
   const [addingSubitem, setAddingSubitem] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [showLinkInput, setShowLinkInput] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
 
   useEffect(() => { requestAnimationFrame(() => setVisible(true)); }, []);
 
@@ -387,6 +389,52 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                       }
                     }} />
                 </label>
+              </div>
+
+              {/* Link */}
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Link</label>
+                {draft.contentUrl ? (
+                  <div className="flex items-center gap-2 border rounded-lg p-3" style={{ borderColor: COLOR.blue }}>
+                    <ExternalLink className="w-4 h-4 flex-shrink-0" style={{ color: COLOR.blue }} />
+                    <a href={draft.contentUrl} target="_blank" rel="noopener noreferrer"
+                      className="text-sm truncate hover:underline flex-1" style={{ color: COLOR.blue }}>
+                      {draft.contentUrl}
+                    </a>
+                    <button type="button" onClick={() => setDraft(d => ({ ...d, contentUrl: null }))}
+                      className="p-1 rounded hover:bg-red-50 flex-shrink-0" style={{ color: COLOR.danger }}>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : !showLinkInput ? (
+                  <button onClick={() => setShowLinkInput(true)}
+                    className="flex items-center gap-2 border rounded-lg p-3 w-full hover:bg-slate-50 transition-colors"
+                    style={{ borderColor: COLOR.border, color: COLOR.secondaryText, fontSize: 14 }}>
+                    <Link2 className="w-4 h-4" />
+                    <span>Anexar link</span>
+                  </button>
+                ) : (
+                  <div className="border rounded-lg p-3 space-y-2" style={{ borderColor: COLOR.border }}>
+                    <input type="url" value={linkUrl} onChange={e => setLinkUrl(e.target.value)}
+                      placeholder="https://..." autoFocus
+                      className="w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1"
+                      style={{ borderColor: COLOR.border }}
+                      onKeyDown={e => { if (e.key === "Enter" && linkUrl.trim()) { setDraft(d => ({ ...d, contentUrl: linkUrl.trim() })); setLinkUrl(""); setShowLinkInput(false); } if (e.key === "Escape") { setShowLinkInput(false); setLinkUrl(""); } }} />
+                    <div className="flex gap-2">
+                      <button onClick={() => { if (linkUrl.trim()) { setDraft(d => ({ ...d, contentUrl: linkUrl.trim() })); setLinkUrl(""); setShowLinkInput(false); } }}
+                        disabled={!linkUrl.trim()}
+                        className="px-3 py-1 text-xs font-semibold rounded-lg text-white disabled:opacity-50"
+                        style={{ background: COLOR.blue }}>
+                        Guardar
+                      </button>
+                      <button onClick={() => { setShowLinkInput(false); setLinkUrl(""); }}
+                        className="px-3 py-1 text-xs rounded-lg border"
+                        style={{ borderColor: COLOR.border, color: COLOR.secondaryText }}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
