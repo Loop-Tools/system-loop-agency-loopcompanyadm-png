@@ -22,10 +22,23 @@ const BOTTOM_NAV = [
   { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
 ];
 
-export default function DashboardShellV2({ user, unreadCount, children }: Props) {
+export default function DashboardShellV2({ user, unreadCount: initialUnread, children }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(initialUnread);
   const pathname = usePathname();
+
+  // Poll unread count every 10 seconds + refresh when navigating to notifications
+  useEffect(() => {
+    function fetchUnread() {
+      fetch("/api/notifications/unread-count").then(r => r.ok ? r.json() : null).then(d => {
+        if (d && typeof d.count === "number") setUnreadCount(d.count);
+      }).catch(() => {});
+    }
+    fetchUnread();
+    const i = setInterval(fetchUnread, 10000);
+    return () => clearInterval(i);
+  }, [pathname]);
 
   useEffect(() => {
     setSidebarOpen(false);
