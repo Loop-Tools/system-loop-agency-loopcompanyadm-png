@@ -4,7 +4,7 @@ import { Plus, Paperclip } from "lucide-react";
 import { PersonCell } from "../ui/PersonCell";
 import { DateBadge } from "../ui/DateBadge";
 import { StatusPill } from "../ui/StatusPill";
-import { BOARD_COLS, COLOR } from "../constants";
+import { buildBoardCols, COLOR } from "../constants";
 import type { Person, Task } from "../types";
 
 interface InlineTaskCreateProps {
@@ -12,9 +12,10 @@ interface InlineTaskCreateProps {
   clientId: string;
   internalUsers: Person[];
   onCreate: (task: Task) => void;
+  hiddenCols?: Set<string>;
 }
 
-export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }: InlineTaskCreateProps) {
+export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate, hiddenCols = new Set() }: InlineTaskCreateProps) {
   const [active, setActive] = useState(false);
   const [name, setName] = useState("");
   const [status, setStatus] = useState("PENDING");
@@ -76,7 +77,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate }:
       style={{
         borderTop: `1px solid ${COLOR.border}`,
         display: "grid",
-        gridTemplateColumns: BOARD_COLS,
+        gridTemplateColumns: buildBoardCols(hiddenCols),
         height: 36,
         alignItems: "center",
         background: "#F0F6FF",

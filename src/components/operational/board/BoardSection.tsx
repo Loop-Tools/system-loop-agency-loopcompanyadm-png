@@ -31,13 +31,14 @@ interface BoardSectionProps {
   onGroupUpdate: (group: TaskGroup) => void;
   onGroupDelete: (id: string) => void;
   onUpload?: (taskId: string, file: File) => Promise<string>;
+  hiddenCols?: Set<string>;
 }
 
 export function BoardSection({
   group, tasks, allTasks, internalUsers, clientId, clientName,
   selectedTaskIds, sortBy, sortDir, onSort,
   onSelect, onTaskCreate, onTaskUpdate, onTaskDelete, onTaskClick,
-  onGroupUpdate, onGroupDelete, onUpload,
+  onGroupUpdate, onGroupDelete, onUpload, hiddenCols = new Set(),
 }: BoardSectionProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(false);
@@ -119,7 +120,7 @@ export function BoardSection({
         <>
           <div style={{ overflowX: "auto", background: COLOR.surface }}>
             <div style={{ minWidth: 950 }}>
-              <ColumnHeaders sortBy={sortBy} sortDir={sortDir} onSort={onSort} />
+              <ColumnHeaders sortBy={sortBy} sortDir={sortDir} onSort={onSort} hiddenCols={hiddenCols} />
 
               <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
                 {tasks.map(task => (
@@ -134,6 +135,7 @@ export function BoardSection({
                     onDelete={onTaskDelete}
                     onClick={() => onTaskClick(task)}
                     onUpload={onUpload}
+                    hiddenCols={hiddenCols}
                   />
                 ))}
               </SortableContext>
@@ -143,6 +145,7 @@ export function BoardSection({
                 clientId={clientId}
                 internalUsers={internalUsers}
                 onCreate={onTaskCreate}
+                hiddenCols={hiddenCols}
               />
             </div>
           </div>

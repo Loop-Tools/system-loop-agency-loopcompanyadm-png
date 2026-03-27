@@ -5,10 +5,10 @@ import {
   DragStartEvent, DragEndEvent,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
-import { Plus, Loader2 } from "lucide-react";
+import { Plus, Loader2, Settings2 } from "lucide-react";
 import { BoardSection } from "./BoardSection";
 import { BoardFooter } from "./BoardFooter";
-import { GROUP_COLORS, COLOR, DEFAULT_GROUP_NAMES } from "../constants";
+import { GROUP_COLORS, COLOR, DEFAULT_GROUP_NAMES, COLUMN_DEFS } from "../constants";
 import type { Task, TaskGroup, Person } from "../types";
 
 interface BoardViewProps {
@@ -40,6 +40,20 @@ export function BoardView({
   const [addingGroup, setAddingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [savingGroup, setSavingGroup] = useState(false);
+  const [showColConfig, setShowColConfig] = useState(false);
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try { const s = localStorage.getItem("loop-hidden-cols"); return s ? new Set(JSON.parse(s)) : new Set(); } catch { return new Set(); }
+  });
+
+  function toggleColumn(key: string) {
+    setHiddenCols(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      localStorage.setItem("loop-hidden-cols", JSON.stringify(Array.from(next)));
+      return next;
+    });
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -194,6 +208,34 @@ export function BoardView({
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <SortableContext items={sortedGroups.map(g => `group-${g.id}`)} strategy={verticalListSortingStrategy}>
         <div>
+          {/* Column config */}
+          <div className="flex justify-end mb-2 relative">
+            <button onClick={() => setShowColConfig(v => !v)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-100 transition-colors"
+              style={{ color: COLOR.secondaryText, border: `1px solid ${COLOR.border}` }}>
+              <Settings2 className="w-3.5 h-3.5" /> Configurar colunas
+            </button>
+            {showColConfig && (
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setShowColConfig(false)} />
+                <div className="absolute right-0 top-full mt-1 z-30 bg-white rounded-xl border shadow-lg p-3 min-w-[200px]" style={{ borderColor: COLOR.border }}>
+                  <p className="text-xs font-semibold mb-2" style={{ color: COLOR.primaryText }}>Colunas visíveis</p>
+                  <div className="space-y-1.5">
+                    {COLUMN_DEFS.filter(c => c.hideable).map(col => (
+                      <label key={col.key} className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 px-2 py-1 rounded">
+                        <input type="checkbox" checked={!hiddenCols.has(col.key)} onChange={() => toggleColumn(col.key)}
+                          className="rounded border-slate-300" style={{ accentColor: "#e67efa" }} />
+                        <span className="text-sm" style={{ color: COLOR.primaryText }}>
+                          {col.header === "💬" ? "Comentários" : col.header}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
           {sortedGroups.length === 0 ? (
             <div className="text-center py-12">
               <p className="mb-4" style={{ fontSize: 14, color: COLOR.secondaryText }}>Nenhum grupo ainda.</p>
@@ -225,6 +267,7 @@ export function BoardView({
                 onGroupUpdate={g => onGroupsChange(groups.map(x => x.id === g.id ? g : x))}
                 onGroupDelete={id => onGroupsChange(groups.filter(g => g.id !== id))}
                 onUpload={onUpload}
+                hiddenCols={hiddenCols}
               />
             ))
           )}

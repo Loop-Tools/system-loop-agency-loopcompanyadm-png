@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Loader2, Trash2, Plus, Paperclip, Link2, ExternalLink } from "lucide-react";
+import { X, Loader2, Trash2, Plus, Paperclip, Link2, ExternalLink, Calendar as CalendarIcon } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusPill } from "./ui/StatusPill";
@@ -436,6 +436,26 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                   </div>
                 )}
               </div>
+
+              {/* Google Calendar */}
+              {draft.endDate && (
+                <div>
+                  <a
+                    href={(() => {
+                      const start = draft.startDate ? new Date(draft.startDate) : new Date(draft.endDate!);
+                      const end = new Date(draft.endDate!);
+                      const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+                      return `https://calendar.google.com/calendar/event?action=TEMPLATE&text=${encodeURIComponent(draft.title)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(draft.notes || "Tarefa do Loop Tools")}&location=Loop Tools`;
+                    })()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 border rounded-lg p-3 hover:bg-slate-50 transition-colors w-full"
+                    style={{ borderColor: COLOR.border, color: COLOR.secondaryText, fontSize: 14 }}>
+                    <CalendarIcon className="w-4 h-4" />
+                    <span>Adicionar ao Google Agenda</span>
+                  </a>
+                </div>
+              )}
             </div>
           )}
 
