@@ -44,16 +44,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.role = user.role;
         token.avatar = user.avatar;
       }
-      // Re-fetch avatar on session update
-      if (trigger === "update" && token.id) {
+      // Re-fetch role and profile from DB to reflect admin changes in real-time
+      if (token.id) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.id as string },
-          select: { name: true, email: true, avatar: true },
+          select: { name: true, email: true, avatar: true, role: true },
         });
         if (dbUser) {
           token.name = dbUser.name;
           token.email = dbUser.email;
           token.avatar = dbUser.avatar;
+          token.role = dbUser.role;
         }
       }
       return token;
