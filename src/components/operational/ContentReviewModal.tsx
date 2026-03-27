@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Loader2, Check, RotateCcw } from "lucide-react";
+import { X, Loader2, Check, RotateCcw, CalendarClock, Calendar } from "lucide-react";
 import MediaPreview from "@/components/MediaPreview";
 import type { MediaFile } from "@/components/MediaPreview";
 import { COLOR } from "./constants";
@@ -9,7 +9,7 @@ interface FullContent {
   id: string;
   title: string;
   status: string;
-  date: string;
+  date: string | null;
   networks: string;
   type: string | null;
   pillar: string | null;
@@ -40,6 +40,7 @@ const STATUS_INFO: Record<string, { label: string; bg: string; text: string }> =
   SCHEDULED:             { label: "Programado",                bg: "#DBEAFE", text: "#1E40AF" },
   PUBLISHED:             { label: "Publicado",                 bg: "#EDE9FE", text: "#5B21B6" },
   REJECTED:              { label: "Reprovado",                 bg: "#FEE2E2", text: "#991B1B" },
+  AWAITING_DATE:         { label: "Definir data",              bg: "#FEF3C7", text: "#92400E" },
 };
 
 export function ContentReviewModal({ contentId, onClose, onStatusChange }: ContentReviewModalProps) {
@@ -48,6 +49,9 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
   const [rejecting, setRejecting] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [setDateMode, setSetDateMode] = useState(false);
+  const [dateVal, setDateVal] = useState("");
+  const [timeVal, setTimeVal] = useState("");
 
   useEffect(() => {
     fetch(`/api/content/${contentId}`)
@@ -71,9 +75,30 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
         body: JSON.stringify({ action: "approve" }),
       });
       if (res.ok) {
-        setContent(c => c ? { ...c, status: "CLIENT_REVIEW" } : c);
-        onStatusChange("CLIENT_REVIEW");
+        const data = await res.json();
+        const newStatus = data.status || "CLIENT_REVIEW";
+        setContent(c => c ? { ...c, status: newStatus } : c);
+        onStatusChange(newStatus);
         setRejecting(false);
+      }
+    } finally { setSubmitting(false); }
+  }
+
+  async function handleSetDateAndSend() {
+    if (!dateVal || submitting) return;
+    setSubmitting(true);
+    try {
+      const scheduledAt = dateVal && timeVal
+        ? new Date(`${dateVal}T${timeVal}:00`).toISOString() : undefined;
+      const res = await fetch(`/api/content/${contentId}/set-date`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: new Date(`${dateVal}T00:00:00`).toISOString(), scheduledAt }),
+      });
+      if (res.ok) {
+        setContent(c => c ? { ...c, status: "CLIENT_REVIEW", date: dateVal } : c);
+        onStatusChange("CLIENT_REVIEW");
+        setSetDateMode(false);
       }
     } finally { setSubmitting(false); }
   }
@@ -293,8 +318,48 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
                 </div>
               )}
 
+              {/* AWAITING_DATE: define date panel */}
+              {content.status === "AWAITING_DATE" && (
+                <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid rgba(230,127,250,0.3)" }}>
+                  <div className="px-4 py-3" style={{ background: "linear-gradient(135deg, #1a0d2c 0%, #2d1650 100%)" }}>
+                    <div className="flex items-center gap-2">
+                      <CalendarClock className="w-4 h-4" style={{ color: "#e67efa" }} />
+                      <div>
+                        <h3 className="font-bold text-xs text-white">Agendar publicação</h3>
+                        <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.5)" }}>Aprovado internamente</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-4 bg-white space-y-3">
+                    <p className="text-xs leading-relaxed" style={{ color: COLOR.secondaryText }}>
+                      Defina a data para enviar ao cliente.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-semibold mb-1" style={{ color: COLOR.primaryText }}>Data *</label>
+                        <input type="date" value={dateVal} onChange={e => setDateVal(e.target.value)}
+                          className="w-full border rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+                          style={{ borderColor: COLOR.border }} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold mb-1" style={{ color: COLOR.primaryText }}>Horário</label>
+                        <input type="time" value={timeVal} onChange={e => setTimeVal(e.target.value)}
+                          className="w-full border rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+                          style={{ borderColor: COLOR.border }} />
+                      </div>
+                    </div>
+                    <button onClick={handleSetDateAndSend} disabled={submitting || !dateVal}
+                      className="w-full flex items-center justify-center gap-2 font-bold py-2.5 rounded-xl text-sm disabled:opacity-50 transition-all"
+                      style={{ background: "linear-gradient(135deg, #e67efa 0%, #b870fc 100%)", color: "#1a0d2c", boxShadow: "0 4px 14px rgba(230,127,250,0.35)" }}>
+                      <Calendar className="w-3.5 h-3.5" />
+                      {submitting ? "Enviando..." : "Definir e enviar ao cliente"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Status info for non-reviewable states */}
-              {!canReview && statusInfo && (
+              {!canReview && content.status !== "AWAITING_DATE" && statusInfo && (
                 <div className="rounded-xl p-4" style={{ background: statusInfo.bg }}>
                   <p className="font-semibold text-sm" style={{ color: statusInfo.text }}>{statusInfo.label}</p>
                   {content.status === "CLIENT_REVIEW" && (

@@ -18,6 +18,7 @@ const CONTENT_STATUS: Record<string, { label: string; bg: string; text: string }
   SCHEDULED:             { label: "Programado",          bg: "#DBEAFE", text: "#1E40AF" },
   PUBLISHED:             { label: "Publicado",           bg: "#EDE9FE", text: "#5B21B6" },
   REJECTED:              { label: "Reprovado",           bg: "#FEE2E2", text: "#991B1B" },
+  AWAITING_DATE:         { label: "Definir data",        bg: "#FEF3C7", text: "#92400E" },
 };
 
 interface LinkedContentCellProps {
