@@ -669,29 +669,39 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
 
           {/* AWAITING_DATE: approved internally but no date */}
           {isAdmin && status === "AWAITING_DATE" && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-              <div className="flex items-center gap-2 mb-2">
-                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                <h3 className="font-semibold text-amber-800 text-sm">Definir data de publicação</h3>
-              </div>
-              <p className="text-xs text-amber-700 mb-4">
-                Este conteúdo foi aprovado internamente mas precisa de uma data de publicação antes de ser enviado ao cliente.
-              </p>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-amber-800 mb-1">Data *</label>
-                  <input type="date" value={awaitingDateDate} onChange={(e) => setAwaitingDateDate(e.target.value)}
-                    className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid rgba(230,127,250,0.3)" }}>
+              <div className="px-5 py-4" style={{ background: "linear-gradient(135deg, #1a0d2c 0%, #2d1650 100%)" }}>
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: "rgba(230,127,250,0.2)" }}>
+                    <CalendarClock className="w-4 h-4" style={{ color: "#e67efa" }} />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-white">Agendar publicação</h3>
+                    <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.5)" }}>Aprovado internamente</p>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-amber-800 mb-1">Horário</label>
-                  <input type="time" value={awaitingDateTime} onChange={(e) => setAwaitingDateTime(e.target.value)}
-                    className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                <p className="text-xs mt-2 leading-relaxed" style={{ color: "rgba(255,255,255,0.65)" }}>
+                  Este conteúdo precisa de uma data de publicação antes de ser enviado ao cliente para aprovação.
+                </p>
+              </div>
+              <div className="p-5 bg-white space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1a0d2c] mb-1.5">Data *</label>
+                    <input type="date" value={awaitingDateDate} onChange={(e) => setAwaitingDateDate(e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#e67efa] transition-shadow" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1a0d2c] mb-1.5">Horário</label>
+                    <input type="time" value={awaitingDateTime} onChange={(e) => setAwaitingDateTime(e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#e67efa] transition-shadow" />
+                  </div>
                 </div>
                 <button onClick={handleSetDateAndSend} disabled={settingDate || !awaitingDateDate}
-                  className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-white bg-amber-500 hover:bg-amber-600 transition-colors disabled:opacity-50">
+                  className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
+                  style={{ background: "linear-gradient(135deg, #e67efa 0%, #b870fc 100%)", color: "#1a0d2c", boxShadow: "0 4px 14px rgba(230,127,250,0.35)" }}>
                   <Calendar className="w-4 h-4" />
-                  {settingDate ? "Enviando..." : "Definir data e enviar ao cliente"}
+                  {settingDate ? "Enviando ao cliente..." : "Definir data e enviar ao cliente"}
                 </button>
               </div>
             </div>
@@ -966,54 +976,73 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
 
       {/* No-date approval warning modal */}
       {showNoDateModal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <div className="flex items-center gap-2 mb-3">
-              <AlertCircle className="w-5 h-5 text-amber-500" />
-              <h2 className="font-bold text-[#1a0d2c] text-lg">Sem data de publicação</h2>
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" style={{ backdropFilter: "blur(4px)" }}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            {/* Header */}
+            <div className="px-6 py-5" style={{ background: "linear-gradient(135deg, #1a0d2c 0%, #2d1650 100%)" }}>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: "rgba(230,127,250,0.2)" }}>
+                  <CalendarClock className="w-5 h-5" style={{ color: "#e67efa" }} />
+                </div>
+                <div>
+                  <h2 className="font-bold text-white text-base">Sem data de publicação</h2>
+                  <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>Aprovação interna</p>
+                </div>
+              </div>
             </div>
+
+            <div className="p-6">
             {!inlineSetDate ? (
               <>
-                <p className="text-slate-500 text-sm mb-6">
-                  Este conteúdo não tem data de publicação definida. Será marcado como &quot;Definir data&quot; e <strong>não será enviado ao cliente</strong> até definir a data. Deseja continuar?
+                <p className="text-slate-600 text-sm mb-2 leading-relaxed">
+                  Este conteúdo não tem data de publicação definida.
                 </p>
-                <div className="space-y-2">
-                  <button onClick={() => { setShowNoDateModal(false); handleAdminApproveForClient(); }}
-                    className="w-full font-semibold py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition-colors">
-                    Sim, aprovar sem data
-                  </button>
+                <div className="rounded-lg p-3 mb-5" style={{ background: "rgba(230,127,250,0.06)", border: "1px solid rgba(230,127,250,0.15)" }}>
+                  <p className="text-xs font-medium" style={{ color: "#1a0d2c" }}>
+                    O conteúdo será marcado como <span className="font-bold" style={{ color: "#e67efa" }}>&quot;Definir data&quot;</span> e <strong>não será enviado ao cliente</strong> até a data ser definida.
+                  </p>
+                </div>
+                <div className="space-y-2.5">
                   <button onClick={() => setInlineSetDate(true)}
-                    className="w-full font-semibold py-2.5 rounded-lg border border-slate-200 text-[#1a0d2c] hover:bg-slate-50 transition-colors">
+                    className="w-full font-bold py-3 rounded-xl text-sm transition-all hover:scale-[1.01] active:scale-[0.99]"
+                    style={{ background: "linear-gradient(135deg, #e67efa 0%, #b870fc 100%)", color: "#1a0d2c", boxShadow: "0 4px 14px rgba(230,127,250,0.35)" }}>
                     Definir data agora
                   </button>
+                  <button onClick={() => { setShowNoDateModal(false); handleAdminApproveForClient(); }}
+                    className="w-full font-semibold py-2.5 rounded-xl text-sm border transition-colors hover:bg-slate-50"
+                    style={{ borderColor: "rgba(0,0,0,0.1)", color: "#1a0d2c" }}>
+                    Aprovar sem data
+                  </button>
                   <button onClick={() => setShowNoDateModal(false)}
-                    className="w-full text-slate-500 text-sm py-2 hover:text-slate-700">Cancelar</button>
+                    className="w-full text-slate-400 text-xs py-1.5 hover:text-slate-600 transition-colors">Cancelar</button>
                 </div>
               </>
             ) : (
               <>
-                <div className="space-y-3 mb-4">
+                <div className="grid grid-cols-2 gap-3 mb-5">
                   <div>
-                    <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Data de publicação *</label>
+                    <label className="block text-xs font-semibold text-[#1a0d2c] mb-1.5">Data *</label>
                     <input type="date" value={inlineDateVal} onChange={(e) => setInlineDateVal(e.target.value)}
-                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] transition-shadow" />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Horário</label>
+                    <label className="block text-xs font-semibold text-[#1a0d2c] mb-1.5">Horário</label>
                     <input type="time" value={inlineTimeVal} onChange={(e) => setInlineTimeVal(e.target.value)}
-                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] transition-shadow" />
                   </div>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <button onClick={handleInlineSetDateAndApprove} disabled={loading || !inlineDateVal}
-                    className="w-full font-semibold py-2.5 rounded-lg text-white disabled:opacity-50" style={{ background: "#e67efa" }}>
-                    {loading ? "Enviando..." : "Definir data e enviar ao cliente"}
+                    className="w-full font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
+                    style={{ background: "linear-gradient(135deg, #e67efa 0%, #b870fc 100%)", color: "#1a0d2c", boxShadow: "0 4px 14px rgba(230,127,250,0.35)" }}>
+                    {loading ? "Enviando ao cliente..." : "Definir data e enviar ao cliente"}
                   </button>
                   <button onClick={() => { setInlineSetDate(false); setInlineDateVal(""); setInlineTimeVal(""); }}
-                    className="w-full text-slate-500 text-sm py-2 hover:text-slate-700">Voltar</button>
+                    className="w-full text-slate-400 text-xs py-1.5 hover:text-slate-600 transition-colors">Voltar</button>
                 </div>
               </>
             )}
+            </div>
           </div>
         </div>
       )}
