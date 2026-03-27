@@ -73,7 +73,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json(updated);
     }
 
-    // reject → back to collaborator via admin (status = CLIENT_REJECTED)
+    // reject → status = CLIENT_REJECTED
     const urgency = calcUrgency(content.scheduledAt);
     const deadline = calcDeadline(content.scheduledAt);
 
@@ -82,12 +82,17 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       data: { status: "CLIENT_REJECTED", adminFeedback: reason || null },
     });
 
-    // FIX 9: Notify admin + collaborator with urgency — awaited (not fire-and-forget)
+    // Update linked task status to IN_REVIEW
+    try {
+      await prisma.task.updateMany({
+        where: { contentId: content.id },
+        data: { status: "IN_REVIEW" },
+      });
+    } catch (e) { console.error("update task status error:", e); }
+
+    // Notify admins (app notification)
     try {
       const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true, email: true } });
-      const recipients = [...admins];
-      if (content.collaborator) recipients.push(content.collaborator);
-
       await notifyClientRejectionUrgent({
         contentId: content.id,
         contentTitle: content.title,
@@ -96,9 +101,34 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         urgency,
         deadline,
         scheduledAt: content.scheduledAt,
-        recipients,
+        recipients: admins,
       });
-    } catch (e) { console.error("notify client rejection error:", e); }
+    } catch (e) { console.error("notify admin rejection error:", e); }
+
+    // Notify collaborator (app + email) — the responsible person for the task
+    if (content.collaborator) {
+      try {
+        // App notification
+        await prisma.notification.create({
+          data: {
+            userId: content.collaborator.id,
+            type: "REJECTION",
+            title: `Conteúdo reprovado pelo cliente`,
+            message: `${content.user.name} reprovou "${content.title}". Motivo: ${reason || "Não informado"}`,
+            contentId: content.id,
+          },
+        });
+
+        // Email to collaborator
+        const { sendCollaboratorRejectionEmail } = await import("@/lib/email");
+        await sendCollaboratorRejectionEmail({
+          contentTitle: content.title,
+          contentId: content.id,
+          feedback: `Reprovado pelo cliente ${content.user.name}. Motivo: ${reason || "Não informado"}`,
+          collaboratorEmail: content.collaborator.email,
+        });
+      } catch (e) { console.error("notify collaborator rejection error:", e); }
+    }
 
     return NextResponse.json({ ...updated, urgency, deadline });
   } catch (e) {
