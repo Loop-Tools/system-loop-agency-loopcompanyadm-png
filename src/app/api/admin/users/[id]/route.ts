@@ -12,11 +12,20 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 
   const body = await req.json();
-  const { name, email, newPassword } = body;
+  const { name, email, newPassword, role: newRole } = body;
 
-  // DIRECTOR cannot change passwords — internal settings are ADMIN-only
+  // DIRECTOR cannot change passwords or roles — internal settings are ADMIN-only
   if (newPassword && !isAdminOnly(role)) {
     return NextResponse.json({ error: "Apenas o Admin pode alterar passwords" }, { status: 403 });
+  }
+
+  if (newRole && !isAdminOnly(role)) {
+    return NextResponse.json({ error: "Apenas o Admin pode alterar funções" }, { status: 403 });
+  }
+
+  const validRoles = ["ADMIN", "DIRECTOR", "COLLABORATOR", "CLIENT"];
+  if (newRole && !validRoles.includes(newRole)) {
+    return NextResponse.json({ error: "Função inválida" }, { status: 400 });
   }
 
   const user = await prisma.user.findUnique({ where: { id: params.id } });
@@ -33,6 +42,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       ...(name && { name }),
       ...(email && { email }),
       ...(newPassword && isAdminOnly(role) && { password: await bcrypt.hash(newPassword, 10) }),
+      ...(newRole && isAdminOnly(role) && { role: newRole }),
     },
     select: { id: true, name: true, email: true, role: true, createdAt: true, _count: { select: { contents: true } } },
   });

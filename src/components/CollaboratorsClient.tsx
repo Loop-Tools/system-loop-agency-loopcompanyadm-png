@@ -100,10 +100,12 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
     if (!editTarget) return;
     setEditLoading(true); setEditError("");
     try {
+      const payload: Record<string, string> = { name: editForm.name, email: editForm.email };
+      if (editForm.role !== editTarget.role) payload.role = editForm.role;
       const res = await fetch(`/api/admin/users/${editTarget.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editForm.name, email: editForm.email }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -314,6 +316,17 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
                 required type="email" value={editForm.email} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="Email" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
               />
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Função</label>
+                <select
+                  value={editForm.role} onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] bg-white text-[#1a0d2c]"
+                >
+                  <option value="COLLABORATOR">Colaborador</option>
+                  <option value="DIRECTOR">Diretor</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+              </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setEditTarget(null)}
                   className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
