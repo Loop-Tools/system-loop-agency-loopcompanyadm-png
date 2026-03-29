@@ -361,6 +361,11 @@ export default function OperationalView({ client, internalUsers }: Props) {
         </div>
       )}
 
+      {/* Client name header */}
+      <div className="px-4 sm:px-6 pt-4 pb-2">
+        <h1 className="text-xl font-bold" style={{ color: COLOR.primaryText }}>{client.name}</h1>
+      </div>
+
       {/* Toolbar */}
       <div className="sticky top-0 z-20 bg-white border-b" style={{ borderColor: COLOR.border }}>
         <BoardToolbar
