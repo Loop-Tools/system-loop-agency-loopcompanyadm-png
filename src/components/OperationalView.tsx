@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, useEffect, useMemo, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Figtree } from "next/font/google";
 import { Loader2, X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown } from "lucide-react";
 import { PersonCell } from "./operational/ui/PersonCell";
@@ -65,9 +66,93 @@ const figtree = Figtree({
   variable: "--font-figtree",
 });
 
+interface ClientOption {
+  id: string;
+  name: string;
+  email: string;
+}
+
 interface Props {
   client: Person & { email: string };
   internalUsers: Person[];
+  allClients?: ClientOption[];
+}
+
+function ClientSwitcher({ current, allClients, onSwitch }: { current: Person; allClients: ClientOption[]; onSwitch: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  const filtered = allClients.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div ref={ref} className="relative px-4 sm:px-6 pt-4 pb-2">
+      <button
+        onClick={() => { setOpen(v => !v); setSearch(""); }}
+        className="flex items-center gap-2 group"
+      >
+        <h1 className="text-xl font-bold" style={{ color: COLOR.primaryText }}>{current.name}</h1>
+        <ChevronDown
+          className="w-4 h-4 transition-transform"
+          style={{ color: COLOR.secondaryText, transform: open ? "rotate(180deg)" : undefined }}
+        />
+      </button>
+
+      {open && (
+        <div
+          className="absolute left-4 sm:left-6 top-full mt-1 bg-white rounded-xl border shadow-xl z-50 w-72 overflow-hidden"
+          style={{ borderColor: COLOR.border }}
+        >
+          <div className="p-2 border-b" style={{ borderColor: COLOR.border }}>
+            <input
+              autoFocus
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Pesquisar cliente..."
+              className="w-full px-3 py-2 text-sm rounded-lg border focus:outline-none focus:ring-2"
+              style={{ borderColor: COLOR.border, fontSize: 13 }}
+            />
+          </div>
+          <div className="max-h-64 overflow-y-auto py-1">
+            {filtered.length === 0 ? (
+              <p className="px-3 py-2 text-sm" style={{ color: COLOR.secondaryText }}>Nenhum cliente encontrado</p>
+            ) : (
+              filtered.map(c => (
+                <button
+                  key={c.id}
+                  onClick={() => { onSwitch(c.id); setOpen(false); }}
+                  className="w-full flex items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-slate-50"
+                  style={{ background: c.id === current.id ? COLOR.rowSelected : undefined }}
+                >
+                  <div
+                    className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold text-white"
+                    style={{ background: c.id === current.id ? COLOR.blue : "#94a3b8" }}
+                  >
+                    {c.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate" style={{ color: COLOR.primaryText }}>{c.name}</p>
+                  </div>
+                  {c.id === current.id && (
+                    <span className="ml-auto text-xs font-medium" style={{ color: COLOR.blue }}>Atual</span>
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const EMPTY_FILTERS: BoardFilters = {
@@ -79,7 +164,8 @@ const EMPTY_FILTERS: BoardFilters = {
   dateTo: null,
 };
 
-export default function OperationalView({ client, internalUsers }: Props) {
+export default function OperationalView({ client, internalUsers, allClients = [] }: Props) {
+  const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [groups, setGroups] = useState<TaskGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -361,10 +447,8 @@ export default function OperationalView({ client, internalUsers }: Props) {
         </div>
       )}
 
-      {/* Client name header */}
-      <div className="px-4 sm:px-6 pt-4 pb-2">
-        <h1 className="text-xl font-bold" style={{ color: COLOR.primaryText }}>{client.name}</h1>
-      </div>
+      {/* Client name header with switcher */}
+      <ClientSwitcher current={client} allClients={allClients} onSwitch={(id) => router.push(`/dashboard/operational?clientId=${id}`)} />
 
       {/* Toolbar */}
       <div className="sticky top-0 z-20 bg-white border-b" style={{ borderColor: COLOR.border }}>

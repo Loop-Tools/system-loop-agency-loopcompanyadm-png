@@ -24,13 +24,11 @@ export default async function OperationalPage({ searchParams }: { searchParams: 
           select: { id: true, name: true, email: true, avatar: true },
         })
       : Promise.resolve(null),
-    !clientId
-      ? prisma.user.findMany({
-          where: { role: "CLIENT" },
-          select: { id: true, name: true, email: true },
-          orderBy: { name: "asc" },
-        })
-      : Promise.resolve([]),
+    prisma.user.findMany({
+      where: { role: "CLIENT" },
+      select: { id: true, name: true, email: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   if (!client) {
@@ -38,6 +36,6 @@ export default async function OperationalPage({ searchParams }: { searchParams: 
   }
 
   return (
-    <OperationalView client={client as any} internalUsers={internalUsers as any} />
+    <OperationalView client={client as any} internalUsers={internalUsers as any} allClients={allClients as any} />
   );
 }
