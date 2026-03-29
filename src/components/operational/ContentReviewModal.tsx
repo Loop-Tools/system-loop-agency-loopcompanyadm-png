@@ -93,7 +93,7 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
       const res = await fetch(`/api/content/${contentId}/set-date`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: new Date(`${dateVal}T00:00:00`).toISOString(), scheduledAt }),
+        body: JSON.stringify({ date: `${dateVal}T12:00:00.000Z`, scheduledAt }),
       });
       if (res.ok) {
         setContent(c => c ? { ...c, status: "CLIENT_REVIEW", date: dateVal } : c);

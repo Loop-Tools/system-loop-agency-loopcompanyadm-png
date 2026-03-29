@@ -103,7 +103,7 @@ export function CalendarView({ tasks, onTaskClick }: CalendarViewProps) {
   function getTasksForDay(day: Date) {
     return tasks.filter(t => {
       if (!t.endDate) return false;
-      try { return isSameDay(parseISO(t.endDate), day); } catch { return false; }
+      try { return isSameDay(parseISO(t.endDate.split("T")[0]), day); } catch { return false; }
     });
   }
 

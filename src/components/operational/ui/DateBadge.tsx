@@ -57,9 +57,10 @@ export function DateBadge({ value, onChange, taskStatus, readonly = false, minDa
     };
   }, [open]);
 
-  const isOverdue = value && !isDone && isPast(parseISO(value)) && !isToday(parseISO(value));
+  const dateOnly = value ? value.split("T")[0] : null;
+  const isOverdue = dateOnly && !isDone && isPast(parseISO(dateOnly)) && !isToday(parseISO(dateOnly));
   const color = isOverdue ? "#E2445C" : COLOR.primaryText;
-  const display = value ? format(parseISO(value), "d MMM", { locale: ptBR }) : null;
+  const display = dateOnly ? format(parseISO(dateOnly), "d MMM", { locale: ptBR }) : null;
 
   return (
     <div className="relative flex items-center justify-center w-full h-full">

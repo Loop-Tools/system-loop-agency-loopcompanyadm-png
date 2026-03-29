@@ -44,8 +44,8 @@ export function TimelineView({ tasks, groups, onTaskClick }: TimelineViewProps) 
 
   function getBarStyle(task: Task) {
     if (!task.startDate && !task.endDate) return null;
-    const start = task.startDate ? parseISO(task.startDate) : parseISO(task.endDate!);
-    const end = task.endDate ? parseISO(task.endDate) : start;
+    const start = task.startDate ? parseISO(task.startDate.split("T")[0]) : parseISO(task.endDate!.split("T")[0]);
+    const end = task.endDate ? parseISO(task.endDate.split("T")[0]) : start;
     const rangeStart = days[0];
     const rangeEnd = days[days.length - 1];
 
