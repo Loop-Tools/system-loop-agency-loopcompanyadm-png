@@ -1,18 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Bell, CheckCheck, XCircle, RefreshCw, Clock, AtSign, ChevronDown } from "lucide-react";
+import {
+  Bell, CheckCheck, XCircle, RefreshCw, Clock, AtSign, ChevronDown,
+  MessageCircle, Send, Loader2, ExternalLink, X,
+} from "lucide-react";
 
 interface Notification {
   id: string; type: string; title: string; message: string;
   read: boolean; createdAt: string;
   content: { id: string; title: string } | null;
+  task: { id: string; title: string; clientId: string } | null;
   taskId?: string | null;
   clientId?: string | null;
 }
 interface Props { notifications: Notification[]; filter?: "all" | "mentions"; }
+
+interface MentionUser { id: string; name: string; email: string; }
 
 const TYPE_ICON: Record<string, React.ReactNode> = {
   REJECTION:     <XCircle className="w-5 h-5 text-red-500" />,
@@ -28,6 +34,16 @@ export default function NotificationsClient({ notifications: initial, filter: in
   const [marking, setMarking] = useState(false);
   const [filter, setFilter] = useState<"all" | "mentions">(initialFilter);
   const [showRead, setShowRead] = useState(false);
+  const [replyOpen, setReplyOpen] = useState<string | null>(null);
+  const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
+
+  // Load mentionable users for reply input
+  useEffect(() => {
+    fetch("/api/users/mentionable")
+      .then(r => r.json())
+      .then(data => { if (Array.isArray(data)) setMentionUsers(data); })
+      .catch(() => {});
+  }, []);
 
   const filtered = filter === "mentions"
     ? notifications.filter(n => n.type === "MENTION")
@@ -48,55 +64,114 @@ export default function NotificationsClient({ notifications: initial, filter: in
     setMarking(false);
   }
 
-  function getLink(n: Notification) {
+  function getTaskLink(n: Notification) {
+    if (n.task) {
+      return `/dashboard/operational?clientId=${n.task.clientId}&taskId=${n.task.id}`;
+    }
     if (n.taskId) {
-      if (n.clientId) return `/dashboard/operational?clientId=${n.clientId}`;
+      if (n.clientId) return `/dashboard/operational?clientId=${n.clientId}&taskId=${n.taskId}`;
       return `/dashboard/operational`;
     }
+    return null;
+  }
+
+  function getContentLink(n: Notification) {
     if (n.content) return `/dashboard/content/${n.content.id}`;
     return null;
   }
 
   function NotifCard({ n }: { n: Notification }) {
-    const link = getLink(n);
+    const taskLink = getTaskLink(n);
+    const contentLink = getContentLink(n);
+    const isMention = n.type === "MENTION";
+    const isReplyOpen = replyOpen === n.id;
+    const hasTask = !!n.task || !!n.taskId;
+    const hasContent = !!n.content && !n.taskId;
+
     return (
       <div
-        className={`rounded-xl border p-4 transition-colors cursor-pointer ${n.read ? "bg-white border-slate-100" : "bg-[#fdf6ff] border-[#e67efa]/30"}`}
-        onClick={() => !n.read && markRead(n.id)}
+        className={`rounded-xl border transition-colors ${n.read ? "bg-white border-slate-100" : "bg-[#fdf6ff] border-[#e67efa]/30"}`}
       >
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex-shrink-0">
-            {TYPE_ICON[n.type] || <Bell className="w-5 h-5 text-slate-400" />}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-2">
-              <p className={`text-sm font-semibold ${n.read ? "text-slate-600" : "text-slate-800"}`}>{n.title}</p>
-              {!n.read && <span className="w-2 h-2 rounded-full bg-[#e67efa] flex-shrink-0 mt-1.5" />}
+        {/* Main notification content */}
+        <div
+          className="p-4 cursor-pointer"
+          onClick={() => !n.read && markRead(n.id)}
+        >
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex-shrink-0">
+              {TYPE_ICON[n.type] || <Bell className="w-5 h-5 text-slate-400" />}
             </div>
-            <p className="text-sm text-slate-500 mt-0.5">{n.message}</p>
-            <div className="flex items-center gap-3 mt-2">
-              <span className="text-xs text-slate-400">
-                {format(new Date(n.createdAt), "dd 'de' MMM 'às' HH:mm", { locale: ptBR })}
-              </span>
-              {link && (
-                <Link href={link}
-                  className="text-xs font-medium hover:opacity-75 transition-opacity"
-                  style={{ color: "#e67efa" }}
-                  onClick={e => e.stopPropagation()}>
-                  Ver →
-                </Link>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-start justify-between gap-2">
+                <p className={`text-sm font-semibold ${n.read ? "text-slate-600" : "text-slate-800"}`}>{n.title}</p>
+                {!n.read && <span className="w-2 h-2 rounded-full bg-[#e67efa] flex-shrink-0 mt-1.5" />}
+              </div>
+              <p className="text-sm text-slate-500 mt-0.5">{n.message}</p>
+
+              {/* Context label: task or content name */}
+              {n.task && (
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium truncate max-w-[250px]">
+                    📋 {n.task.title}
+                  </span>
+                </div>
               )}
-              {n.content && !n.taskId && (
-                <Link href={`/dashboard/content/${n.content.id}`}
-                  className="text-xs font-medium hover:opacity-75 transition-opacity"
-                  style={{ color: "#e67efa" }}
-                  onClick={e => e.stopPropagation()}>
-                  Ver conteúdo →
-                </Link>
-              )}
+
+              {/* Timestamp + action buttons */}
+              <div className="flex items-center gap-2 mt-2.5 flex-wrap">
+                <span className="text-xs text-slate-400">
+                  {format(new Date(n.createdAt), "dd 'de' MMM 'às' HH:mm", { locale: ptBR })}
+                </span>
+
+                {/* Go to task button */}
+                {taskLink && (
+                  <Link
+                    href={taskLink}
+                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all hover:opacity-80"
+                    style={{ background: "#1a0d2c", color: "#e67efa" }}
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Ver tarefa
+                  </Link>
+                )}
+
+                {/* Go to content button */}
+                {hasContent && contentLink && (
+                  <Link
+                    href={contentLink}
+                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all hover:opacity-80"
+                    style={{ background: "#1a0d2c", color: "#e67efa" }}
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Ver conteúdo
+                  </Link>
+                )}
+
+                {/* Reply button for mentions */}
+                {isMention && (hasTask || hasContent) && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setReplyOpen(isReplyOpen ? null : n.id); }}
+                    className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all ${isReplyOpen ? "bg-[#e67efa]/20 text-[#1a0d2c]" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                  >
+                    <MessageCircle className="w-3 h-3" />
+                    Responder
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
+
+        {/* Inline reply section */}
+        {isReplyOpen && (
+          <ReplyBox
+            notification={n}
+            mentionUsers={mentionUsers}
+            onClose={() => setReplyOpen(null)}
+          />
+        )}
       </div>
     );
   }
@@ -163,6 +238,230 @@ export default function NotificationsClient({ notifications: initial, filter: in
           </p>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ─── Inline Reply Box ─── */
+
+interface ReplyComment {
+  id: string;
+  text: string;
+  createdAt: string;
+  user: { id: string; name: string };
+}
+
+function ReplyBox({
+  notification,
+  mentionUsers,
+  onClose,
+}: {
+  notification: Notification;
+  mentionUsers: MentionUser[];
+  onClose: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [recentComments, setRecentComments] = useState<ReplyComment[]>([]);
+  const [loadingComments, setLoadingComments] = useState(true);
+
+  // Mention state
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionDropdown, setMentionDropdown] = useState<MentionUser[]>([]);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const isTask = !!notification.task || !!notification.taskId;
+  const targetId = notification.task?.id || notification.taskId || notification.content?.id;
+
+  // Load recent comments for context
+  useEffect(() => {
+    if (!targetId) return;
+    const endpoint = isTask
+      ? `/api/tasks/${targetId}/comment`
+      : `/api/content/${targetId}/comment`;
+
+    fetch(endpoint)
+      .then(r => r.ok ? r.json() : [])
+      .then(data => setRecentComments(Array.isArray(data) ? data.slice(-5) : []))
+      .catch(() => {})
+      .finally(() => setLoadingComments(false));
+  }, [targetId, isTask]);
+
+  function detectMention(val: string, cursor: number) {
+    const before = val.slice(0, cursor);
+    const match = before.match(/@([\w\u00C0-\u024F]*)$/);
+    if (match) {
+      const query = match[1].toLowerCase();
+      setMentionQuery(query);
+      const filtered = mentionUsers.filter(u =>
+        u.name.toLowerCase().includes(query) || u.email.toLowerCase().includes(query)
+      ).slice(0, 5);
+      setMentionDropdown(filtered);
+      setMentionIndex(0);
+    } else {
+      setMentionQuery(null);
+      setMentionDropdown([]);
+    }
+  }
+
+  function insertMention(user: MentionUser) {
+    if (!textareaRef.current) return;
+    const cursor = textareaRef.current.selectionStart ?? text.length;
+    const before = text.slice(0, cursor);
+    const replaced = before.replace(/@([\w\u00C0-\u024F]*)$/, `@${user.name} `);
+    const after = text.slice(cursor);
+    setText(replaced + after);
+    setMentionQuery(null);
+    setMentionDropdown([]);
+    setTimeout(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        const pos = replaced.length;
+        textareaRef.current.setSelectionRange(pos, pos);
+      }
+    }, 0);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (mentionDropdown.length > 0) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setMentionIndex(i => Math.min(i + 1, mentionDropdown.length - 1)); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); setMentionIndex(i => Math.max(i - 1, 0)); return; }
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); insertMention(mentionDropdown[mentionIndex]); return; }
+      if (e.key === "Escape") { setMentionDropdown([]); setMentionQuery(null); return; }
+    }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
+  }
+
+  async function handleSend() {
+    if (!text.trim() || !targetId) return;
+    setSending(true);
+    try {
+      const endpoint = isTask
+        ? `/api/tasks/${targetId}/comment`
+        : `/api/content/${targetId}/comment`;
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.trim() }),
+      });
+
+      if (res.ok) {
+        const comment = await res.json();
+        setRecentComments(prev => [...prev, comment]);
+        setText("");
+        setSent(true);
+        setTimeout(() => setSent(false), 3000);
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="border-t border-slate-100 bg-slate-50/50 rounded-b-xl">
+      {/* Recent comments (mini chat) */}
+      <div className="px-4 pt-3 max-h-[200px] overflow-y-auto">
+        {loadingComments ? (
+          <div className="flex items-center gap-2 py-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
+            <span className="text-xs text-slate-400">Carregando comentários...</span>
+          </div>
+        ) : recentComments.length > 0 ? (
+          <div className="space-y-2.5 mb-2">
+            {recentComments.map(c => (
+              <div key={c.id} className="flex items-start gap-2">
+                <div
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0"
+                  style={{ background: "#1a0d2c", color: "#e67efa" }}
+                >
+                  {c.user.name.charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xs font-semibold text-slate-700">{c.user.name}</span>
+                    <span className="text-[10px] text-slate-400">
+                      {format(new Date(c.createdAt), "dd/MM HH:mm", { locale: ptBR })}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5 break-words">{c.text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400 py-1 mb-2">Nenhum comentário anterior.</p>
+        )}
+      </div>
+
+      {/* Reply input */}
+      <div className="px-4 pb-3">
+        <div className="flex gap-2 items-end relative">
+          <div className="flex-1 relative">
+            <textarea
+              ref={textareaRef}
+              value={text}
+              onChange={(e) => { setText(e.target.value); detectMention(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
+              onKeyDown={handleKeyDown}
+              placeholder="Escrever resposta..."
+              rows={1}
+              disabled={sending}
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] resize-none bg-white"
+            />
+
+            {/* Mention dropdown */}
+            {mentionDropdown.length > 0 && (
+              <div className="absolute bottom-full left-0 mb-1 bg-white rounded-xl shadow-lg border border-slate-100 py-1 w-52 z-50">
+                <div className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wide">Mencionar</div>
+                {mentionDropdown.map((user, idx) => (
+                  <button key={user.id}
+                    onClick={() => insertMention(user)}
+                    className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors ${idx === mentionIndex ? "bg-[#fdf6ff] text-[#1a0d2c]" : "text-slate-600 hover:bg-slate-50"}`}
+                  >
+                    <div className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold flex-shrink-0"
+                      style={{ background: "#1a0d2c", color: "#e67efa" }}>
+                      {user.name.charAt(0).toUpperCase()}
+                    </div>
+                    <span className="font-medium truncate">{user.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={handleSend}
+            disabled={sending || !text.trim()}
+            className="p-2 rounded-lg text-white disabled:opacity-40 transition-opacity flex-shrink-0"
+            style={{ background: "#1a0d2c" }}
+          >
+            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+          </button>
+
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors flex-shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Sent confirmation */}
+        {sent && (
+          <p className="text-xs text-green-600 font-medium mt-1.5 flex items-center gap-1">
+            <CheckCheck className="w-3.5 h-3.5" /> Resposta enviada!
+          </p>
+        )}
+
+        {/* @ hint */}
+        {mentionUsers.length > 0 && !sent && (
+          <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-1">
+            <AtSign className="w-2.5 h-2.5" /> Digite @ para mencionar
+          </p>
+        )}
+      </div>
     </div>
   );
 }

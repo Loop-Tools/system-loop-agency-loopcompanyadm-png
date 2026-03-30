@@ -9,7 +9,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
   const notifications = await prisma.notification.findMany({
     where: { userId: session.user.id! },
-    include: { content: { select: { id: true, title: true } } },
+    include: {
+      content: { select: { id: true, title: true } },
+      task: { select: { id: true, title: true, clientId: true } },
+    },
     orderBy: [{ read: "asc" }, { createdAt: "desc" }],
     take: 100,
   });

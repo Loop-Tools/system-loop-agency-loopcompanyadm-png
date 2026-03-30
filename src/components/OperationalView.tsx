@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, useEffect, useMemo, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Figtree } from "next/font/google";
 import { Loader2, X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown } from "lucide-react";
 import { PersonCell } from "./operational/ui/PersonCell";
@@ -166,6 +166,7 @@ const EMPTY_FILTERS: BoardFilters = {
 
 export default function OperationalView({ client, internalUsers, allClients = [] }: Props) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [groups, setGroups] = useState<TaskGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -206,6 +207,15 @@ export default function OperationalView({ client, internalUsers, allClients = []
       if (Array.isArray(data)) setMentionUsers(data);
     }).catch(() => {});
   }, []);
+
+  // Auto-open task from URL param (e.g., from notification "Ver tarefa")
+  useEffect(() => {
+    const taskId = searchParams.get("taskId");
+    if (taskId && tasks.length > 0 && !selectedTask) {
+      const task = tasks.find(t => t.id === taskId);
+      if (task) setSelectedTask(task);
+    }
+  }, [tasks, searchParams, selectedTask]);
 
   // Apply filters
   const filteredTasks = useMemo(() => {
