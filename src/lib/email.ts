@@ -414,3 +414,42 @@ export async function sendRevisedEmail(params: {
     html,
   });
 }
+
+// ─── 4. Menção em comentário → notifica utilizador mencionado ────────────────
+
+export async function sendMentionEmail(params: {
+  recipientEmail: string;
+  recipientName: string;
+  mentionerName: string;
+  commentText: string;
+  taskTitle?: string;
+  contentTitle?: string;
+  link: string;
+}) {
+  if (!process.env.SMTP_HOST) return;
+
+  const context = params.taskTitle || params.contentTitle || "um comentário";
+
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">Você foi mencionado(a)</h2>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;">
+      Olá, <strong>${params.recipientName}</strong>! <strong>${params.mentionerName}</strong> mencionou você em <strong>${context}</strong>.
+    </p>
+
+    <div style="background:#faf5ff;border-left:4px solid #e67efa;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
+      <p style="margin:0 0 6px;font-size:13px;color:#7c3aed;font-weight:600;">COMENTÁRIO</p>
+      <p style="margin:0;font-size:15px;color:#1a0d2c;">${params.commentText.slice(0, 200)}${params.commentText.length > 200 ? "…" : ""}</p>
+    </div>
+
+    <a href="${params.link}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;text-decoration:none;">
+      Ver Comentário
+    </a>
+  `);
+
+  await createTransporter().sendMail({
+    from: FROM,
+    to: params.recipientEmail,
+    subject: `${params.mentionerName} mencionou-te em ${context}`,
+    html,
+  });
+}

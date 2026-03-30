@@ -7,11 +7,16 @@ export async function GET() {
     const session = await auth();
     if (!session?.user) return NextResponse.json({ count: 0 });
 
-    const count = await prisma.notification.count({
-      where: { userId: session.user.id!, read: false },
-    });
+    const [count, mentionCount] = await Promise.all([
+      prisma.notification.count({
+        where: { userId: session.user.id!, read: false },
+      }),
+      prisma.notification.count({
+        where: { userId: session.user.id!, read: false, type: "MENTION" },
+      }),
+    ]);
 
-    return NextResponse.json({ count });
+    return NextResponse.json({ count, mentionCount });
   } catch {
     return NextResponse.json({ count: 0 });
   }

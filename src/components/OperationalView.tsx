@@ -215,7 +215,8 @@ export default function OperationalView({ client, internalUsers, allClients = []
       const task = tasks.find(t => t.id === taskId);
       if (task) setSelectedTask(task);
     }
-  }, [tasks, searchParams, selectedTask]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, searchParams]);
 
   // Apply filters
   const filteredTasks = useMemo(() => {
@@ -556,7 +557,15 @@ export default function OperationalView({ client, internalUsers, allClients = []
           task={selectedTask}
           internalUsers={internalUsers}
           clientName={client.name}
-          onClose={() => setSelectedTask(null)}
+          onClose={() => {
+            setSelectedTask(null);
+            // Clear taskId from URL so the panel doesn't reopen
+            const params = new URLSearchParams(searchParams.toString());
+            if (params.has("taskId")) {
+              params.delete("taskId");
+              router.replace(`?${params.toString()}`, { scroll: false });
+            }
+          }}
           onUpdate={handleTaskUpdate}
           onDelete={handleTaskDelete}
           mentionUsers={mentionUsers}

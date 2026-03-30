@@ -1,7 +1,10 @@
 import { prisma } from "@/lib/db";
+import { sendMentionEmail } from "@/lib/email";
+
+const APP_URL = process.env.NEXTAUTH_URL || "http://localhost:3000";
 
 /**
- * Parses @Name mentions from comment text, finds matching users, and creates MENTION notifications.
+ * Parses @Name mentions from comment text, finds matching users, and creates MENTION notifications + sends emails.
  */
 export async function processMentions({
   text,
@@ -24,10 +27,9 @@ export async function processMentions({
 
   if (matches.length === 0) return;
 
-  const mentionedUserIds = new Set<string>();
+  const mentionedUsers = new Map<string, { id: string; name: string | null; email: string }>();
 
   for (const match of matches) {
-    // FIX 12: Query DB with filter instead of loading all users
     const users = await prisma.user.findMany({
       where: {
         OR: [
@@ -41,14 +43,34 @@ export async function processMentions({
 
     for (const user of users) {
       if (user.id === mentionerId) continue; // Don't notify yourself
-      mentionedUserIds.add(user.id);
+      mentionedUsers.set(user.id, user);
     }
   }
 
-  if (mentionedUserIds.size === 0) return;
+  if (mentionedUsers.size === 0) return;
 
+  // Build link for the notification
+  let link = `${APP_URL}/dashboard/notifications`;
+  let taskTitle: string | undefined;
+  let contentTitle: string | undefined;
+
+  if (taskId) {
+    const task = await prisma.task.findUnique({ where: { id: taskId }, select: { title: true, clientId: true } });
+    if (task) {
+      taskTitle = task.title;
+      link = `${APP_URL}/dashboard/operational?clientId=${task.clientId}&taskId=${taskId}`;
+    }
+  } else if (contentId) {
+    const content = await prisma.content.findUnique({ where: { id: contentId }, select: { title: true } });
+    if (content) {
+      contentTitle = content.title;
+      link = `${APP_URL}/dashboard/content/${contentId}`;
+    }
+  }
+
+  // Create in-app notifications
   await prisma.notification.createMany({
-    data: Array.from(mentionedUserIds).map(userId => ({
+    data: Array.from(mentionedUsers.keys()).map((userId: string) => ({
       userId,
       type: "MENTION",
       title: `${mentionerName} mencionou-te`,
@@ -57,4 +79,17 @@ export async function processMentions({
       contentId: contentId || null,
     })),
   });
+
+  // Send email to each mentioned user
+  for (const user of Array.from(mentionedUsers.values())) {
+    sendMentionEmail({
+      recipientEmail: user.email,
+      recipientName: user.name || user.email,
+      mentionerName,
+      commentText: text,
+      taskTitle,
+      contentTitle,
+      link,
+    }).catch(() => {}); // Fire-and-forget, don't block
+  }
 }

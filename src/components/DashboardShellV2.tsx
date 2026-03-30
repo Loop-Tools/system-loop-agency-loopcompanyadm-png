@@ -26,6 +26,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [unreadCount, setUnreadCount] = useState(initialUnread);
+  const [mentionCount, setMentionCount] = useState(0);
   const pathname = usePathname();
 
   // Poll unread count every 10 seconds + refresh when navigating to notifications
@@ -33,6 +34,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
     function fetchUnread() {
       fetch("/api/notifications/unread-count").then(r => r.ok ? r.json() : null).then(d => {
         if (d && typeof d.count === "number") setUnreadCount(d.count);
+        if (d && typeof d.mentionCount === "number") setMentionCount(d.mentionCount);
       }).catch(() => {});
     }
     fetchUnread();
@@ -93,11 +95,19 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
           <div className="flex items-center gap-1">
             <Link
               href="/dashboard/notifications?filter=mentions"
-              className="p-2 rounded-lg transition-all hover:bg-black/5 active:scale-95"
+              className="relative p-2 rounded-lg transition-all hover:bg-black/5 active:scale-95"
               style={{ color: "#9ca3af" }}
               title="Minhas menções"
             >
               <AtSign className="w-[18px] h-[18px]" strokeWidth={1.5} />
+              {mentionCount > 0 && (
+                <span
+                  className="absolute top-1 right-1 min-w-[16px] h-4 rounded-full text-[10px] font-bold flex items-center justify-center px-0.5"
+                  style={{ background: "#e67efa", color: "#1a0d2c" }}
+                >
+                  {mentionCount > 9 ? "9+" : mentionCount}
+                </span>
+              )}
             </Link>
 
             <Link

@@ -88,7 +88,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
       if (res.ok) {
         const updated = await res.json();
         onUpdate(updated);
-        setDraft(updated);
+        handleClose();
       }
     } finally { setSaving(false); }
   }
