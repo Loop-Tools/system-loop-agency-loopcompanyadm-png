@@ -36,19 +36,36 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (exists) return NextResponse.json({ error: "Este email já está em uso" }, { status: 400 });
   }
 
-  const updated = await prisma.user.update({
-    where: { id: params.id },
-    data: {
-      ...(name && { name }),
-      ...(email && { email }),
-      ...(phone !== undefined && { phone: phone || null }),
-      ...(newPassword && isAdminOnly(role) && { password: await bcrypt.hash(newPassword, 10) }),
-      ...(newRole && isAdminOnly(role) && { role: newRole }),
-    },
-    select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true, _count: { select: { contents: true } } },
-  });
-
-  return NextResponse.json(updated);
+  try {
+    const updated = await prisma.user.update({
+      where: { id: params.id },
+      data: {
+        ...(name && { name }),
+        ...(email && { email }),
+        ...(phone !== undefined && { phone: phone || null }),
+        ...(newPassword && isAdminOnly(role) && { password: await bcrypt.hash(newPassword, 10) }),
+        ...(newRole && isAdminOnly(role) && { role: newRole }),
+      },
+      select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true, _count: { select: { contents: true } } },
+    });
+    return NextResponse.json(updated);
+  } catch (e: any) {
+    // Fallback if phone column doesn't exist yet (pre-migration)
+    if (e.message?.includes("phone")) {
+      const updated = await prisma.user.update({
+        where: { id: params.id },
+        data: {
+          ...(name && { name }),
+          ...(email && { email }),
+          ...(newPassword && isAdminOnly(role) && { password: await bcrypt.hash(newPassword, 10) }),
+          ...(newRole && isAdminOnly(role) && { role: newRole }),
+        },
+        select: { id: true, name: true, email: true, role: true, createdAt: true, _count: { select: { contents: true } } },
+      });
+      return NextResponse.json(updated);
+    }
+    throw e;
+  }
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {

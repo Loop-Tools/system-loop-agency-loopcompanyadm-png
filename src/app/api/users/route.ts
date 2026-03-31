@@ -53,10 +53,21 @@ export async function POST(req: NextRequest) {
     const allowedRoles = ["COLLABORATOR", "DIRECTOR", "ADMIN", "CLIENT"];
     const role = allowedRoles.includes(body.role) ? body.role : "COLLABORATOR";
 
-    const user = await prisma.user.create({
-      data: { name: body.name, email: body.email, password: hashed, role, phone: body.phone || null },
-      select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true },
-    });
+    let user;
+    try {
+      user = await prisma.user.create({
+        data: { name: body.name, email: body.email, password: hashed, role, phone: body.phone || null },
+        select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true },
+      });
+    } catch (phoneErr: any) {
+      // Fallback if phone column doesn't exist yet (pre-migration)
+      if (phoneErr.message?.includes("phone")) {
+        user = await prisma.user.create({
+          data: { name: body.name, email: body.email, password: hashed, role },
+          select: { id: true, name: true, email: true, role: true, createdAt: true },
+        });
+      } else throw phoneErr;
+    }
 
     // Send welcome email (fire-and-forget)
     const emailRole = (role === "ADMIN" || role === "DIRECTOR") ? "COLLABORATOR" : role;
