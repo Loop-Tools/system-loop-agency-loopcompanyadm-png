@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Loader2, Trash2, Plus, Paperclip, Link2, ExternalLink, Calendar as CalendarIcon } from "lucide-react";
+import { X, Loader2, Trash2, Plus, Paperclip, Link2, ExternalLink, Calendar as CalendarIcon, ChevronDown, ChevronRight } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusPill } from "./ui/StatusPill";
@@ -73,6 +73,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
   const [visible, setVisible] = useState(false);
   const [showLinkInput, setShowLinkInput] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
+  const [notesOpen, setNotesOpen] = useState(false);
 
   useEffect(() => { requestAnimationFrame(() => setVisible(true)); }, []);
 
@@ -348,25 +349,39 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
 
               {/* Observações */}
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Observações</label>
-                <textarea
-                  value={draft.notes ?? ""}
-                  onChange={e => {
-                    setDraft(d => ({ ...d, notes: e.target.value || null }));
-                    // Auto-expand
-                    const el = e.target;
-                    el.style.height = "auto";
-                    el.style.height = Math.max(80, el.scrollHeight) + "px";
-                  }}
-                  ref={el => {
-                    // Auto-expand on mount
-                    if (el) { el.style.height = "auto"; el.style.height = Math.max(80, el.scrollHeight) + "px"; }
-                  }}
-                  placeholder="Adicionar observações..."
-                  rows={3}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 resize-vertical"
-                  style={{ borderColor: COLOR.border, color: COLOR.primaryText, fontSize: 14, minHeight: 80 }}
-                />
+                <button
+                  type="button"
+                  onClick={() => setNotesOpen(v => !v)}
+                  className="flex items-center gap-1.5 w-full text-left mb-1.5 group/notes"
+                >
+                  {notesOpen
+                    ? <ChevronDown className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLOR.secondaryText }} />
+                    : <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLOR.secondaryText }} />}
+                  <span className="text-xs font-medium" style={{ color: COLOR.secondaryText }}>Observações</span>
+                  {!notesOpen && draft.notes && (
+                    <span className="text-xs truncate flex-1 ml-1" style={{ color: COLOR.placeholder }}>
+                      {draft.notes.slice(0, 60)}{draft.notes.length > 60 ? "…" : ""}
+                    </span>
+                  )}
+                </button>
+                {notesOpen && (
+                  <textarea
+                    value={draft.notes ?? ""}
+                    onChange={e => {
+                      setDraft(d => ({ ...d, notes: e.target.value || null }));
+                      const el = e.target;
+                      el.style.height = "auto";
+                      el.style.height = Math.max(80, el.scrollHeight) + "px";
+                    }}
+                    ref={el => {
+                      if (el) { el.style.height = "auto"; el.style.height = Math.max(80, el.scrollHeight) + "px"; }
+                    }}
+                    placeholder="Adicionar observações..."
+                    rows={3}
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 resize-vertical"
+                    style={{ borderColor: COLOR.border, color: COLOR.primaryText, fontSize: 14, minHeight: 80 }}
+                  />
+                )}
               </div>
 
               {/* Conteúdo */}
