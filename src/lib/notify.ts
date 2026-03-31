@@ -4,6 +4,10 @@ import {
   sendAdminReviewEmail, sendClientReviewEmail, sendCollaboratorRejectionEmail,
   sendClientApprovalEmail, sendClientRejectionUrgentEmail,
 } from "@/lib/email";
+import {
+  whatsappAdminReview, whatsappClientReview, whatsappContentRejected,
+  whatsappContentApproved, whatsappCollaboratorRejection, whatsappReminder,
+} from "@/lib/whatsapp";
 
 // ─── Rejection ────────────────────────────────────────────────────────────────
 export async function notifyRejection(params: {
@@ -38,6 +42,20 @@ export async function notifyRejection(params: {
   } catch (e) {
     console.error("Rejection email error:", e);
   }
+
+  // WhatsApp
+  try {
+    const users = await prisma.user.findMany({
+      where: { id: { in: params.recipients.map(r => r.id) } },
+      select: { phone: true },
+    });
+    await whatsappContentRejected({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      reason: params.rejectReason,
+      recipients: users,
+    });
+  } catch (e) { console.error("Rejection WhatsApp error:", e); }
 }
 
 // ─── Revised ──────────────────────────────────────────────────────────────────
@@ -66,6 +84,17 @@ export async function notifyRevised(params: {
   } catch (e) {
     console.error("Revised email error:", e);
   }
+
+  // WhatsApp — notify client that revised content is ready
+  try {
+    const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
+    await whatsappClientReview({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      clientPhone: user?.phone ?? null,
+      clientName: params.client.name,
+    });
+  } catch (e) { console.error("Revised WhatsApp error:", e); }
 }
 
 // ─── Admin Review (collaborator submitted) ────────────────────────────────────
@@ -94,6 +123,20 @@ export async function notifyAdminReview(params: {
       adminEmails: params.admins.map((a) => a.email),
     });
   } catch (e) { console.error("admin review email error:", e); }
+
+  // WhatsApp
+  try {
+    const users = await prisma.user.findMany({
+      where: { id: { in: params.admins.map(a => a.id) } },
+      select: { phone: true },
+    });
+    await whatsappAdminReview({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      collaboratorName: params.collaboratorName,
+      recipients: users,
+    });
+  } catch (e) { console.error("admin review WhatsApp error:", e); }
 }
 
 // ─── Client Review (admin approved for client) ────────────────────────────────
@@ -119,6 +162,17 @@ export async function notifyClientReview(params: {
       clientName: params.client.name,
     });
   } catch (e) { console.error("client review email error:", e); }
+
+  // WhatsApp
+  try {
+    const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
+    await whatsappClientReview({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      clientPhone: user?.phone ?? null,
+      clientName: params.client.name,
+    });
+  } catch (e) { console.error("client review WhatsApp error:", e); }
 }
 
 // ─── Collaborator Rejection (admin rejected) ─────────────────────────────────
@@ -145,6 +199,17 @@ export async function notifyCollaboratorRejection(params: {
       collaboratorEmail: params.collaborator.email,
     });
   } catch (e) { console.error("collaborator rejection email error:", e); }
+
+  // WhatsApp
+  try {
+    const user = await prisma.user.findUnique({ where: { id: params.collaborator.id }, select: { phone: true } });
+    await whatsappCollaboratorRejection({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      feedback: params.feedback,
+      collaboratorPhone: user?.phone ?? null,
+    });
+  } catch (e) { console.error("collaborator rejection WhatsApp error:", e); }
 }
 
 // ─── Client Approval (client approved) ───────────────────────────────────────
@@ -173,6 +238,20 @@ export async function notifyClientApproval(params: {
       adminEmails: params.admins.map((a) => a.email),
     });
   } catch (e) { console.error("client approval email error:", e); }
+
+  // WhatsApp
+  try {
+    const users = await prisma.user.findMany({
+      where: { id: { in: params.admins.map(a => a.id) } },
+      select: { phone: true },
+    });
+    await whatsappContentApproved({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      clientName: params.clientName,
+      recipients: users,
+    });
+  } catch (e) { console.error("client approval WhatsApp error:", e); }
 }
 
 // ─── Client Rejection Urgent (client rejected) ────────────────────────────────
@@ -210,6 +289,20 @@ export async function notifyClientRejectionUrgent(params: {
       recipientEmails: params.recipients.map((r) => r.email),
     });
   } catch (e) { console.error("client rejection urgent email error:", e); }
+
+  // WhatsApp
+  try {
+    const users = await prisma.user.findMany({
+      where: { id: { in: params.recipients.map(r => r.id) } },
+      select: { phone: true },
+    });
+    await whatsappContentRejected({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      reason: `[${urgencyLabel[params.urgency]}] ${params.reason}`,
+      recipients: users,
+    });
+  } catch (e) { console.error("client rejection urgent WhatsApp error:", e); }
 }
 
 // ─── Reminder ─────────────────────────────────────────────────────────────────
@@ -240,4 +333,16 @@ export async function notifyReminder(params: {
   } catch (e) {
     console.error("Reminder email error:", e);
   }
+
+  // WhatsApp
+  try {
+    const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
+    await whatsappReminder({
+      contentTitle: params.contentTitle,
+      contentId: params.contentId,
+      clientPhone: user?.phone ?? null,
+      clientName: params.client.name,
+      scheduledAt: params.scheduledAt,
+    });
+  } catch (e) { console.error("Reminder WhatsApp error:", e); }
 }

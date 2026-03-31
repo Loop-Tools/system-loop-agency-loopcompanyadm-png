@@ -28,9 +28,9 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
   const [deleteConfirm, setDeleteConfirm] = useState<Collaborator | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "COLLABORATOR" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", phone: "", role: "COLLABORATOR" });
   const [editTarget, setEditTarget] = useState<Collaborator | null>(null);
-  const [editForm, setEditForm] = useState({ name: "", email: "", role: "" });
+  const [editForm, setEditForm] = useState({ name: "", email: "", phone: "", role: "" });
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
 
@@ -47,7 +47,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
       if (!res.ok) throw new Error(data.error);
       setCollaborators((prev) => [...prev, { ...data, collaboratorOf: [] }]);
       setShowForm(false);
-      setForm({ name: "", email: "", password: "", role: "COLLABORATOR" });
+      setForm({ name: "", email: "", password: "", phone: "", role: "COLLABORATOR" });
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -91,7 +91,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
 
   function openEdit(collab: Collaborator) {
     setEditTarget(collab);
-    setEditForm({ name: collab.name, email: collab.email, role: collab.role });
+    setEditForm({ name: collab.name, email: collab.email, phone: (collab as any).phone || "", role: collab.role });
     setEditError("");
   }
 
@@ -100,7 +100,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
     if (!editTarget) return;
     setEditLoading(true); setEditError("");
     try {
-      const payload: Record<string, string> = { name: editForm.name, email: editForm.email };
+      const payload: Record<string, string> = { name: editForm.name, email: editForm.email, phone: editForm.phone };
       if (editForm.role !== editTarget.role) payload.role = editForm.role;
       const res = await fetch(`/api/admin/users/${editTarget.id}`, {
         method: "PATCH",
@@ -176,6 +176,10 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
             <input
               required type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
               placeholder="Senha" className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+            />
+            <input
+              type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              placeholder="WhatsApp (ex: 351926214798)" className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
             />
             <select
               value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
@@ -315,6 +319,10 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
               <input
                 required type="email" value={editForm.email} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="Email" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+              />
+              <input
+                type="tel" value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+                placeholder="WhatsApp (ex: 351926214798)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
               />
               <div>
                 <label className="block text-xs font-medium text-slate-500 mb-1">Função</label>

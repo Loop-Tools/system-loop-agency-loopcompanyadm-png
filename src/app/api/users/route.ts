@@ -54,8 +54,8 @@ export async function POST(req: NextRequest) {
     const role = allowedRoles.includes(body.role) ? body.role : "COLLABORATOR";
 
     const user = await prisma.user.create({
-      data: { name: body.name, email: body.email, password: hashed, role },
-      select: { id: true, name: true, email: true, role: true, createdAt: true },
+      data: { name: body.name, email: body.email, password: hashed, role, phone: body.phone || null },
+      select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true },
     });
 
     // Send welcome email (fire-and-forget)

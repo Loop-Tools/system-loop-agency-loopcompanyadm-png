@@ -68,6 +68,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [phone, setPhone] = useState("");
   const [newClientFolderId, setNewClientFolderId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -76,6 +77,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   const [editClient, setEditClient] = useState<Client | null>(null);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
+  const [editPhone, setEditPhone] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [showEditPwd, setShowEditPwd] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
@@ -105,7 +107,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     try {
       const res = await fetch("/api/users", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, role: "CLIENT" }),
+        body: JSON.stringify({ name, email, password, phone, role: "CLIENT" }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -121,7 +123,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
           setFolders((prev) => prev.map((f) => f.id === newClientFolderId ? { ...f, clients: [...f.clients, { id: data.id, name: data.name }] } : f));
         }
       }
-      setShowForm(false); setName(""); setEmail(""); setPassword(""); setNewClientFolderId("");
+      setShowForm(false); setName(""); setEmail(""); setPassword(""); setPhone(""); setNewClientFolderId("");
       router.refresh();
     } catch (e: any) { setError(e.message); }
     finally { setLoading(false); }
@@ -131,6 +133,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     setEditClient(client);
     setEditName(client.name);
     setEditEmail(client.email);
+    setEditPhone((client as any).phone || "");
     setEditPassword("");
     setEditError("");
     setShowEditPwd(false);
@@ -193,7 +196,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     try {
       const res = await fetch(`/api/admin/users/${editClient.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName, email: editEmail, ...(editPassword && { newPassword: editPassword }) }),
+        body: JSON.stringify({ name: editName, email: editEmail, phone: editPhone, ...(editPassword && { newPassword: editPassword }) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -256,6 +259,12 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6}
                 className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
                 placeholder="Mínimo 6 caracteres" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-[#1a0d2c] mb-1">WhatsApp <span className="text-slate-400 font-normal">(opcional)</span></label>
+              <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
+                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+                placeholder="Ex: 351926214798" />
             </div>
             {folders.length > 0 && (
               <div>
@@ -409,6 +418,12 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                 <label className="block text-sm font-medium text-[#1a0d2c] mb-1">Email</label>
                 <input type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)}
                   className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-[#1a0d2c] mb-1">WhatsApp <span className="text-slate-400 font-normal">(opcional)</span></label>
+                <input type="tel" value={editPhone} onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
+                  placeholder="Ex: 351926214798" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-[#1a0d2c] mb-1">

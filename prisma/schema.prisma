@@ -24,6 +24,7 @@ model User {
   name      String
   password  String
   role      String   @default("CLIENT") // CLIENT | ADMIN | DIRECTOR | COLLABORATOR
+  phone            String?
   avatar           String?
   folderId         String?
   resetToken       String?
