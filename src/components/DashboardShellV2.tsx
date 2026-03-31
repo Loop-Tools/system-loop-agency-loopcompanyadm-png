@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, Bell, AtSign, LayoutDashboard, FileText, Kanban, ListTodo, Users } from "lucide-react";
+import { Menu, Bell, AtSign, LayoutDashboard, FileText, Kanban, ListTodo, Users, Moon, Sun } from "lucide-react";
+import { useTheme } from "@/lib/theme";
 import SidebarV2 from "./SidebarV2";
 import Link from "next/link";
 import Logo from "./Logo";
@@ -47,6 +48,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
   const [unreadCount, setUnreadCount] = useState(initialUnread);
   const [mentionCount, setMentionCount] = useState(0);
   const pathname = usePathname();
+  const { theme, toggle: toggleTheme } = useTheme();
 
   // Poll unread count every 10 seconds + refresh when navigating to notifications
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
   }, [pathname]);
 
   return (
-    <div className="flex bg-[#f5f4f8]" style={{ height: "100dvh" }}>
+    <div className="flex bg-[#f5f4f8] dark:bg-[#0f0a1a]" style={{ height: "100dvh" }}>
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -88,9 +90,9 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
         <header
           className="flex items-center justify-between px-4 py-3 sticky top-0 z-30 flex-shrink-0"
           style={{
-            background: "rgba(245,244,248,0.85)",
+            background: theme === "dark" ? "rgba(15,10,26,0.85)" : "rgba(245,244,248,0.85)",
             backdropFilter: "blur(12px)",
-            borderBottom: "1px solid rgba(0,0,0,0.06)",
+            borderBottom: theme === "dark" ? "1px solid rgba(255,255,255,0.06)" : "1px solid rgba(0,0,0,0.06)",
           }}
         >
           {/* Mobile: hamburger */}
@@ -112,6 +114,17 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
 
           {/* Actions */}
           <div className="flex items-center gap-1">
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-lg transition-all hover:bg-black/5 dark:hover:bg-white/10 active:scale-95"
+              style={{ color: "#9ca3af" }}
+              title={theme === "dark" ? "Modo claro" : "Modo escuro"}
+            >
+              {theme === "dark"
+                ? <Sun className="w-[18px] h-[18px]" strokeWidth={1.5} />
+                : <Moon className="w-[18px] h-[18px]" strokeWidth={1.5} />}
+            </button>
+
             <Link
               href="/dashboard/notifications?filter=mentions"
               className="relative p-2 rounded-lg transition-all hover:bg-black/5 active:scale-95"
@@ -173,9 +186,9 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
       <nav
         className="fixed bottom-0 left-0 right-0 z-50 md:hidden"
         style={{
-          background: "rgba(255,255,255,0.96)",
+          background: theme === "dark" ? "rgba(26,20,37,0.96)" : "rgba(255,255,255,0.96)",
           backdropFilter: "blur(16px)",
-          borderTop: "1px solid rgba(0,0,0,0.07)",
+          borderTop: theme === "dark" ? "1px solid rgba(255,255,255,0.07)" : "1px solid rgba(0,0,0,0.07)",
         }}
       >
         <div className="flex items-center justify-around px-1 pt-2 pb-3">

@@ -2,6 +2,72 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Dark mode overrides ─── */
+.dark {
+  color-scheme: dark;
+}
+
+/* Main app background */
+.dark .bg-\[\#f5f4f8\] { background: #0f0a1a !important; }
+
+/* Cards and surfaces */
+.dark .bg-white,
+.dark [style*="background: #ffffff"],
+.dark [style*="background:#ffffff"] { background: #1a1425 !important; }
+
+/* Borders */
+.dark .border-slate-100 { border-color: rgba(255,255,255,0.08) !important; }
+.dark .border-slate-200 { border-color: rgba(255,255,255,0.1) !important; }
+
+/* Text */
+.dark .text-\[\#1a0d2c\] { color: #f0edf5 !important; }
+.dark .text-slate-700 { color: #c4bdd0 !important; }
+.dark .text-slate-600 { color: #a89db8 !important; }
+.dark .text-slate-500 { color: #8b7fa0 !important; }
+.dark .text-slate-400 { color: #6b5f80 !important; }
+
+/* Inputs */
+.dark input, .dark textarea, .dark select {
+  background: #1a1425 !important;
+  color: #e0dae8 !important;
+  border-color: rgba(255,255,255,0.1) !important;
+}
+.dark input::placeholder, .dark textarea::placeholder {
+  color: rgba(255,255,255,0.25) !important;
+}
+
+/* Hover states */
+.dark .hover\:bg-slate-50:hover { background: rgba(255,255,255,0.05) !important; }
+.dark .hover\:bg-slate-100:hover { background: rgba(255,255,255,0.08) !important; }
+
+/* Glass surface (dropdowns, modals) */
+.dark .liq-surface {
+  background: rgba(26, 20, 37, 0.97) !important;
+  border-color: rgba(255,255,255,0.1) !important;
+}
+
+/* Header */
+.dark header[style] {
+  background: rgba(15, 10, 26, 0.85) !important;
+  border-bottom-color: rgba(255,255,255,0.06) !important;
+}
+
+/* Bottom nav */
+.dark nav[style*="background: rgba(255,255,255"] {
+  background: rgba(26, 20, 37, 0.96) !important;
+  border-top-color: rgba(255,255,255,0.07) !important;
+}
+
+/* Scrollbar for dark mode */
+.dark ::-webkit-scrollbar { width: 6px; }
+.dark ::-webkit-scrollbar-track { background: transparent; }
+.dark ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+/* Gradient fade for notes preview */
+.dark [style*="linear-gradient(transparent, white)"] {
+  background: linear-gradient(transparent, #1a1425) !important;
+}
+
 /* ─── Hide scrollbar while keeping scroll functionality ─── */
 .scrollbar-hidden {
   scrollbar-width: none;
