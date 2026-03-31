@@ -352,19 +352,34 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                 <button
                   type="button"
                   onClick={() => setNotesOpen(v => !v)}
-                  className="flex items-center gap-1.5 w-full text-left mb-1.5 group/notes"
+                  className="flex items-center gap-1.5 w-full text-left"
                 >
                   {notesOpen
                     ? <ChevronDown className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLOR.secondaryText }} />
                     : <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLOR.secondaryText }} />}
                   <span className="text-xs font-medium" style={{ color: COLOR.secondaryText }}>Observações</span>
-                  {!notesOpen && draft.notes && (
-                    <span className="text-xs truncate flex-1 ml-1" style={{ color: COLOR.placeholder }}>
-                      {draft.notes.slice(0, 60)}{draft.notes.length > 60 ? "…" : ""}
-                    </span>
-                  )}
                 </button>
-                {notesOpen && (
+                {!notesOpen && draft.notes ? (
+                  <div
+                    onClick={() => setNotesOpen(true)}
+                    className="mt-1.5 border rounded-lg px-3 py-2 cursor-pointer hover:border-slate-300 transition-colors"
+                    style={{ borderColor: COLOR.border, maxHeight: 72, overflow: "hidden", position: "relative" }}
+                  >
+                    <p className="text-sm whitespace-pre-wrap leading-relaxed" style={{ color: COLOR.primaryText }}>
+                      <Linkify text={draft.notes} />
+                    </p>
+                    <div className="absolute bottom-0 left-0 right-0 h-6 pointer-events-none"
+                      style={{ background: "linear-gradient(transparent, white)" }} />
+                  </div>
+                ) : !notesOpen && !draft.notes ? (
+                  <button
+                    onClick={() => setNotesOpen(true)}
+                    className="mt-1.5 w-full text-left border border-dashed rounded-lg px-3 py-2 text-sm transition-colors hover:border-slate-300"
+                    style={{ borderColor: COLOR.border, color: COLOR.placeholder }}
+                  >
+                    Adicionar observações...
+                  </button>
+                ) : (
                   <textarea
                     value={draft.notes ?? ""}
                     onChange={e => {
@@ -374,11 +389,15 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                       el.style.height = Math.max(80, el.scrollHeight) + "px";
                     }}
                     ref={el => {
-                      if (el) { el.style.height = "auto"; el.style.height = Math.max(80, el.scrollHeight) + "px"; }
+                      if (el) {
+                        el.style.height = "auto";
+                        el.style.height = Math.max(80, el.scrollHeight) + "px";
+                        el.focus();
+                      }
                     }}
                     placeholder="Adicionar observações..."
                     rows={3}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 resize-vertical"
+                    className="mt-1.5 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 resize-vertical"
                     style={{ borderColor: COLOR.border, color: COLOR.primaryText, fontSize: 14, minHeight: 80 }}
                   />
                 )}
