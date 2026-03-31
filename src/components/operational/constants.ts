@@ -41,6 +41,7 @@ export const COLUMN_DEFS = [
   { key: "reviewer",   header: "Revisor",    width: "120px",             hideable: true },
   { key: "content",    header: "Conteúdo",   width: "130px",             hideable: true },
   { key: "attachment", header: "Anexo",      width: "110px",             hideable: true },
+  { key: "link",       header: "Link",       width: "110px",             hideable: true },
   { key: "updated",    header: "Atualizado", width: "120px",             hideable: true },
 ] as const;
 

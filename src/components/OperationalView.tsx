@@ -260,17 +260,19 @@ export default function OperationalView({ client, internalUsers, allClients = []
     if (selectedTaskIds.size === 0) return;
     setBulkAssigning(true);
     try {
-      await Promise.all(
+      const assigneeIds = personId ? [personId] : [];
+      const results = await Promise.all(
         Array.from(selectedTaskIds).map(id =>
           fetch(`/api/tasks/${id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ collaboratorId: personId }),
+            body: JSON.stringify({ assigneeIds }),
           }).then(r => r.ok ? r.json() : null)
         )
       );
-      const person = personId ? internalUsers.find(u => u.id === personId) ?? null : null;
-      setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, collaboratorId: personId, collaborator: person } : t));
+      // Update local state with server responses
+      const updatedMap = new Map(results.filter(Boolean).map((t: any) => [t.id, t]));
+      setTasks(ts => ts.map(t => updatedMap.has(t.id) ? { ...t, ...updatedMap.get(t.id) } : t));
       showToast(`${selectedTaskIds.size} elemento(s) atualizados.`, "success");
     } finally {
       setBulkAssigning(false);

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, ChevronRight, ChevronDown, Trash2, MessageSquare } from "lucide-react";
+import { GripVertical, ChevronRight, ChevronDown, Trash2, MessageSquare, ExternalLink, Link2 } from "lucide-react";
 import { StatusPill } from "../ui/StatusPill";
 import { PersonCell } from "../ui/PersonCell";
 import { MultiPersonCell } from "../ui/MultiPersonCell";
@@ -161,6 +161,28 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
           <AnexoCell
             value={task.briefFile}
             onChange={url => patch({ briefFile: url } as any)} />
+        </div>}
+
+        {/* Link */}
+        {!hiddenCols.has("link") && <div className="px-1">
+          {task.contentUrl ? (
+            <a href={task.contentUrl} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()}
+              className="flex items-center gap-1 text-xs hover:underline truncate px-1"
+              style={{ color: COLOR.blue }}
+              title={task.contentUrl}>
+              <ExternalLink className="w-3 h-3 flex-shrink-0" />
+              <span className="truncate">{(() => { try { return new URL(task.contentUrl).hostname; } catch { return "Link"; } })()}</span>
+            </a>
+          ) : (
+            <button
+              onClick={e => { e.stopPropagation(); onClick(); }}
+              className="flex items-center gap-1 px-1 text-xs transition-colors hover:bg-blue-50 rounded w-full justify-center"
+              style={{ color: COLOR.placeholder }}
+              title="Anexar link">
+              <Link2 className="w-3 h-3" />
+            </button>
+          )}
         </div>}
 
         {/* Atualizado / Eliminar */}

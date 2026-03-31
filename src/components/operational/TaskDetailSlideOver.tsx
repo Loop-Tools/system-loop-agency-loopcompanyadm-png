@@ -18,6 +18,27 @@ import { showToast } from "@/lib/toast";
 
 type Tab = "details" | "subitems" | "comments" | "activity";
 
+/** Renders text with clickable links */
+function Linkify({ text }: { text: string }) {
+  const urlRegex = /(https?:\/\/[^\s<]+)/g;
+  const parts = text.split(urlRegex);
+  return (
+    <>
+      {parts.map((part, i) =>
+        urlRegex.test(part) ? (
+          <a key={i} href={part} target="_blank" rel="noopener noreferrer"
+            className="text-[#0073EA] hover:underline break-all"
+            onClick={e => e.stopPropagation()}>
+            {part}
+          </a>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
 interface TaskDetailSlideOverProps {
   task: Task;
   internalUsers: Person[];
@@ -330,11 +351,21 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                 <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Observações</label>
                 <textarea
                   value={draft.notes ?? ""}
-                  onChange={e => setDraft(d => ({ ...d, notes: e.target.value || null }))}
+                  onChange={e => {
+                    setDraft(d => ({ ...d, notes: e.target.value || null }));
+                    // Auto-expand
+                    const el = e.target;
+                    el.style.height = "auto";
+                    el.style.height = Math.max(80, el.scrollHeight) + "px";
+                  }}
+                  ref={el => {
+                    // Auto-expand on mount
+                    if (el) { el.style.height = "auto"; el.style.height = Math.max(80, el.scrollHeight) + "px"; }
+                  }}
                   placeholder="Adicionar observações..."
-                  rows={4}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 resize-none"
-                  style={{ borderColor: COLOR.border, color: COLOR.primaryText, fontSize: 14 }}
+                  rows={3}
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 resize-vertical"
+                  style={{ borderColor: COLOR.border, color: COLOR.primaryText, fontSize: 14, minHeight: 80 }}
                 />
               </div>
 
@@ -568,7 +599,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                           {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true, locale: ptBR })}
                         </span>
                       </div>
-                      {c.text && <p className="text-sm leading-relaxed" style={{ color: COLOR.primaryText }}>{c.text}</p>}
+                      {c.text && <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: COLOR.primaryText }}><Linkify text={c.text} /></p>}
                       {c.attachmentUrl && c.attachmentType && (
                         <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
                       )}

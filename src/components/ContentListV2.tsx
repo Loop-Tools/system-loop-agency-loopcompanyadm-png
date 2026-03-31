@@ -296,6 +296,41 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
   const [rescheduleTime, setRescheduleTime] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const [deleteItem, setDeleteItem] = useState<Content | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+
+  function toggleSelect(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    if (selectedIds.size === filtered.length) setSelectedIds(new Set());
+    else setSelectedIds(new Set(filtered.map(c => c.id)));
+  }
+
+  async function submitBulkDelete() {
+    if (selectedIds.size === 0) return;
+    setActionLoading(true);
+    try {
+      await Promise.all(
+        Array.from(selectedIds).map(id =>
+          fetch(`/api/content/${id}`, { method: "DELETE" })
+        )
+      );
+      setSelectedIds(new Set());
+      setConfirmBulkDelete(false);
+      showToast(`${selectedIds.size} conteúdo(s) eliminado(s).`, "success");
+      router.refresh();
+    } catch {
+      showToast("Erro ao eliminar conteúdos.", "error");
+    } finally {
+      setActionLoading(false);
+    }
+  }
 
   useEffect(() => {
     function onVisible() { if (!document.hidden) router.refresh(); }
@@ -481,9 +516,36 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
       {/* Calendar view */}
       {view === "calendar" && <CalendarView filtered={filtered} isAdmin={isAdmin} />}
 
+      {/* Bulk actions bar */}
+      {isAdmin && selectedIds.size > 0 && (
+        <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl mb-2"
+          style={{ background: "#1a0d2c" }}>
+          <span className="text-sm font-semibold text-white">
+            {selectedIds.size} selecionado{selectedIds.size !== 1 ? "s" : ""}
+          </span>
+          <button onClick={() => setConfirmBulkDelete(true)}
+            className="flex items-center gap-1.5 text-red-400 hover:text-red-300 text-sm transition-colors px-3 py-1 rounded-lg hover:bg-red-900/30">
+            <Trash2 className="w-4 h-4" /> Excluir selecionados
+          </button>
+          <button onClick={() => setSelectedIds(new Set())}
+            className="ml-auto text-xs text-white/50 hover:text-white transition-colors">
+            Limpar seleção
+          </button>
+        </div>
+      )}
+
       {/* Card list view */}
       {view === "list" && (
         <div className="flex flex-col gap-2">
+          {isAdmin && filtered.length > 0 && (
+            <label className="flex items-center gap-2 px-2 py-1 text-xs text-slate-400 cursor-pointer select-none">
+              <input type="checkbox"
+                checked={selectedIds.size === filtered.length && filtered.length > 0}
+                onChange={toggleSelectAll}
+                className="rounded" style={{ accentColor: "#e67efa", width: 14, height: 14 }} />
+              Selecionar todos
+            </label>
+          )}
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 gap-3 rounded-xl"
               style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.06)" }}>
@@ -511,11 +573,11 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
                 <div
                   className="flex items-start gap-3 p-4 rounded-xl cursor-pointer transition-all"
                   style={{
-                    background: "#ffffff",
-                    border: "1px solid rgba(0,0,0,0.06)",
+                    background: selectedIds.has(item.id) ? "#f0f4ff" : "#ffffff",
+                    border: selectedIds.has(item.id) ? "1px solid #e67efa" : "1px solid rgba(0,0,0,0.06)",
                     boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
                     transform: "translateY(0)",
-                    transition: "transform 0.15s ease, box-shadow 0.15s ease",
+                    transition: "transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease",
                   }}
                   onMouseEnter={(e) => {
                     (e.currentTarget as HTMLDivElement).style.transform = "translateY(-2px)";
@@ -527,6 +589,14 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
                   }}
                   onClick={() => router.push(`/dashboard/content/${item.id}`)}
                 >
+                  {isAdmin && (
+                    <input type="checkbox"
+                      checked={selectedIds.has(item.id)}
+                      onChange={(e) => { e.stopPropagation(); toggleSelect(item.id); }}
+                      onClick={e => e.stopPropagation()}
+                      className="rounded flex-shrink-0 mt-1 cursor-pointer"
+                      style={{ accentColor: "#e67efa", width: 16, height: 16 }} />
+                  )}
                   <ThumbnailV2 mediaFiles={item.mediaFiles} mediaUrl={item.mediaUrl} type={item.type} />
 
                   <div className="flex-1 min-w-0">
@@ -674,6 +744,35 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
                 style={{ background: "#e67efa" }}>
                 {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                 Salvar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk delete confirmation */}
+      {confirmBulkDelete && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="rounded-2xl p-6 w-full max-w-sm shadow-2xl" style={{ background: "#fff" }}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-semibold text-[#1a0d2c]">Excluir conteúdos</h3>
+              <button onClick={() => setConfirmBulkDelete(false)} className="p-1 rounded-lg hover:bg-slate-100 transition-colors text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-slate-500 mb-1">Tem certeza que deseja excluir:</p>
+            <p className="text-sm font-medium text-[#1a0d2c] mb-5">{selectedIds.size} conteúdo{selectedIds.size !== 1 ? "s" : ""}</p>
+            <p className="text-xs text-slate-400 mb-5">Esta ação não pode ser desfeita.</p>
+            <div className="flex gap-2">
+              <button onClick={() => setConfirmBulkDelete(false)}
+                className="flex-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+                style={{ border: "1px solid rgba(0,0,0,0.08)" }}>
+                Cancelar
+              </button>
+              <button onClick={submitBulkDelete} disabled={actionLoading}
+                className="flex-1 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                Excluir {selectedIds.size}
               </button>
             </div>
           </div>
