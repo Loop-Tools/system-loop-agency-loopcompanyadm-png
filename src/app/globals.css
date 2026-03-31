@@ -5,28 +5,91 @@
 /* ─── Dark mode overrides ─── */
 .dark {
   color-scheme: dark;
+  color: #e0dae8;
 }
 
-/* Main app background */
+/* ── Backgrounds ── */
 .dark .bg-\[\#f5f4f8\] { background: #0f0a1a !important; }
+.dark .bg-white { background: #1a1425 !important; }
+.dark .bg-slate-50 { background: #151020 !important; }
+.dark .bg-slate-100 { background: #1a1425 !important; }
 
-/* Cards and surfaces */
-.dark .bg-white,
-.dark [style*="background: #ffffff"],
-.dark [style*="background:#ffffff"] { background: #1a1425 !important; }
+/* Inline style backgrounds — catch all common patterns */
+.dark [style*="background: #fff"],
+.dark [style*="background:#fff"],
+.dark [style*="background: rgb(255"],
+.dark [style*="background: white"] { background: #1a1425 !important; }
 
-/* Borders */
-.dark .border-slate-100 { border-color: rgba(255,255,255,0.08) !important; }
-.dark .border-slate-200 { border-color: rgba(255,255,255,0.1) !important; }
+.dark [style*="background: #f5f4f8"],
+.dark [style*="background:#f5f4f8"],
+.dark [style*="background: #F6F7FB"],
+.dark [style*="background:#F6F7FB"],
+.dark [style*="background: #F9FAFC"],
+.dark [style*="background: #f1f5f9"],
+.dark [style*="background: #f0fdf4"],
+.dark [style*="background: #eff6ff"],
+.dark [style*="background: #f5f3ff"],
+.dark [style*="background: #fafbfc"] { background: #0f0a1a !important; }
 
-/* Text */
+/* ── Text — inline style colors ── */
+.dark [style*="color: #1a0d2c"],
+.dark [style*="color:#1a0d2c"],
+.dark [style*="color: rgb(26, 13, 44)"],
+.dark [style*="color: #323338"],
+.dark [style*="color:#323338"] { color: #f0edf5 !important; }
+
+.dark [style*="color: #374151"],
+.dark [style*="color:#374151"],
+.dark [style*="color: #676879"],
+.dark [style*="color:#676879"] { color: #b0a6c0 !important; }
+
+.dark [style*="color: #6b7280"],
+.dark [style*="color:#6b7280"] { color: #9990a8 !important; }
+
+.dark [style*="color: #9ca3af"],
+.dark [style*="color:#9ca3af"] { color: #7a7190 !important; }
+
+.dark [style*="color: #94a3b8"],
+.dark [style*="color:#94a3b8"] { color: #706888 !important; }
+
+/* ── Text — Tailwind classes ── */
 .dark .text-\[\#1a0d2c\] { color: #f0edf5 !important; }
+.dark .text-slate-900 { color: #f0edf5 !important; }
+.dark .text-slate-800 { color: #e0dae8 !important; }
 .dark .text-slate-700 { color: #c4bdd0 !important; }
 .dark .text-slate-600 { color: #a89db8 !important; }
 .dark .text-slate-500 { color: #8b7fa0 !important; }
-.dark .text-slate-400 { color: #6b5f80 !important; }
+.dark .text-slate-400 { color: #706888 !important; }
+.dark .text-slate-300 { color: #5a5270 !important; }
+.dark .text-gray-900 { color: #f0edf5 !important; }
+.dark .text-gray-700 { color: #c4bdd0 !important; }
+.dark .text-gray-600 { color: #a89db8 !important; }
+.dark .text-gray-500 { color: #8b7fa0 !important; }
 
-/* Inputs */
+/* ── Borders ── */
+.dark .border-slate-50 { border-color: rgba(255,255,255,0.04) !important; }
+.dark .border-slate-100 { border-color: rgba(255,255,255,0.08) !important; }
+.dark .border-slate-200 { border-color: rgba(255,255,255,0.1) !important; }
+.dark .border-slate-300 { border-color: rgba(255,255,255,0.12) !important; }
+.dark .divide-slate-50 > * + * { border-color: rgba(255,255,255,0.04) !important; }
+.dark .divide-slate-100 > * + * { border-color: rgba(255,255,255,0.08) !important; }
+
+/* Inline style borders */
+.dark [style*="border-color: #E6E9EF"],
+.dark [style*="borderColor: #E6E9EF"],
+.dark [style*="border: 1px solid rgba(0,0,0"],
+.dark [style*="border: 1px solid rgba(0, 0, 0"] { border-color: rgba(255,255,255,0.08) !important; }
+
+/* ── Cards with inline styles (box shadows, borders) ── */
+.dark [style*="box-shadow: 0 1px 3px rgba(0,0,0"],
+.dark [style*="boxShadow: 0 1px 3px"] { box-shadow: 0 1px 3px rgba(0,0,0,0.3) !important; }
+
+.dark [style*="border: 1px solid rgba(0,0,0,0.06)"],
+.dark [style*="border: 1px solid rgba(0, 0, 0, 0.06)"] {
+  border-color: rgba(255,255,255,0.08) !important;
+}
+
+/* ── Inputs ── */
 .dark input, .dark textarea, .dark select {
   background: #1a1425 !important;
   color: #e0dae8 !important;
@@ -36,37 +99,67 @@
   color: rgba(255,255,255,0.25) !important;
 }
 
-/* Hover states */
+/* ── Hover states ── */
 .dark .hover\:bg-slate-50:hover { background: rgba(255,255,255,0.05) !important; }
 .dark .hover\:bg-slate-100:hover { background: rgba(255,255,255,0.08) !important; }
 
-/* Glass surface (dropdowns, modals) */
+/* ── Glass surface (dropdowns, modals) ── */
 .dark .liq-surface {
   background: rgba(26, 20, 37, 0.97) !important;
   border-color: rgba(255,255,255,0.1) !important;
+  box-shadow: 0 24px 48px rgba(0,0,0,0.4), 0 6px 16px rgba(0,0,0,0.3) !important;
 }
 
-/* Header */
-.dark header[style] {
-  background: rgba(15, 10, 26, 0.85) !important;
-  border-bottom-color: rgba(255,255,255,0.06) !important;
-}
+/* ── Modals ── */
+.dark [style*="background: #fff"][class*="rounded-2xl"],
+.dark .rounded-2xl[style*="background: #fff"] { background: #1a1425 !important; }
 
-/* Bottom nav */
-.dark nav[style*="background: rgba(255,255,255"] {
-  background: rgba(26, 20, 37, 0.96) !important;
-  border-top-color: rgba(255,255,255,0.07) !important;
-}
+/* ── Rounded cards (content cards, stat cards) ── */
+.dark .rounded-2xl.overflow-hidden[style],
+.dark .rounded-xl[style*="background: #fff"],
+.dark .rounded-xl[style*="background:#fff"] { background: #1a1425 !important; }
 
-/* Scrollbar for dark mode */
+/* ── Operational board ── */
+.dark [style*="background: #F6F7FB"],
+.dark [style*="background:#F6F7FB"] { background: #0f0a1a !important; }
+.dark [style*="background: #FFFFFF"],
+.dark [style*="background:#FFFFFF"] { background: #1a1425 !important; }
+
+/* ── Scrollbar ── */
 .dark ::-webkit-scrollbar { width: 6px; }
 .dark ::-webkit-scrollbar-track { background: transparent; }
 .dark ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
 
-/* Gradient fade for notes preview */
+/* ── Gradient fade for notes preview ── */
 .dark [style*="linear-gradient(transparent, white)"] {
   background: linear-gradient(transparent, #1a1425) !important;
 }
+
+/* ── Table headers ── */
+.dark .bg-slate-50\/80 { background: rgba(15,10,26,0.8) !important; }
+
+/* ── Status badges — keep their colors, just adjust background opacity ── */
+
+/* ── Links ── */
+.dark a[style*="color: #e67efa"] { color: #e67efa !important; }
+.dark a[style*="color: #0073EA"] { color: #579BFC !important; }
+
+/* ── Specific component overrides ── */
+
+/* Dashboard stat cards */
+.dark [style*="cardStyle"] { background: #1a1425 !important; }
+
+/* Slide-over panels */
+.dark [style*="background: white"] { background: #1a1425 !important; }
+
+/* Alert/error banners keep their colors */
+
+/* ── Shadow adjustments ── */
+.dark .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,0.3) !important; }
+.dark .shadow { box-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2) !important; }
+.dark .shadow-md { box-shadow: 0 4px 6px rgba(0,0,0,0.3) !important; }
+.dark .shadow-lg { box-shadow: 0 10px 15px rgba(0,0,0,0.3) !important; }
+.dark .shadow-2xl { box-shadow: 0 25px 50px rgba(0,0,0,0.5) !important; }
 
 /* ─── Hide scrollbar while keeping scroll functionality ─── */
 .scrollbar-hidden {
