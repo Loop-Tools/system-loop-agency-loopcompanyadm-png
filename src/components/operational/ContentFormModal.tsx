@@ -109,6 +109,11 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
       if (!taskRes.ok) throw new Error("Erro ao vincular conteúdo à tarefa");
       const updatedTask = await taskRes.json();
 
+      // 3. Submit content for review automatically
+      await fetch(`/api/content/${contentData.id}/submit-for-review`, {
+        method: "POST",
+      });
+
       onSuccess(updatedTask);
       onClose();
     } catch (e: any) {
