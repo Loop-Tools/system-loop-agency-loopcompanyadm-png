@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import {
-  LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2,
-  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks, FolderPlus, Check,
+  LayoutDashboard, FileText, Users, LogOut, UserCheck, X, BarChart2,
+  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, FolderPlus, Check, Loader2,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 
@@ -23,9 +23,7 @@ interface Client { id: string; name: string; }
 interface ClientFolder { id: string; name: string; color: string; clients: Client[]; }
 
 function LoopLogo({ collapsed }: { collapsed: boolean }) {
-  if (collapsed) {
-    return <Logo className="h-7 w-auto mx-auto" />;
-  }
+  if (collapsed) return <Logo className="h-7 w-auto mx-auto" />;
   return <Logo className="h-8 w-auto" />;
 }
 
@@ -101,24 +99,55 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
       .finally(() => setClientsLoading(false));
   }, [isAdmin, operationalOpen, activeClientId]);
 
-  const navItems = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    ...(!isCollaborator ? [{ href: "/dashboard/content", label: "Conteúdos", icon: FileText }] : []),
-    ...(!isCollaborator ? [{ href: "/dashboard/insights", label: "Insights", icon: BarChart2 }] : []),
-    ...(isInternal
-      ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
-      : []),
-    ...(isAdmin
-      ? [
-          { href: "/dashboard/admin", label: "Clientes", icon: Users },
-          { href: "/dashboard/admin/collaborators", label: "Colaboradores", icon: UserCheck },
-        ]
-      : []),
-  ];
-
   const ROLE_LABEL: Record<string, string> = {
     ADMIN: "Admin", DIRECTOR: "Diretor", COLLABORATOR: "Colaborador", CLIENT: "Cliente",
   };
+
+  // ─── Nav item renderer ─────────────────────────────────────────────────────
+  function NavItem({ href, label, icon: Icon, badge }: { href: string; label: string; icon: React.ComponentType<any>; badge?: string }) {
+    const isActive = pathname === href;
+    return (
+      <Link
+        href={href}
+        onClick={onClose}
+        title={collapsed ? label : undefined}
+        className={cn(
+          "flex items-center rounded-lg text-sm transition-all duration-150",
+          collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
+          isActive
+            ? "font-semibold"
+            : "font-normal hover:bg-white/[0.06] active:bg-white/10"
+        )}
+        style={
+          isActive
+            ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa", paddingLeft: collapsed ? undefined : "calc(0.75rem - 3px)" }
+            : { color: "rgba(255,255,255,0.5)" }
+        }
+      >
+        <Icon className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isActive ? 2 : 1.5} />
+        {!collapsed && (
+          <span className="flex-1">{label}</span>
+        )}
+        {!collapsed && badge && (
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa" }}>
+            {badge}
+          </span>
+        )}
+      </Link>
+    );
+  }
+
+  // ─── Section label ─────────────────────────────────────────────────────────
+  function SectionLabel({ label }: { label: string }) {
+    if (collapsed) return <div className="my-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }} />;
+    return (
+      <div className="pt-4 pb-1 px-3">
+        <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.25)" }}>
+          {label}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <aside
@@ -153,8 +182,8 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
       {!collapsed && (
         <div className="px-5 pt-4 pb-1">
           <span
-            className="inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full tracking-wide"
-            style={{ background: "rgba(230,127,250,0.12)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.2)" }}
+            className="inline-flex items-center text-[11px] font-bold px-3 py-1 rounded-full tracking-wide uppercase"
+            style={{ background: "rgba(230,127,250,0.15)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.25)" }}
           >
             {ROLE_LABEL[user.role] ?? user.role}
           </span>
@@ -163,99 +192,76 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
 
       {/* Navigation */}
       <nav className={cn("flex-1 py-3 overflow-y-auto scrollbar-hidden", collapsed ? "px-2 space-y-0.5" : "px-3 space-y-0.5")}>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onClose}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                "flex items-center rounded-lg text-sm transition-all duration-150",
-                collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
-                isActive
-                  ? "font-semibold"
-                  : "font-normal hover:bg-white/[0.06] active:bg-white/10"
-              )}
-              style={
-                isActive
-                  ? {
-                      background: "rgba(230,127,250,0.15)",
-                      color: "#fff",
-                      borderLeft: "3px solid #e67efa",
-                      paddingLeft: collapsed ? undefined : "calc(0.75rem - 3px)",
-                    }
-                  : { color: "rgba(255,255,255,0.5)" }
-              }
-            >
-              <Icon className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isActive ? 2 : 1.5} />
-              {!collapsed && <span>{item.label}</span>}
-            </Link>
-          );
-        })}
 
-        {/* Divider */}
-        {isAdmin && (
-          <div className="my-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }} />
+        {/* ── Geral ── */}
+        <NavItem href="/dashboard" label="Dashboard" icon={LayoutDashboard} />
+        {isInternal && <NavItem href="/dashboard/my-tasks" label="Minhas Tarefas" icon={ClipboardList} />}
+
+        {/* ── Conteúdo ── */}
+        {!isCollaborator && (
+          <>
+            <SectionLabel label="Conteúdo" />
+            <NavItem href="/dashboard/content" label="Conteúdos" icon={FileText} />
+            <NavItem href="/dashboard/insights" label="Insights" icon={BarChart2} />
+          </>
         )}
 
-        {/* Tarefas */}
-        {isAdmin && (() => {
-          const isActive = pathname === "/dashboard/tasks";
-          return (
-            <Link
-              href="/dashboard/tasks"
-              onClick={onClose}
-              title={collapsed ? "Tarefas" : undefined}
-              className={cn(
-                "flex items-center rounded-lg text-sm transition-all duration-150",
-                collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
-                isActive ? "font-semibold" : "font-normal hover:bg-white/[0.06] active:bg-white/10"
-              )}
-              style={
-                isActive
-                  ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa", paddingLeft: collapsed ? undefined : "calc(0.75rem - 3px)" }
-                  : { color: "rgba(255,255,255,0.5)" }
-              }
-            >
-              <ListChecks className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isActive ? 2 : 1.5} />
-              {!collapsed && <span>Tarefas</span>}
-            </Link>
-          );
-        })()}
-
-        {/* Operacional */}
+        {/* ── Gestão (admin) ── */}
         {isAdmin && (
           <>
-            <button
-              onClick={() => setOperationalOpen((v) => !v)}
-              title={collapsed ? "Operacional" : undefined}
-              className={cn(
-                "flex items-center rounded-lg text-sm transition-all duration-150 w-full",
-                collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
-                isOnOperational ? "font-semibold" : "font-normal hover:bg-white/[0.06] active:bg-white/10"
-              )}
-              style={
-                isOnOperational
-                  ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa", paddingLeft: collapsed ? undefined : "calc(0.75rem - 3px)" }
-                  : { color: "rgba(255,255,255,0.5)" }
-              }
-            >
-              <Briefcase className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
-              {!collapsed && (
-                <>
-                  <span className="flex-1 text-left">Operacional</span>
-                  <ChevronDown className={cn("w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200", operationalOpen && "rotate-180")} />
-                </>
-              )}
-            </button>
+            <SectionLabel label="Gestão" />
+            <NavItem href="/dashboard/admin" label="Clientes" icon={Users} />
+            <NavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
+          </>
+        )}
+
+        {/* ── Operacional (admin) ── */}
+        {isAdmin && (
+          <>
+            <SectionLabel label="Operacional" />
+            {collapsed ? (
+              <Link
+                href="/dashboard/operational"
+                onClick={onClose}
+                title="Operacional"
+                className={cn(
+                  "flex items-center justify-center rounded-lg text-sm transition-all duration-150 p-2.5",
+                  isOnOperational ? "font-semibold" : "font-normal hover:bg-white/[0.06] active:bg-white/10"
+                )}
+                style={
+                  isOnOperational
+                    ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa" }
+                    : { color: "rgba(255,255,255,0.5)" }
+                }
+              >
+                <Briefcase className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
+              </Link>
+            ) : (
+              <button
+                onClick={() => setOperationalOpen((v) => !v)}
+                className={cn(
+                  "flex items-center rounded-lg text-sm transition-all duration-150 w-full gap-3 px-3 py-2.5",
+                  isOnOperational ? "font-semibold" : "font-normal hover:bg-white/[0.06] active:bg-white/10"
+                )}
+                style={
+                  isOnOperational
+                    ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa", paddingLeft: "calc(0.75rem - 3px)" }
+                    : { color: "rgba(255,255,255,0.5)" }
+                }
+              >
+                <Briefcase className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
+                <span className="flex-1 text-left">Clientes</span>
+                <ChevronDown className={cn("w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200", operationalOpen && "rotate-180")} />
+              </button>
+            )}
 
             {!collapsed && operationalOpen && (
               <div className="ml-4 border-l pl-3 space-y-0.5" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
                 {clientsLoading ? (
-                  <p className="text-[11px] px-3 py-1.5" style={{ color: "rgba(255,255,255,0.2)" }}>A carregar...</p>
+                  <div className="flex items-center gap-2 px-3 py-2">
+                    <Loader2 className="w-3 h-3 animate-spin" style={{ color: "rgba(255,255,255,0.3)" }} />
+                    <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.2)" }}>A carregar...</span>
+                  </div>
                 ) : (
                   <>
                     {folders.map((folder) => {
@@ -283,9 +289,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                                 href={`/dashboard/operational?clientId=${client.id}`}
                                 onClick={onClose}
                                 className="flex items-center gap-2 truncate rounded-lg pl-5 pr-2.5 py-1.5 text-[12px] transition-all hover:bg-white/[0.06]"
-                                style={isActive
-                                  ? { color: "#e67efa", fontWeight: 600 }
-                                  : { color: "rgba(255,255,255,0.38)" }}
+                                style={isActive ? { color: "#e67efa", fontWeight: 600 } : { color: "rgba(255,255,255,0.38)" }}
                               >
                                 <span className="w-1 h-1 rounded-full flex-shrink-0" style={{ background: isActive ? "#e67efa" : "rgba(255,255,255,0.2)" }} />
                                 {client.name}
@@ -316,9 +320,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                               href={`/dashboard/operational?clientId=${client.id}`}
                               onClick={onClose}
                               className="flex items-center gap-2 truncate rounded-lg px-2.5 py-1.5 text-[12px] transition-all hover:bg-white/[0.06]"
-                              style={isActive
-                                ? { color: "#e67efa", fontWeight: 600 }
-                                : { color: "rgba(255,255,255,0.38)" }}
+                              style={isActive ? { color: "#e67efa", fontWeight: 600 } : { color: "rgba(255,255,255,0.38)" }}
                             >
                               <span className="w-1 h-1 rounded-full flex-shrink-0" style={{ background: isActive ? "#e67efa" : "rgba(255,255,255,0.2)" }} />
                               {client.name}

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, Bell, AtSign, LayoutDashboard, FileText, Kanban, ListTodo } from "lucide-react";
+import { Menu, Bell, AtSign, LayoutDashboard, FileText, Kanban, ListTodo, Users } from "lucide-react";
 import SidebarV2 from "./SidebarV2";
 import Link from "next/link";
 import Logo from "./Logo";
@@ -14,13 +14,32 @@ interface Props {
   children: React.ReactNode;
 }
 
-const BOTTOM_NAV = [
-  { href: "/dashboard",               icon: LayoutDashboard, label: "Home" },
-  { href: "/dashboard/content",       icon: FileText,         label: "Conteúdos" },
-  { href: "/dashboard/operational",   icon: Kanban,           label: "Operacional" },
-  { href: "/dashboard/my-tasks",      icon: ListTodo,         label: "Tarefas" },
-  { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
-];
+function getBottomNav(role: string) {
+  const isAdmin = role === "ADMIN" || role === "DIRECTOR";
+  const isCollaborator = role === "COLLABORATOR";
+  const isClient = role === "CLIENT";
+
+  if (isClient) return [
+    { href: "/dashboard",               icon: LayoutDashboard, label: "Home" },
+    { href: "/dashboard/content",       icon: FileText,         label: "Conteúdos" },
+    { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
+  ];
+
+  if (isCollaborator) return [
+    { href: "/dashboard",               icon: LayoutDashboard, label: "Home" },
+    { href: "/dashboard/my-tasks",      icon: ListTodo,         label: "Tarefas" },
+    { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
+  ];
+
+  // Admin / Director
+  return [
+    { href: "/dashboard",               icon: LayoutDashboard, label: "Home" },
+    { href: "/dashboard/my-tasks",      icon: ListTodo,         label: "Tarefas" },
+    { href: "/dashboard/operational",   icon: Kanban,           label: "Operacional" },
+    { href: "/dashboard/admin",         icon: Users,            label: "Clientes" },
+    { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
+  ];
+}
 
 export default function DashboardShellV2({ user, unreadCount: initialUnread, children }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -160,7 +179,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
         }}
       >
         <div className="flex items-center justify-around px-1 pt-2 pb-3">
-          {BOTTOM_NAV.map(({ href, icon: Icon, label, badge }) => {
+          {getBottomNav(user.role).map(({ href, icon: Icon, label, badge }) => {
             const isActive = pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
             const showBadge = badge && unreadCount > 0;
             return (
