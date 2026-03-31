@@ -137,7 +137,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
         </div>}
 
         {/* Status */}
-        {!hiddenCols.has("status") && <div className="px-2">
+        {!hiddenCols.has("status") && <div className="flex items-center justify-center px-1">
           <StatusPill status={task.status} onChange={s => patch({ status: s })} />
         </div>}
 
@@ -149,7 +149,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
         </div>}
 
         {/* Conteúdo */}
-        {!hiddenCols.has("content") && <div className="px-1 overflow-hidden">
+        {!hiddenCols.has("content") && <div className="flex items-center justify-center px-1 overflow-hidden">
           <LinkedContentCell
             task={task}
             clientName={clientName}
@@ -158,21 +158,21 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
         </div>}
 
         {/* Anexo */}
-        {!hiddenCols.has("attachment") && <div className="px-1">
+        {!hiddenCols.has("attachment") && <div className="flex items-center justify-center px-1">
           <AnexoCell
             value={task.briefFile}
             onChange={url => patch({ briefFile: url } as any)} />
         </div>}
 
         {/* Link */}
-        {!hiddenCols.has("link") && <div className="px-1">
+        {!hiddenCols.has("link") && <div className="flex items-center justify-center px-1">
           <LinkCell
             value={task.contentUrl}
             onChange={url => patch({ contentUrl: url } as any)} />
         </div>}
 
         {/* Atualizado / Eliminar */}
-        {!hiddenCols.has("updated") && <div className="px-2 flex items-center overflow-hidden">
+        {!hiddenCols.has("updated") && <div className="px-1 flex items-center justify-center overflow-hidden">
           <span className="truncate flex-1 group-hover/row:hidden" style={{ fontSize: 12, color: COLOR.secondaryText }}>
             {relTime(task.updatedAt)}
           </span>

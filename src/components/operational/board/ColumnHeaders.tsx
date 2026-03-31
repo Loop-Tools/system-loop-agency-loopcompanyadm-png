@@ -9,7 +9,7 @@ interface ColumnHeadersProps {
   hiddenCols?: Set<string>;
 }
 
-const CENTERED_COLS = new Set(["💬", "Pessoa", "Data", "Revisor", "Anexo"]);
+const CENTERED_COLS = new Set(["💬", "Pessoa", "Data", "Revisor", "Conteúdo", "Anexo", "Link"]);
 
 export function ColumnHeaders({ sortBy, sortDir, onSort, hiddenCols = new Set() }: ColumnHeadersProps) {
   const sortableColumns = ["Elemento", "Pessoa", "Data", "Status", "Revisor", "Atualizado"];
