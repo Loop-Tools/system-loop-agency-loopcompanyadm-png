@@ -36,55 +36,57 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       data: { status: newStatus, adminFeedback: null },
     });
 
-    try {
-      if (wasClientRejected) {
-        // Send directly to client — notify client
-        await notifyClientReview({
-          contentId: content.id,
-          contentTitle: content.title,
-          client: { id: content.user.id, name: content.user.name, email: content.user.email },
-        });
+    // Fire side-effects (emails, notifications, task updates) without blocking the response
+    const collaboratorName = (session.user as any).name || "Colaborador";
+    const sideEffects = async () => {
+      try {
+        if (wasClientRejected) {
+          await Promise.all([
+            notifyClientReview({
+              contentId: content.id,
+              contentTitle: content.title,
+              client: { id: content.user.id, name: content.user.name, email: content.user.email },
+            }),
+            ...((content as any).tasks ?? []).map((task: any) =>
+              prisma.task.update({ where: { id: task.id }, data: { status: "IN_APPROVAL" } })
+            ),
+          ]);
+        } else {
+          const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "DIRECTOR"] } }, select: { id: true, email: true } });
+          const tasks = (content as any).tasks ?? [];
 
-        // Update linked tasks status
-        for (const task of (content as any).tasks ?? []) {
-          await prisma.task.update({
-            where: { id: task.id },
-            data: { status: "IN_APPROVAL" },
-          });
+          await Promise.all([
+            notifyAdminReview({
+              contentId: content.id,
+              contentTitle: content.title,
+              collaboratorName,
+              admins,
+            }),
+            ...tasks.map((task: any) =>
+              prisma.task.update({ where: { id: task.id }, data: { status: "IN_APPROVAL" } })
+            ),
+            ...tasks
+              .filter((task: any) => task.reviewerId)
+              .map((task: any) =>
+                prisma.notification.create({
+                  data: {
+                    userId: task.reviewerId,
+                    type: "TASK_APPROVAL",
+                    title: "Tarefa enviada para aprovação",
+                    message: `A tarefa "${task.title}" foi enviada para a tua aprovação por ${collaboratorName}.`,
+                    taskId: task.id,
+                    contentId: content.id,
+                    link: `/dashboard/operational?clientId=${task.clientId}`,
+                  },
+                })
+              ),
+          ]);
         }
-      } else {
-        // Normal flow — notify admins for internal review
-        const admins = await prisma.user.findMany({ where: { role: { in: ["ADMIN", "DIRECTOR"] } }, select: { id: true, email: true } });
-        await notifyAdminReview({
-          contentId: content.id,
-          contentTitle: content.title,
-          collaboratorName: (session.user as any).name || "Colaborador",
-          admins,
-        });
+      } catch (e) { console.error("submit-for-review side-effects error:", e); }
+    };
 
-        // For each linked task: change status and notify reviewer
-        for (const task of (content as any).tasks ?? []) {
-          await prisma.task.update({
-            where: { id: task.id },
-            data: { status: "IN_APPROVAL" },
-          });
-
-          if (task.reviewerId) {
-            await prisma.notification.create({
-              data: {
-                userId: task.reviewerId,
-                type: "TASK_APPROVAL",
-                title: "Tarefa enviada para aprovação",
-                message: `A tarefa "${task.title}" foi enviada para a tua aprovação por ${(session.user as any).name || "um colaborador"}.`,
-                taskId: task.id,
-                contentId: content.id,
-                link: `/dashboard/operational?clientId=${task.clientId}`,
-              },
-            });
-          }
-        }
-      }
-    } catch (e) { console.error("submit-for-review side-effects error:", e); }
+    // Don't await — let side-effects run in the background
+    sideEffects();
 
     return NextResponse.json(updated);
   } catch (e) {

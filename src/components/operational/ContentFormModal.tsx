@@ -100,19 +100,19 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
       const contentData = await contentRes.json();
       if (!contentRes.ok) throw new Error(contentData.error || "Erro ao criar conteúdo");
 
-      // 2. Link the content to the task
-      const taskRes = await fetch(`/api/tasks/${taskId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentId: contentData.id }),
-      });
+      // 2 & 3. Link content to task + submit for review in parallel
+      const [taskRes] = await Promise.all([
+        fetch(`/api/tasks/${taskId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contentId: contentData.id }),
+        }),
+        fetch(`/api/content/${contentData.id}/submit-for-review`, {
+          method: "POST",
+        }),
+      ]);
       if (!taskRes.ok) throw new Error("Erro ao vincular conteúdo à tarefa");
       const updatedTask = await taskRes.json();
-
-      // 3. Submit content for review automatically
-      await fetch(`/api/content/${contentData.id}/submit-for-review`, {
-        method: "POST",
-      });
 
       onSuccess(updatedTask);
       onClose();
