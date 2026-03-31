@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await auth();
     const rolePost = (session?.user as any)?.role;
-    if (!session?.user || (rolePost !== "ADMIN" && rolePost !== "DIRECTOR")) {
+    if (!session?.user || (rolePost !== "ADMIN" && rolePost !== "DIRECTOR" && rolePost !== "COLLABORATOR")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
