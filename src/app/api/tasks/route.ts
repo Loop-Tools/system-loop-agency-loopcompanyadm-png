@@ -22,7 +22,13 @@ export async function GET(req: NextRequest) {
       });
     } else if (role === "COLLABORATOR") {
       tasks = await prisma.task.findMany({
-        where: { collaboratorId: userId, ...(clientId ? { clientId } : {}) },
+        where: {
+          OR: [
+            { collaboratorId: userId },
+            { assignees: { some: { userId } } },
+          ],
+          ...(clientId ? { clientId } : {}),
+        },
         include: taskInclude,
         orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
       });

@@ -37,7 +37,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     if (role === "COLLABORATOR") {
-      if (task.collaboratorId !== session.user.id) {
+      const isAssignee = await prisma.taskAssignee.findFirst({
+        where: { taskId: params.id, userId: session.user.id },
+      });
+      if (task.collaboratorId !== session.user.id && !isAssignee) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
       const oldStatus = task.status;
