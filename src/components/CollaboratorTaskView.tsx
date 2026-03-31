@@ -368,7 +368,7 @@ export default function CollaboratorTaskView() {
   const [mentionUsers, setMentionUsers] = useState<{ id: string; name: string; email: string }[]>([]);
 
   async function loadTasks() {
-    const res = await fetch("/api/tasks");
+    const res = await fetch("/api/tasks?mine=true");
     const data = await res.json();
     if (Array.isArray(data)) setTasks(data);
   }

@@ -105,10 +105,9 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     ...(!isCollaborator ? [{ href: "/dashboard/content", label: "Conteúdos", icon: FileText }] : []),
     ...(!isCollaborator ? [{ href: "/dashboard/insights", label: "Insights", icon: BarChart2 }] : []),
-    ...(isCollaborator
+    ...(isInternal
       ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
       : []),
-    ...(isAdmin ? [{ href: "/dashboard/integrations", label: "Integrações", icon: Link2 }] : []),
     ...(isAdmin
       ? [
           { href: "/dashboard/admin", label: "Clientes", icon: Users },

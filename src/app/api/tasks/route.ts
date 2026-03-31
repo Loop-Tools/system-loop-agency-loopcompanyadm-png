@@ -12,15 +12,16 @@ export async function GET(req: NextRequest) {
     const role = (session.user as any).role as string;
     const userId = session.user.id!;
     const clientId = req.nextUrl.searchParams.get("clientId");
+    const mine = req.nextUrl.searchParams.get("mine") === "true";
 
     let tasks;
-    if (isAdminLevel(role)) {
+    if (isAdminLevel(role) && !mine) {
       tasks = await prisma.task.findMany({
         where: clientId ? { clientId } : undefined,
         include: taskInclude,
         orderBy: [{ groupId: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
       });
-    } else if (role === "COLLABORATOR") {
+    } else if (role === "COLLABORATOR" || (isAdminLevel(role) && mine)) {
       tasks = await prisma.task.findMany({
         where: {
           OR: [
