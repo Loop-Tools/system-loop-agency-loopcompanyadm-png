@@ -45,6 +45,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         where: { id: params.id },
         data: {
           status: body.status ?? task.status,
+          contentId: body.contentId !== undefined ? (body.contentId || null) : task.contentId,
           contentFile: body.contentFile !== undefined ? (body.contentFile || null) : task.contentFile,
           contentUrl: body.contentUrl !== undefined ? (body.contentUrl || null) : task.contentUrl,
         },
