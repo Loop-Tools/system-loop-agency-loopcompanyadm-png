@@ -5,7 +5,7 @@ export function isAdminLevel(role: string): boolean {
 
 /** Roles que pertencem à equipa interna */
 export function isInternalRole(role: string): boolean {
-  return role === "ADMIN" || role === "DIRECTOR" || role === "COLLABORATOR";
+  return role === "ADMIN" || role === "DIRECTOR" || role === "COLLABORATOR" || role === "COMERCIAL";
 }
 
 /** Apenas ADMIN tem acesso a configurações internas (alterar passwords, eliminar utilizadores) */
@@ -13,13 +13,19 @@ export function isAdminOnly(role: string): boolean {
   return role === "ADMIN";
 }
 
+/** Roles com acesso ao CRM */
+export function hasCrmAccess(role: string): boolean {
+  return role === "ADMIN" || role === "DIRECTOR" || role === "COMERCIAL";
+}
+
 /** Roles permitidas ao criar um membro de equipa */
-export const INTERNAL_ROLES = ["ADMIN", "DIRECTOR", "COLLABORATOR"] as const;
+export const INTERNAL_ROLES = ["ADMIN", "DIRECTOR", "COLLABORATOR", "COMERCIAL"] as const;
 export type InternalRole = typeof INTERNAL_ROLES[number];
 
 export const ROLE_LABELS: Record<string, string> = {
   ADMIN: "Admin",
   DIRECTOR: "Director",
   COLLABORATOR: "Colaborador",
+  COMERCIAL: "Comercial",
   CLIENT: "Cliente",
 };

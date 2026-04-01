@@ -12,7 +12,7 @@ export default async function CollaboratorsPage() {
 
   const [collaborators, clients] = await Promise.all([
     prisma.user.findMany({
-      where: { role: { in: ["COLLABORATOR", "DIRECTOR", "ADMIN"] } },
+      where: { role: { in: ["COLLABORATOR", "DIRECTOR", "ADMIN", "COMERCIAL"] } },
       select: {
         id: true, name: true, email: true, role: true, createdAt: true,
         collaboratorOf: {

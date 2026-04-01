@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, Bell, AtSign, LayoutDashboard, FileText, Kanban, ListTodo, Users, Moon, Sun } from "lucide-react";
+import { Menu, Bell, AtSign, LayoutDashboard, FileText, Kanban, ListTodo, Users, Moon, Sun, Target } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 import SidebarV2 from "./SidebarV2";
 import Link from "next/link";
@@ -28,6 +28,13 @@ function getBottomNav(role: string) {
 
   if (isCollaborator) return [
     { href: "/dashboard",               icon: LayoutDashboard, label: "Home" },
+    { href: "/dashboard/my-tasks",      icon: ListTodo,         label: "Tarefas" },
+    { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
+  ];
+
+  if (role === "COMERCIAL") return [
+    { href: "/dashboard",               icon: LayoutDashboard, label: "Home" },
+    { href: "/dashboard/crm",           icon: Target,           label: "CRM" },
     { href: "/dashboard/my-tasks",      icon: ListTodo,         label: "Tarefas" },
     { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
   ];

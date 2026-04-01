@@ -23,7 +23,7 @@ model User {
   email     String   @unique
   name      String
   password  String
-  role      String   @default("CLIENT") // CLIENT | ADMIN | DIRECTOR | COLLABORATOR
+  role      String   @default("CLIENT") // CLIENT | ADMIN | DIRECTOR | COLLABORATOR | COMERCIAL
   phone            String?
   avatar           String?
   folderId         String?
@@ -53,6 +53,10 @@ model User {
   subItemsReviewed SubItem[] @relation("SubItemReviewer")
   taskActivityLog  TaskActivityLog[]
   taskAssignments  TaskAssignee[]
+
+  crmContacts       CrmContact[]     @relation("CrmContactOwner")
+  crmConvertedFrom  CrmContact[]     @relation("CrmConvertedUser")
+  crmInteractions   CrmInteraction[] @relation("CrmInteractionUser")
 }
 
 model TaskAssignee {
@@ -268,4 +272,48 @@ model TaskActivityLog {
 
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── CRM ──────────────────────────────────────────────────────────────────────
+
+model CrmContact {
+  id              String    @id @default(cuid())
+  name            String
+  company         String?
+  email           String?
+  phone           String?
+  notes           String?
+  leadSource      String?
+  contractValue   Decimal?  @default(0) @db.Decimal(12, 2)
+
+  stage           String    @default("LEAD")
+  // LEAD | CONTACTO | PROPOSTA | NEGOCIACAO | FECHADO_GANHO | FECHADO_PERDIDO
+
+  sortOrder       Int       @default(0)
+  lostReason      String?
+  wonAt           DateTime?
+  convertedUserId String?
+
+  ownerId         String
+  owner           User      @relation("CrmContactOwner", fields: [ownerId], references: [id])
+  convertedUser   User?     @relation("CrmConvertedUser", fields: [convertedUserId], references: [id])
+
+  interactions    CrmInteraction[]
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model CrmInteraction {
+  id        String   @id @default(cuid())
+  contactId String
+  userId    String
+  type      String   // CALL | MEETING | EMAIL | NOTE
+  summary   String
+  details   String?
+
+  contact   CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  user      User       @relation("CrmInteractionUser", fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
 }

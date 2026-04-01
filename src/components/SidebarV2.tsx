@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Users, LogOut, UserCheck, X, BarChart2,
   ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, FolderPlus, Check, Loader2,
+  Target, TrendingUp,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 
@@ -32,7 +33,9 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
   const searchParams = useSearchParams();
   const isAdmin = user.role === "ADMIN" || user.role === "DIRECTOR";
   const isCollaborator = user.role === "COLLABORATOR";
-  const isInternal = isAdmin || isCollaborator;
+  const isComercial = user.role === "COMERCIAL";
+  const isInternal = isAdmin || isCollaborator || isComercial;
+  const hasCrm = isAdmin || isComercial;
 
   const isOnOperational = pathname.startsWith("/dashboard/operational");
   const activeClientId = searchParams.get("clientId");
@@ -100,7 +103,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
   }, [isAdmin, operationalOpen, activeClientId]);
 
   const ROLE_LABEL: Record<string, string> = {
-    ADMIN: "Admin", DIRECTOR: "Diretor", COLLABORATOR: "Colaborador", CLIENT: "Cliente",
+    ADMIN: "Admin", DIRECTOR: "Diretor", COLLABORATOR: "Colaborador", COMERCIAL: "Comercial", CLIENT: "Cliente",
   };
 
   // ─── Nav item renderer ─────────────────────────────────────────────────────
@@ -212,6 +215,15 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
             <SectionLabel label="Gestão" />
             <NavItem href="/dashboard/admin" label="Clientes" icon={Users} />
             <NavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
+          </>
+        )}
+
+        {/* ── CRM (admin + comercial) ── */}
+        {hasCrm && (
+          <>
+            <SectionLabel label="Comercial" />
+            <NavItem href="/dashboard/crm" label="Pipeline" icon={Target} />
+            <NavItem href="/dashboard/crm/dashboard" label="Dashboard Vendas" icon={TrendingUp} />
           </>
         )}
 

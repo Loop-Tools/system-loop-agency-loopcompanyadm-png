@@ -186,6 +186,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
               className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] bg-white text-[#1a0d2c]"
             >
               <option value="COLLABORATOR">Colaborador</option>
+              <option value="COMERCIAL">Comercial</option>
               <option value="DIRECTOR">Diretor</option>
               <option value="ADMIN">Admin</option>
             </select>

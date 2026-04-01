@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     if (existing) return NextResponse.json({ error: "Email já cadastrado" }, { status: 400 });
 
     const hashed = await bcrypt.hash(body.password, 10);
-    const allowedRoles = ["COLLABORATOR", "DIRECTOR", "ADMIN", "CLIENT"];
+    const allowedRoles = ["COLLABORATOR", "DIRECTOR", "ADMIN", "CLIENT", "COMERCIAL"];
     const role = allowedRoles.includes(body.role) ? body.role : "COLLABORATOR";
 
     let user;
