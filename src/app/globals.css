@@ -22,15 +22,25 @@
 .dark [style*="background: #fafbfc"],
 .dark [style*="background: rgb(255"] { background: #0f0a1a !important; }
 
-/* ── Text — inline style colors (secondary shades) ── */
+/* ── Text — inline style colors (secondary shades, hex + rgb) ── */
 .dark [style*="color: #6b7280"],
-.dark [style*="color:#6b7280"] { color: #9990a8 !important; }
+.dark [style*="color:#6b7280"],
+.dark [style*="color: rgb(107, 114, 128)"],
+.dark [style*="color: rgb(107,114,128)"] { color: #9990a8 !important; }
 
 .dark [style*="color: #9ca3af"],
-.dark [style*="color:#9ca3af"] { color: #7a7190 !important; }
+.dark [style*="color:#9ca3af"],
+.dark [style*="color: rgb(156, 163, 175)"],
+.dark [style*="color: rgb(156,163,175)"] { color: #7a7190 !important; }
 
 .dark [style*="color: #94a3b8"],
-.dark [style*="color:#94a3b8"] { color: #706888 !important; }
+.dark [style*="color:#94a3b8"],
+.dark [style*="color: rgb(148, 163, 184)"],
+.dark [style*="color: rgb(148,163,184)"] { color: #706888 !important; }
+
+/* ── Operational board row borders (inline borderBottom) ── */
+.dark [style*="border-bottom: 1px solid rgb(230"],
+.dark [style*="border-bottom: 1px solid rgb(230, 233, 239)"] { border-bottom-color: rgba(255,255,255,0.06) !important; }
 
 /* ── Text — Tailwind classes ── */
 .dark .text-\[\#1a0d2c\] { color: #f0edf5 !important; }
@@ -107,19 +117,33 @@
 .dark a[style*="color: #e67efa"] { color: #e67efa !important; }
 .dark a[style*="color: #0073EA"] { color: #579BFC !important; }
 
-/* ── Catch-all: any element with inline dark text color ── */
+/* ── Catch-all: any element with inline dark text color (hex + rgb) ── */
 .dark [style*="color: #1a0d2c"],
-.dark [style*="color:#1a0d2c"] { color: #f0edf5 !important; }
-.dark [style*="color: #323338"],
-.dark [style*="color:#323338"] { color: #e0dae8 !important; }
-.dark [style*="color: #676879"],
-.dark [style*="color:#676879"] { color: #a89db8 !important; }
-.dark [style*="color: #374151"],
-.dark [style*="color:#374151"] { color: #b0a6c0 !important; }
-.dark [style*="color: #C5C7D0"],
-.dark [style*="color:#C5C7D0"] { color: #5a5270 !important; }
+.dark [style*="color:#1a0d2c"],
+.dark [style*="color: rgb(26, 13, 44)"],
+.dark [style*="color: rgb(26,13,44)"] { color: #f0edf5 !important; }
 
-/* ── Catch-all: any element with inline light backgrounds ── */
+.dark [style*="color: #323338"],
+.dark [style*="color:#323338"],
+.dark [style*="color: rgb(50, 51, 56)"],
+.dark [style*="color: rgb(50,51,56)"] { color: #e0dae8 !important; }
+
+.dark [style*="color: #676879"],
+.dark [style*="color:#676879"],
+.dark [style*="color: rgb(103, 104, 121)"],
+.dark [style*="color: rgb(103,104,121)"] { color: #a89db8 !important; }
+
+.dark [style*="color: #374151"],
+.dark [style*="color:#374151"],
+.dark [style*="color: rgb(55, 65, 81)"],
+.dark [style*="color: rgb(55,65,81)"] { color: #b0a6c0 !important; }
+
+.dark [style*="color: #C5C7D0"],
+.dark [style*="color:#C5C7D0"],
+.dark [style*="color: rgb(197, 199, 208)"],
+.dark [style*="color: rgb(197,199,208)"] { color: #5a5270 !important; }
+
+/* ── Catch-all: any element with inline light backgrounds (hex + rgb) ── */
 .dark [style*="background: #fff"],
 .dark [style*="background:#fff"],
 .dark [style*="background: #FFF"],
@@ -127,8 +151,14 @@
 .dark [style*="background: white"],
 .dark [style*="background:white"],
 .dark [style*="background-color: white"],
+.dark [style*="background-color: rgb(255"],
 .dark [style*="background: rgb(255, 255, 255)"],
 .dark [style*="background: rgb(255,255,255)"] { background: #1a1425 !important; }
+
+.dark [style*="background: rgb(246, 247, 251)"],
+.dark [style*="background: rgb(246,247,251)"],
+.dark [style*="background: rgb(245, 244, 248)"],
+.dark [style*="background: rgb(245,244,248)"] { background: #0f0a1a !important; }
 
 .dark [style*="background: #f5f4f8"],
 .dark [style*="background:#f5f4f8"],
@@ -141,7 +171,8 @@
 
 /* ── Catch-all: inline borders ── */
 .dark [style*="border-color: #E6E9EF"],
-.dark [style*="borderColor"],
+.dark [style*="border-color: rgb(230, 233, 239)"],
+.dark [style*="border-color: rgb(230,233,239)"],
 .dark [style*="border-bottom: 1px solid #"],
 .dark [style*="border: 1px solid rgba(0"],
 .dark [style*="border: 1px solid rgba(0, 0, 0"] { border-color: rgba(255,255,255,0.08) !important; }
