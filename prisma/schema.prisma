@@ -284,7 +284,8 @@ model CrmContact {
   phone           String?
   notes           String?
   leadSource      String?
-  contractValue   Decimal?  @default(0) @db.Decimal(12, 2)
+  contractValue          Decimal?  @default(0) @db.Decimal(12, 2)
+  paidTrafficInvestment  Decimal?  @default(0) @db.Decimal(12, 2)
 
   stage           String    @default("LEAD")
   // LEAD | CONTACTO | PROPOSTA | NEGOCIACAO | FECHADO_GANHO | FECHADO_PERDIDO

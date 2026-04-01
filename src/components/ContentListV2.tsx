@@ -9,7 +9,7 @@ import {
 import { ptBR } from "date-fns/locale";
 import { showToast } from "@/lib/toast";
 import {
-  MessageSquare, Calendar, Search, FileText, Image, Video, List,
+  MessageSquare, Calendar, Search, FileText, Image, Video, List, Users,
   ChevronLeft, ChevronRight, MoreHorizontal, CalendarClock, Trash2, X, Loader2,
   LayoutGrid,
 } from "lucide-react";
@@ -437,48 +437,41 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
 
   return (
     <div ref={menuRef}>
-      {/* Client tabs */}
+      {/* Client filter + selected client name */}
       {isInternal && clients.length > 0 && (
-        <div className="mb-6 border-b border-slate-100">
-          <div className="relative">
-            {tabsScrollState.left && (
-              <div className="absolute left-0 top-0 bottom-0 w-8 z-10 pointer-events-none"
-                style={{ background: "linear-gradient(to right, #f5f4f8, transparent)" }} />
-            )}
-            {tabsScrollState.right && (
-              <div className="absolute right-0 top-0 bottom-0 w-8 z-10 pointer-events-none"
-                style={{ background: "linear-gradient(to left, #f5f4f8, transparent)" }} />
-            )}
-            <div ref={tabsRef} className="flex gap-1 overflow-x-auto pb-0 scrollbar-hide">
+        <div className="mb-5">
+          {activeClientId && (
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-lg font-bold" style={{ color: "#1a0d2c" }}>
+                {clients.find(c => c.id === activeClientId)?.name ?? "Cliente"}
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: "#e67efa", color: "#1a0d2c" }}>
+                {contents.filter(c => c.user.id === activeClientId).length} conteúdos
+              </span>
               <button onClick={() => selectClient("")}
-                className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all border-b-2 -mb-px"
-                style={activeClientId === ""
-                  ? { borderBottomColor: "#e67efa", color: "#1a0d2c", background: "rgba(230,127,250,0.06)" }
-                  : { borderBottomColor: "transparent", color: "#94a3b8" }}>
-                Todos
-                <span className="text-xs px-1.5 py-0.5 rounded-full font-bold"
-                  style={activeClientId === "" ? { background: "#e67efa", color: "#1a0d2c" } : { background: "#f1f5f9", color: "#94a3b8" }}>
-                  {contents.length}
-                </span>
+                className="ml-1 p-1 rounded-lg hover:bg-slate-100 transition-colors" title="Limpar filtro">
+                <X className="w-4 h-4 text-slate-400" />
               </button>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-slate-400 flex-shrink-0" />
+            <select
+              value={activeClientId}
+              onChange={(e) => selectClient(e.target.value)}
+              className="px-3 py-2 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#e67efa] min-w-[180px]"
+              style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)" }}
+            >
+              <option value="">Todos os clientes ({contents.length})</option>
               {clients.map((client) => {
                 const count = contents.filter((c) => c.user.id === client.id).length;
-                const active = activeClientId === client.id;
                 return (
-                  <button key={client.id} onClick={() => selectClient(client.id)}
-                    className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all border-b-2 -mb-px"
-                    style={active
-                      ? { borderBottomColor: "#e67efa", color: "#1a0d2c", background: "rgba(230,127,250,0.06)" }
-                      : { borderBottomColor: "transparent", color: "#94a3b8" }}>
-                    {client.name}
-                    <span className="text-xs px-1.5 py-0.5 rounded-full font-bold"
-                      style={active ? { background: "#e67efa", color: "#1a0d2c" } : { background: "#f1f5f9", color: "#94a3b8" }}>
-                      {count}
-                    </span>
-                  </button>
+                  <option key={client.id} value={client.id}>
+                    {client.name} ({count})
+                  </option>
                 );
               })}
-            </div>
+            </select>
           </div>
         </div>
       )}

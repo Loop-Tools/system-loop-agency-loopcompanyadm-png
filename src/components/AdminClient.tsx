@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight } from "lucide-react";
+import PhoneInput from "@/components/ui/PhoneInput";
 import ConfirmModal from "@/components/ConfirmModal";
 import Link from "next/link";
 
@@ -262,9 +263,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
             </div>
             <div>
               <label className="block text-sm font-medium text-[#1a0d2c] mb-1">WhatsApp <span className="text-slate-400 font-normal">(opcional)</span></label>
-              <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
-                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
-                placeholder="Ex: 351926214798" />
+              <PhoneInput value={phone} onChange={setPhone} placeholder="Número de telefone" />
             </div>
             {folders.length > 0 && (
               <div>
@@ -421,9 +420,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
               </div>
               <div>
                 <label className="block text-sm font-medium text-[#1a0d2c] mb-1">WhatsApp <span className="text-slate-400 font-normal">(opcional)</span></label>
-                <input type="tel" value={editPhone} onChange={(e) => setEditPhone(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
-                  placeholder="Ex: 351926214798" />
+                <PhoneInput value={editPhone} onChange={setEditPhone} placeholder="Número de telefone" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-[#1a0d2c] mb-1">

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef } from "react";
-import { Paperclip, X, Loader2, FileText, FileSpreadsheet, Presentation, File } from "lucide-react";
+import { Paperclip, X, Loader2, FileText, FileSpreadsheet, Presentation, File, ImageIcon } from "lucide-react";
 import { COLOR } from "../constants";
 
 interface AnexoCellProps {
@@ -8,8 +8,13 @@ interface AnexoCellProps {
   onChange?: (url: string | null) => void;
 }
 
+function isImage(url: string) {
+  return url.toLowerCase().match(/\.(png|jpe?g|gif|webp|avif|svg)$/);
+}
+
 function getFileIcon(url: string) {
   const lower = url.toLowerCase();
+  if (lower.match(/\.(png|jpe?g|gif|webp|avif|svg)$/)) return <ImageIcon className="w-3 h-3" style={{ color: "#8b5cf6" }} />;
   if (lower.match(/\.(pdf)$/)) return <FileText className="w-3 h-3" style={{ color: "#E2445C" }} />;
   if (lower.match(/\.(doc|docx)$/)) return <FileText className="w-3 h-3" style={{ color: "#2B5CE6" }} />;
   if (lower.match(/\.(xls|xlsx|csv)$/)) return <FileSpreadsheet className="w-3 h-3" style={{ color: "#00C875" }} />;
@@ -57,7 +62,11 @@ export function AnexoCell({ value, onChange }: AnexoCellProps) {
         <a href={value} target="_blank" rel="noopener noreferrer"
           className="flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 transition-colors max-w-full"
           title={getFileName(value)}>
-          {getFileIcon(value)}
+          {isImage(value) ? (
+            <img src={value} alt="" className="w-6 h-6 rounded object-cover flex-shrink-0" />
+          ) : (
+            getFileIcon(value)
+          )}
           <span className="truncate" style={{ fontSize: 11, color: COLOR.blue, maxWidth: 60 }}>
             {getFileName(value)}
           </span>
@@ -84,7 +93,7 @@ export function AnexoCell({ value, onChange }: AnexoCellProps) {
           <Paperclip className="w-3.5 h-3.5" />
           <span>—</span>
           <input ref={inputRef} type="file" className="hidden"
-            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.png,.jpg,.jpeg,.gif,.webp"
             onChange={handleFile}
             disabled={!onChange} />
         </label>

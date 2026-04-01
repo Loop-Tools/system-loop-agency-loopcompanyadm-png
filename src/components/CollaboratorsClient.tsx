@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, UserCheck, Loader2, X, AlertTriangle, Pencil } from "lucide-react";
+import PhoneInput from "@/components/ui/PhoneInput";
 import { showToast } from "@/lib/toast";
 
 interface Client { id: string; name: string; }
@@ -177,10 +178,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
               required type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
               placeholder="Senha" className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
             />
-            <input
-              type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              placeholder="WhatsApp (ex: 351926214798)" className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
-            />
+            <PhoneInput value={form.phone} onChange={(v) => setForm((f) => ({ ...f, phone: v }))} placeholder="WhatsApp" />
             <select
               value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
               className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] bg-white text-[#1a0d2c]"
@@ -321,10 +319,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
                 required type="email" value={editForm.email} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="Email" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
               />
-              <input
-                type="tel" value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                placeholder="WhatsApp (ex: 351926214798)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa]"
-              />
+              <PhoneInput value={editForm.phone} onChange={(v) => setEditForm((f) => ({ ...f, phone: v }))} placeholder="WhatsApp" />
               <div>
                 <label className="block text-xs font-medium text-slate-500 mb-1">Função</label>
                 <select

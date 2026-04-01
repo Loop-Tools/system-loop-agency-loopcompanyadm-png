@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
     const [all, thisMonth, wonThisMonth, lostThisMonth] = await Promise.all([
-      prisma.crmContact.findMany({ where: ownerFilter, select: { stage: true, contractValue: true } }),
+      prisma.crmContact.findMany({ where: ownerFilter, select: { stage: true, contractValue: true, paidTrafficInvestment: true } }),
       prisma.crmContact.count({ where: { ...ownerFilter, createdAt: { gte: monthStart } } }),
       prisma.crmContact.findMany({
         where: { ...ownerFilter, stage: "FECHADO_GANHO", wonAt: { gte: monthStart } },
@@ -38,6 +38,10 @@ export async function GET(req: NextRequest) {
 
     const wonValue = wonThisMonth.reduce((sum, c) => sum + Number(c.contractValue || 0), 0);
 
+    const totalInvestment = all.reduce((sum, c) => sum + Number(c.paidTrafficInvestment || 0), 0);
+    const totalConverted = all.filter(c => c.stage === "FECHADO_GANHO").length;
+    const cac = totalConverted > 0 ? Math.round((totalInvestment / totalConverted) * 100) / 100 : 0;
+
     const byStage: Record<string, number> = {};
     for (const c of all) {
       byStage[c.stage] = (byStage[c.stage] || 0) + 1;
@@ -51,6 +55,8 @@ export async function GET(req: NextRequest) {
       wonThisMonth: { count: wonThisMonth.length, value: wonValue },
       lostThisMonth,
       byStage,
+      totalInvestment,
+      cac,
     });
   } catch (e) {
     console.error(e);

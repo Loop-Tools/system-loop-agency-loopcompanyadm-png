@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Loader2, Users, TrendingUp, DollarSign, Target, ThumbsUp, ThumbsDown, BarChart3 } from "lucide-react";
+import { Loader2, Users, TrendingUp, DollarSign, Target, ThumbsUp, ThumbsDown, BarChart3, Wallet } from "lucide-react";
 
 interface Metrics {
   totalContacts: number;
@@ -10,6 +10,8 @@ interface Metrics {
   wonThisMonth: { count: number; value: number };
   lostThisMonth: number;
   byStage: Record<string, number>;
+  totalInvestment: number;
+  cac: number;
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -51,7 +53,9 @@ export default function CrmDashboardClient() {
     { label: "Pipeline Total", value: formatCurrency(metrics.pipelineValue), icon: DollarSign, color: "#f59e0b" },
     { label: "Ganhos este mês", value: `${metrics.wonThisMonth.count} (${formatCurrency(metrics.wonThisMonth.value)})`, icon: ThumbsUp, color: "#22c55e" },
     { label: "Perdidos este mês", value: metrics.lostThisMonth, icon: ThumbsDown, color: "#ef4444" },
-  ];
+    { label: "Invest. Tráfego", value: formatCurrency(metrics.totalInvestment), icon: Wallet, color: "#f97316" },
+    { label: "CAC", value: metrics.cac > 0 ? formatCurrency(metrics.cac) : "—", icon: TrendingUp, color: "#ec4899", tooltip: "Custo de Aquisição do Cliente = Investimento total / Clientes ganhos" },
+  ] as const;
 
   const totalInPipeline = Object.values(metrics.byStage).reduce((a, b) => a + b, 0) || 1;
 
@@ -63,11 +67,12 @@ export default function CrmDashboardClient() {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {stats.map(stat => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+            <div key={stat.label} className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm"
+              title={"tooltip" in stat ? (stat as any).tooltip : undefined}>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm text-slate-500">{stat.label}</span>
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: `${stat.color}15` }}>

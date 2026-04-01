@@ -47,6 +47,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (body.notes !== undefined) data.notes = body.notes || null;
     if (body.leadSource !== undefined) data.leadSource = body.leadSource || null;
     if (body.contractValue !== undefined) data.contractValue = body.contractValue;
+    if (body.paidTrafficInvestment !== undefined) data.paidTrafficInvestment = body.paidTrafficInvestment;
     if (body.sortOrder !== undefined) data.sortOrder = body.sortOrder;
     if (body.ownerId !== undefined) data.ownerId = body.ownerId;
 

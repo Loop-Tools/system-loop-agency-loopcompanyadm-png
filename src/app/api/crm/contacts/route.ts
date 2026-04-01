@@ -66,6 +66,7 @@ export async function POST(req: NextRequest) {
         notes: body.notes || null,
         leadSource: body.leadSource || null,
         contractValue: body.contractValue || 0,
+        paidTrafficInvestment: body.paidTrafficInvestment || 0,
         stage: body.stage || "LEAD",
         ownerId: body.ownerId || session.user.id!,
       },

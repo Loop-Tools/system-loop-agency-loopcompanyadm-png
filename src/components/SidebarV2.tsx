@@ -266,8 +266,10 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {isInternal && <NavItem href="/dashboard/my-tasks" label="Minhas Tarefas" icon={ClipboardList} />}
 
         {/* Separador */}
-        {!collapsed && (
-          <div className="my-2 mx-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }} />
+        {!collapsed ? (
+          <div className="mt-5 mb-3 mx-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }} />
+        ) : (
+          <div className="my-3" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }} />
         )}
 
         {/* ── Conteúdo ── */}
