@@ -176,7 +176,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
     return (
       <button
         onClick={() => toggleSection(sectionKey)}
-        className="flex items-center gap-3 w-full mt-3 px-3 py-2.5 rounded-lg transition-all hover:bg-white/[0.04]"
+        className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors hover:bg-white/[0.04]"
       >
         {Icon && <Icon className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={1.5} style={{ color: "rgba(255,255,255,0.45)" }} />}
         <span className="flex-1 text-left text-sm font-semibold" style={{ color: "rgba(255,255,255,0.55)" }}>
@@ -264,6 +264,11 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {/* ── Geral ── */}
         <NavItem href="/dashboard" label="Dashboard" icon={LayoutDashboard} />
         {isInternal && <NavItem href="/dashboard/my-tasks" label="Minhas Tarefas" icon={ClipboardList} />}
+
+        {/* Separador */}
+        {!collapsed && (
+          <div className="my-2 mx-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }} />
+        )}
 
         {/* ── Conteúdo ── */}
         {!isCollaborator && (
