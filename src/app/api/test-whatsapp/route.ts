@@ -17,45 +17,76 @@ export async function POST(req: NextRequest) {
 
   const digits = phone.replace(/\D/g, "");
 
-  // Test 1: Try template message (hello_world - always available on test numbers)
+  // Step 1: Get WABA ID from phone number
+  let wabaId: string | null = null;
   try {
-    const templateRes = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${ACCESS_TOKEN}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: digits,
-        type: "template",
-        template: { name: "hello_world", language: { code: "en_US" } },
-      }),
+    const phoneRes = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}?fields=whatsapp_business_account`, {
+      headers: { "Authorization": `Bearer ${ACCESS_TOKEN}` },
     });
-    const templateData = await templateRes.json();
+    const phoneData = await phoneRes.json();
+    wabaId = phoneData?.whatsapp_business_account?.id || null;
+  } catch {}
 
-    // Test 2: Try text message
-    const textRes = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${ACCESS_TOKEN}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: digits,
-        type: "text",
-        text: { body: "✅ Teste do Loop Tools - WhatsApp está funcionando!" },
-      }),
-    });
-    const textData = await textRes.json();
-
-    return NextResponse.json({
-      phone: digits,
-      template_result: { status: templateRes.status, data: templateData },
-      text_result: { status: textRes.status, data: textData },
-    });
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+  // Step 2: List templates to find correct language codes
+  let templates: any[] = [];
+  if (wabaId) {
+    try {
+      const tplRes = await fetch(`https://graph.facebook.com/v22.0/${wabaId}/message_templates?limit=50`, {
+        headers: { "Authorization": `Bearer ${ACCESS_TOKEN}` },
+      });
+      const tplData = await tplRes.json();
+      templates = (tplData?.data || []).map((t: any) => ({
+        name: t.name,
+        language: t.language,
+        status: t.status,
+        id: t.id,
+      }));
+    } catch {}
   }
+
+  // Step 3: Try sending template with discovered language
+  const notificacao = templates.find((t: any) => t.name === "notificacao_conteudo");
+  let sendResult: any = null;
+
+  if (notificacao && digits) {
+    try {
+      const res = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${ACCESS_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: digits,
+          type: "template",
+          template: {
+            name: "notificacao_conteudo",
+            language: { code: notificacao.language },
+            components: [
+              {
+                type: "body",
+                parameters: [
+                  { type: "text", text: "Teste" },
+                  { type: "text", text: "Conteúdo de teste" },
+                  { type: "text", text: "https://looptools.io" },
+                ],
+              },
+            ],
+          },
+        }),
+      });
+      sendResult = { status: res.status, data: await res.json().catch(() => ({})) };
+    } catch (e: any) {
+      sendResult = { error: e.message };
+    }
+  }
+
+  return NextResponse.json({
+    wabaId,
+    phone: digits,
+    templates,
+    notificacao_language: notificacao?.language || "NOT FOUND",
+    sendResult,
+  });
 }
