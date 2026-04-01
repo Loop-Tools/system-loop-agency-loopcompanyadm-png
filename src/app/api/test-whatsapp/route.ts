@@ -16,33 +16,15 @@ export async function POST(req: NextRequest) {
   }
 
   const digits = phone.replace(/\D/g, "");
+  const API = `https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`;
 
-  // Try known WABA IDs from Meta URL
-  const possibleWabaIds = ["2003399053941503", "96790688566480"];
-  let templates: any[] = [];
-  let usedWabaId: string | null = null;
+  // Try every possible Portuguese language code
+  const langCodes = ["pt_PT", "pt_BR", "pt", "por", "PT", "PT_PT", "PT_BR", "POR", "portuguese"];
+  const results: Record<string, any> = {};
 
-  for (const wabaId of possibleWabaIds) {
+  for (const lang of langCodes) {
     try {
-      const r = await fetch(`https://graph.facebook.com/v22.0/${wabaId}/message_templates?limit=50`, {
-        headers: { "Authorization": `Bearer ${ACCESS_TOKEN}` },
-      });
-      const data = await r.json();
-      if (data?.data?.length > 0) {
-        templates = data.data.map((t: any) => ({ name: t.name, language: t.language, status: t.status }));
-        usedWabaId = wabaId;
-        break;
-      }
-    } catch {}
-  }
-
-  // Try sending notificacao_conteudo with discovered language
-  const notificacao = templates.find((t: any) => t.name === "notificacao_conteudo");
-  let sendResult: any = null;
-
-  if (notificacao && digits) {
-    try {
-      const r = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`, {
+      const r = await fetch(API, {
         method: "POST",
         headers: { "Authorization": `Bearer ${ACCESS_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -51,7 +33,7 @@ export async function POST(req: NextRequest) {
           type: "template",
           template: {
             name: "notificacao_conteudo",
-            language: { code: notificacao.language },
+            language: { code: lang },
             components: [{
               type: "body",
               parameters: [
@@ -63,14 +45,14 @@ export async function POST(req: NextRequest) {
           },
         }),
       });
-      sendResult = { status: r.status, data: await r.json().catch(() => ({})) };
-    } catch (e: any) { sendResult = { error: e.message }; }
+      const data = await r.json().catch(() => ({}));
+      results[lang] = { status: r.status, ok: r.ok, error: data?.error?.message || null, msgId: data?.messages?.[0]?.id || null };
+      // Stop on first success
+      if (r.ok) break;
+    } catch (e: any) {
+      results[lang] = { error: e.message };
+    }
   }
 
-  return NextResponse.json({
-    usedWabaId,
-    templates,
-    notificacao_language: notificacao?.language || "NOT FOUND",
-    sendResult,
-  });
+  return NextResponse.json({ phone: digits, results });
 }
