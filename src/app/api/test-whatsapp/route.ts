@@ -17,31 +17,30 @@ export async function POST(req: NextRequest) {
 
   const digits = phone.replace(/\D/g, "");
 
-  // Debug 1: Check phone number ID is valid
-  let phoneInfo: any = null;
-  try {
-    const r = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}?fields=display_phone_number,verified_name,whatsapp_business_account`, {
-      headers: { "Authorization": `Bearer ${ACCESS_TOKEN}` },
-    });
-    phoneInfo = await r.json();
-  } catch (e: any) { phoneInfo = { error: e.message }; }
+  // Try known WABA IDs from Meta URL
+  const possibleWabaIds = ["2003399053941503", "96790688566480"];
+  let templates: any[] = [];
+  let usedWabaId: string | null = null;
 
-  // Debug 2: Try to list templates using WABA ID from URL (from your Meta screenshot)
-  // The asset_id in your Meta URL is the WABA ID
-  const wabaId = phoneInfo?.whatsapp_business_account?.id;
-  let templates: any = null;
-  if (wabaId) {
+  for (const wabaId of possibleWabaIds) {
     try {
       const r = await fetch(`https://graph.facebook.com/v22.0/${wabaId}/message_templates?limit=50`, {
         headers: { "Authorization": `Bearer ${ACCESS_TOKEN}` },
       });
-      templates = await r.json();
-    } catch (e: any) { templates = { error: e.message }; }
+      const data = await r.json();
+      if (data?.data?.length > 0) {
+        templates = data.data.map((t: any) => ({ name: t.name, language: t.language, status: t.status }));
+        usedWabaId = wabaId;
+        break;
+      }
+    } catch {}
   }
 
-  // Debug 3: Try sending with hello_world (always exists in en_US)
-  let helloResult: any = null;
-  if (digits) {
+  // Try sending notificacao_conteudo with discovered language
+  const notificacao = templates.find((t: any) => t.name === "notificacao_conteudo");
+  let sendResult: any = null;
+
+  if (notificacao && digits) {
     try {
       const r = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`, {
         method: "POST",
@@ -50,19 +49,28 @@ export async function POST(req: NextRequest) {
           messaging_product: "whatsapp",
           to: digits,
           type: "template",
-          template: { name: "hello_world", language: { code: "en_US" } },
+          template: {
+            name: "notificacao_conteudo",
+            language: { code: notificacao.language },
+            components: [{
+              type: "body",
+              parameters: [
+                { type: "text", text: "Teste" },
+                { type: "text", text: "Conteúdo de teste" },
+                { type: "text", text: "https://looptools.io" },
+              ],
+            }],
+          },
         }),
       });
-      helloResult = { status: r.status, data: await r.json().catch(() => ({})) };
-    } catch (e: any) { helloResult = { error: e.message }; }
+      sendResult = { status: r.status, data: await r.json().catch(() => ({})) };
+    } catch (e: any) { sendResult = { error: e.message }; }
   }
 
   return NextResponse.json({
-    phoneNumberId: PHONE_NUMBER_ID,
-    tokenPrefix: ACCESS_TOKEN.slice(0, 10) + "...",
-    phoneInfo,
-    wabaId,
-    templates: templates?.data?.map((t: any) => ({ name: t.name, language: t.language, status: t.status })) || templates,
-    helloWorldTest: helloResult,
+    usedWabaId,
+    templates,
+    notificacao_language: notificacao?.language || "NOT FOUND",
+    sendResult,
   });
 }
