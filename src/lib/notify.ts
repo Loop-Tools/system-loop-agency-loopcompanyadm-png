@@ -114,6 +114,8 @@ export async function notifyClientReview(params: {
   contentId: string;
   contentTitle: string;
   client: { id: string; name: string; email: string };
+  scheduledAt?: Date | null;
+  date?: Date | null;
 }) {
   await prisma.notification.create({
     data: {
@@ -136,11 +138,14 @@ export async function notifyClientReview(params: {
   // WhatsApp
   try {
     const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
+    const pubDate = params.scheduledAt || params.date;
     await whatsappClientReview({
       contentTitle: params.contentTitle,
       contentId: params.contentId,
       clientPhone: user?.phone ?? null,
       clientName: params.client.name,
+      scheduledDate: pubDate ? pubDate.toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric" }) : null,
+      scheduledTime: params.scheduledAt ? params.scheduledAt.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : null,
     });
   } catch (e) { console.error("client review WhatsApp error:", e); }
 }

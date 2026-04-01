@@ -73,13 +73,19 @@ export async function whatsappClientReview(params: {
   contentId: string;
   clientPhone: string | null;
   clientName: string;
+  scheduledDate?: string | null;
+  scheduledTime?: string | null;
 }) {
   if (!params.clientPhone) return;
   const link = `${APP_URL}/dashboard/content/${params.contentId}`;
+  const date = params.scheduledDate || "a definir";
+  const time = params.scheduledTime || "a definir";
   await sendTemplate(params.clientPhone, "notificacao_conteudo", [
     params.clientName,
     params.contentTitle,
     link,
+    date,
+    time,
   ]);
 }
 

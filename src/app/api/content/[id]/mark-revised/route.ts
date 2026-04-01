@@ -39,6 +39,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         contentId: content.id,
         contentTitle: content.title,
         client: content.user,
+        scheduledAt: content.scheduledAt,
+        date: content.date,
       });
     } else {
       await notifyRevised({

@@ -46,6 +46,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
               contentId: content.id,
               contentTitle: content.title,
               client: { id: content.user.id, name: content.user.name, email: content.user.email },
+              scheduledAt: content.scheduledAt,
+              date: content.date,
             }),
             ...((content as any).tasks ?? []).map((task: any) =>
               prisma.task.update({ where: { id: task.id }, data: { status: "IN_APPROVAL" } })
