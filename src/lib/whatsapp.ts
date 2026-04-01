@@ -14,43 +14,56 @@ function formatPhone(phone: string): string {
 }
 
 async function sendTemplate(to: string, templateName: string, params: string[]): Promise<boolean> {
-  if (!isConfigured()) return false;
+  if (!isConfigured()) {
+    console.warn(`[WhatsApp] Não configurado — PHONE_NUMBER_ID: ${!!PHONE_NUMBER_ID}, ACCESS_TOKEN: ${!!ACCESS_TOKEN}`);
+    return false;
+  }
 
   const phone = formatPhone(to);
-  if (!phone || phone.length < 10) return false;
+  if (!phone || phone.length < 10) {
+    console.warn(`[WhatsApp] Número inválido: "${to}" → "${phone}"`);
+    return false;
+  }
+
+  console.log(`[WhatsApp] Enviando template "${templateName}" para ${phone} com params:`, params);
 
   try {
+    const body = {
+      messaging_product: "whatsapp",
+      to: phone,
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: "pt_PT" },
+        components: [
+          {
+            type: "body",
+            parameters: params.map(text => ({ type: "text", text })),
+          },
+        ],
+      },
+    };
+
     const res = await fetch(API_URL, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${ACCESS_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: phone,
-        type: "template",
-        template: {
-          name: templateName,
-          language: { code: "pt_PT" },
-          components: [
-            {
-              type: "body",
-              parameters: params.map(text => ({ type: "text", text })),
-            },
-          ],
-        },
-      }),
+      body: JSON.stringify(body),
     });
 
+    const data = await res.json().catch(() => ({}));
+
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      console.error(`WhatsApp template "${templateName}" error:`, err);
+      console.error(`[WhatsApp] Erro ${res.status} no template "${templateName}":`, JSON.stringify(data));
       return false;
     }
+
+    console.log(`[WhatsApp] ✓ Template "${templateName}" enviado com sucesso para ${phone}:`, data?.messages?.[0]?.id);
     return true;
   } catch (e) {
-    console.error(`WhatsApp template "${templateName}" failed:`, e);
+    console.error(`[WhatsApp] Falha ao enviar template "${templateName}":`, e);
     return false;
   }
 }
