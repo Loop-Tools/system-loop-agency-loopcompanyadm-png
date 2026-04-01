@@ -34,7 +34,7 @@ async function sendTemplate(to: string, templateName: string, params: string[]):
       type: "template",
       template: {
         name: templateName,
-        language: { code: "pt_PT" },
+        language: { code: "pt_BR" },
         components: [
           {
             type: "body",
