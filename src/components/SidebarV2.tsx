@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Users, LogOut, UserCheck, X, BarChart2,
   ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, FolderPlus, Check, Loader2,
-  Target, TrendingUp,
+  Target, TrendingUp, Handshake, Settings2, PenSquare,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 
@@ -160,8 +160,8 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
     return openSections[key] !== false; // open by default
   }
 
-  // ─── Section label (collapsible) ──────────────────────────────────────────
-  function SectionLabel({ label, sectionKey }: { label: string; sectionKey?: string }) {
+  // ─── Section header (collapsible) ──────────────────────────────────────────
+  function SectionLabel({ label, sectionKey, icon: Icon }: { label: string; sectionKey?: string; icon?: React.ComponentType<any> }) {
     if (collapsed) return <div className="my-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }} />;
     if (!sectionKey) {
       return (
@@ -176,16 +176,44 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
     return (
       <button
         onClick={() => toggleSection(sectionKey)}
-        className="flex items-center gap-1.5 w-full pt-4 pb-1 px-3 group/section"
+        className="flex items-center gap-3 w-full mt-3 px-3 py-2.5 rounded-lg transition-all hover:bg-white/[0.04]"
       >
-        <ChevronDown
-          className={cn("w-3 h-3 flex-shrink-0 transition-transform duration-200", !open && "-rotate-90")}
-          style={{ color: "rgba(255,255,255,0.2)" }}
-        />
-        <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.25)" }}>
+        {Icon && <Icon className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={1.5} style={{ color: "rgba(255,255,255,0.45)" }} />}
+        <span className="flex-1 text-left text-sm font-semibold" style={{ color: "rgba(255,255,255,0.55)" }}>
           {label}
         </span>
+        <ChevronDown
+          className={cn("w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200", !open && "-rotate-90")}
+          style={{ color: "rgba(255,255,255,0.2)" }}
+        />
       </button>
+    );
+  }
+
+  // ─── Sub nav item (smaller, indented) ─────────────────────────────────────
+  function SubNavItem({ href, label, icon: Icon }: { href: string; label: string; icon: React.ComponentType<any> }) {
+    const isActive = pathname === href;
+    return (
+      <Link
+        href={href}
+        onClick={onClose}
+        title={collapsed ? label : undefined}
+        className={cn(
+          "flex items-center rounded-lg text-[13px] transition-all duration-150",
+          collapsed ? "justify-center p-2" : "gap-2.5 pl-10 pr-3 py-2",
+          isActive
+            ? "font-semibold"
+            : "font-normal hover:bg-white/[0.06] active:bg-white/10"
+        )}
+        style={
+          isActive
+            ? { background: "rgba(230,127,250,0.15)", color: "#fff" }
+            : { color: "rgba(255,255,255,0.4)" }
+        }
+      >
+        <Icon className="w-[15px] h-[15px] flex-shrink-0" strokeWidth={isActive ? 2 : 1.5} />
+        {!collapsed && <span>{label}</span>}
+      </Link>
     );
   }
 
@@ -240,11 +268,11 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {/* ── Conteúdo ── */}
         {!isCollaborator && (
           <>
-            <SectionLabel label="Conteúdo" sectionKey="content" />
+            <SectionLabel label="Conteúdo" sectionKey="content" icon={PenSquare} />
             {(collapsed || isSectionOpen("content")) && (
               <>
-                <NavItem href="/dashboard/content" label="Conteúdos" icon={FileText} />
-                <NavItem href="/dashboard/insights" label="Insights" icon={BarChart2} />
+                <SubNavItem href="/dashboard/content" label="Conteúdos" icon={FileText} />
+                <SubNavItem href="/dashboard/insights" label="Insights" icon={BarChart2} />
               </>
             )}
           </>
@@ -253,11 +281,11 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {/* ── Gestão (admin) ── */}
         {isAdmin && (
           <>
-            <SectionLabel label="Gestão" sectionKey="management" />
+            <SectionLabel label="Gestão" sectionKey="management" icon={Settings2} />
             {(collapsed || isSectionOpen("management")) && (
               <>
-                <NavItem href="/dashboard/admin" label="Clientes" icon={Users} />
-                <NavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
+                <SubNavItem href="/dashboard/admin" label="Clientes" icon={Users} />
+                <SubNavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
               </>
             )}
           </>
@@ -266,11 +294,11 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {/* ── CRM (admin + comercial) ── */}
         {hasCrm && (
           <>
-            <SectionLabel label="Comercial" sectionKey="crm" />
+            <SectionLabel label="Comercial" sectionKey="crm" icon={Handshake} />
             {(collapsed || isSectionOpen("crm")) && (
               <>
-                <NavItem href="/dashboard/crm" label="CRM" icon={Target} />
-                <NavItem href="/dashboard/crm/dashboard" label="Dashboard Vendas" icon={TrendingUp} />
+                <SubNavItem href="/dashboard/crm" label="CRM" icon={Target} />
+                <SubNavItem href="/dashboard/crm/dashboard" label="Dashboard Vendas" icon={TrendingUp} />
               </>
             )}
           </>
@@ -279,23 +307,17 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {/* ── Operacional (admin) ── */}
         {isAdmin && (
           <>
-            <SectionLabel label="Operacional" sectionKey="operational" />
+            <SectionLabel label="Operacional" sectionKey="operational" icon={Briefcase} />
+
             {collapsed && isSectionOpen("operational") && (
               <Link
                 href="/dashboard/operational"
                 onClick={onClose}
                 title="Operacional"
-                className={cn(
-                  "flex items-center justify-center rounded-lg text-sm transition-all duration-150 p-2.5",
-                  isOnOperational ? "font-semibold" : "font-normal hover:bg-white/[0.06] active:bg-white/10"
-                )}
-                style={
-                  isOnOperational
-                    ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa" }
-                    : { color: "rgba(255,255,255,0.5)" }
-                }
+                className="flex items-center justify-center rounded-lg text-sm transition-all duration-150 p-2"
+                style={{ color: "rgba(255,255,255,0.4)" }}
               >
-                <Briefcase className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
+                <Briefcase className="w-[15px] h-[15px] flex-shrink-0" strokeWidth={1.5} />
               </Link>
             )}
 
@@ -303,18 +325,18 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
               <button
                 onClick={() => setOperationalOpen((v) => !v)}
                 className={cn(
-                  "flex items-center rounded-lg text-sm transition-all duration-150 w-full gap-3 px-3 py-2.5",
+                  "flex items-center rounded-lg text-[13px] transition-all duration-150 w-full gap-2.5 pl-10 pr-3 py-2",
                   isOnOperational ? "font-semibold" : "font-normal hover:bg-white/[0.06] active:bg-white/10"
                 )}
                 style={
                   isOnOperational
-                    ? { background: "rgba(230,127,250,0.15)", color: "#fff", borderLeft: "3px solid #e67efa", paddingLeft: "calc(0.75rem - 3px)" }
-                    : { color: "rgba(255,255,255,0.5)" }
+                    ? { background: "rgba(230,127,250,0.15)", color: "#fff" }
+                    : { color: "rgba(255,255,255,0.4)" }
                 }
               >
-                <Briefcase className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
+                <Users className="w-[15px] h-[15px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
                 <span className="flex-1 text-left">Clientes</span>
-                <ChevronDown className={cn("w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200", operationalOpen && "rotate-180")} />
+                <ChevronDown className={cn("w-3 h-3 flex-shrink-0 transition-transform duration-200", operationalOpen && "rotate-180")} />
               </button>
             )}
 
