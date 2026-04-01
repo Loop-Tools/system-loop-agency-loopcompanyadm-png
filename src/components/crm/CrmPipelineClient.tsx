@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import {
   Plus, Loader2, Search, Building2, Phone, Mail, DollarSign, X, User,
   Trash2, MessageSquare, List, Kanban, Settings2, Check, Pencil, TrendingUp,
-  GripVertical, Filter,
+  ChevronUp, ChevronDown, Filter,
 } from "lucide-react";
 import PhoneInput from "@/components/ui/PhoneInput";
 import { showToast } from "@/lib/toast";
@@ -99,47 +99,39 @@ function SortableCard({ contact, stageColor, onOpen, onDelete }: {
   };
 
   return (
-    <div ref={setNodeRef} style={style} {...attributes}
+    <div ref={setNodeRef} style={style} {...attributes} {...listeners}
       onClick={() => onOpen(contact)}
-      className="bg-white rounded-xl border border-slate-100 p-3 shadow-sm cursor-pointer hover:shadow-md transition-shadow group">
-      <div className="flex items-start gap-1.5">
-        <button {...listeners} className="flex-shrink-0 mt-0.5 cursor-grab active:cursor-grabbing p-0.5 -ml-1 opacity-0 group-hover:opacity-50 hover:!opacity-100 transition-opacity"
-          onClick={e => e.stopPropagation()}>
-          <GripVertical className="w-3.5 h-3.5 text-slate-400" />
+      className="bg-white rounded-xl border border-slate-100 p-3 shadow-sm cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow group touch-none">
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <p className="font-semibold text-sm text-slate-800 leading-snug">{contact.name}</p>
+        <button onClick={e => { e.stopPropagation(); onDelete(contact.id); }}
+          className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-50 transition-all flex-shrink-0"
+          style={{ color: "#ef4444" }}>
+          <Trash2 className="w-3 h-3" />
         </button>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2 mb-2">
-            <p className="font-semibold text-sm text-slate-800 leading-snug">{contact.name}</p>
-            <button onClick={e => { e.stopPropagation(); onDelete(contact.id); }}
-              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-50 transition-all flex-shrink-0"
-              style={{ color: "#ef4444" }}>
-              <Trash2 className="w-3 h-3" />
-            </button>
-          </div>
-          {contact.company && (
-            <p className="flex items-center gap-1 text-xs text-slate-500 mb-1">
-              <Building2 className="w-3 h-3" /> {contact.company}
-            </p>
+      </div>
+      {contact.company && (
+        <p className="flex items-center gap-1 text-xs text-slate-500 mb-1">
+          <Building2 className="w-3 h-3" /> {contact.company}
+        </p>
+      )}
+      <div className="flex items-center justify-between mt-2">
+        {formatValue(contact.contractValue) ? (
+          <span className="text-xs font-bold" style={{ color: stageColor }}>
+            {formatValue(contact.contractValue)}
+          </span>
+        ) : <span />}
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          {contact._count.interactions > 0 && (
+            <span className="flex items-center gap-0.5">
+              <MessageSquare className="w-3 h-3" /> {contact._count.interactions}
+            </span>
           )}
-          <div className="flex items-center justify-between mt-2">
-            {formatValue(contact.contractValue) ? (
-              <span className="text-xs font-bold" style={{ color: stageColor }}>
-                {formatValue(contact.contractValue)}
-              </span>
-            ) : <span />}
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              {contact._count.interactions > 0 && (
-                <span className="flex items-center gap-0.5">
-                  <MessageSquare className="w-3 h-3" /> {contact._count.interactions}
-                </span>
-              )}
-              {contact.leadSource && (
-                <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-medium">
-                  {contact.leadSource}
-                </span>
-              )}
-            </div>
-          </div>
+          {contact.leadSource && (
+            <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-medium">
+              {contact.leadSource}
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -418,6 +410,17 @@ export default function CrmPipelineClient() {
       return;
     }
     const updated = stages.filter(s => s.key !== key);
+    setStages(updated);
+    saveStages(updated);
+  }
+
+  function moveStage(key: string, direction: "up" | "down") {
+    const idx = stages.findIndex(s => s.key === key);
+    if (idx < 0) return;
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= stages.length) return;
+    const updated = [...stages];
+    [updated[idx], updated[targetIdx]] = [updated[targetIdx], updated[idx]];
     setStages(updated);
     saveStages(updated);
   }
@@ -727,6 +730,18 @@ export default function CrmPipelineClient() {
                           </>
                         ) : (
                           <>
+                            <div className="flex flex-col -my-1">
+                              <button onClick={() => moveStage(s.key, "up")}
+                                disabled={stages.indexOf(s) === 0}
+                                className="p-0.5 text-slate-300 hover:text-slate-600 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button onClick={() => moveStage(s.key, "down")}
+                                disabled={stages.indexOf(s) === stages.length - 1}
+                                className="p-0.5 text-slate-300 hover:text-slate-600 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                             <span className="w-4 h-4 rounded-full flex-shrink-0" style={{ background: s.color }} />
                             <span className="flex-1 text-sm text-slate-700">{s.label}</span>
                             <span className="text-[10px] text-slate-400 font-mono">{s.key}</span>
