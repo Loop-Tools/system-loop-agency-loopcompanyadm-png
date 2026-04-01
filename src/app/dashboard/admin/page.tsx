@@ -16,6 +16,7 @@ export default async function AdminPage() {
       id: true,
       name: true,
       email: true,
+      phone: true,
       createdAt: true,
       _count: { select: { contents: true } },
     },

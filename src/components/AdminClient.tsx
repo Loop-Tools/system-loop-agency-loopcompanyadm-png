@@ -34,6 +34,7 @@ function ClientRow({ client, onEdit, onDelete }: { client: Client; onEdit: (c: C
         </div>
       </td>
       <td className="px-6 py-4 text-sm text-slate-500 hidden sm:table-cell">{client.email}</td>
+      <td className="px-6 py-4 text-sm text-slate-500 hidden sm:table-cell">{client.phone || "—"}</td>
       <td className="px-6 py-4 hidden md:table-cell">
         <span className="text-sm text-slate-700">{client._count.contents} posts</span>
       </td>
@@ -332,6 +333,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                       <tr>
                         <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Cliente</th>
                         <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Email</th>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Telefone</th>
                         <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
                         <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
                         <th className="px-6 py-2.5" />
@@ -379,6 +381,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                       <tr>
                         <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Cliente</th>
                         <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Email</th>
+                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Telefone</th>
                         <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
                         <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
                         <th className="px-6 py-2.5" />
