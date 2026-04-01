@@ -12,81 +12,57 @@ export async function POST(req: NextRequest) {
   const ACCESS_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN;
 
   if (!PHONE_NUMBER_ID || !ACCESS_TOKEN) {
-    return NextResponse.json({ error: "WhatsApp not configured", PHONE_NUMBER_ID: !!PHONE_NUMBER_ID, ACCESS_TOKEN: !!ACCESS_TOKEN }, { status: 500 });
+    return NextResponse.json({ error: "WhatsApp not configured" }, { status: 500 });
   }
 
   const digits = phone.replace(/\D/g, "");
 
-  // Step 1: Get WABA ID from phone number
-  let wabaId: string | null = null;
+  // Debug 1: Check phone number ID is valid
+  let phoneInfo: any = null;
   try {
-    const phoneRes = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}?fields=whatsapp_business_account`, {
+    const r = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}?fields=display_phone_number,verified_name,whatsapp_business_account`, {
       headers: { "Authorization": `Bearer ${ACCESS_TOKEN}` },
     });
-    const phoneData = await phoneRes.json();
-    wabaId = phoneData?.whatsapp_business_account?.id || null;
-  } catch {}
+    phoneInfo = await r.json();
+  } catch (e: any) { phoneInfo = { error: e.message }; }
 
-  // Step 2: List templates to find correct language codes
-  let templates: any[] = [];
+  // Debug 2: Try to list templates using WABA ID from URL (from your Meta screenshot)
+  // The asset_id in your Meta URL is the WABA ID
+  const wabaId = phoneInfo?.whatsapp_business_account?.id;
+  let templates: any = null;
   if (wabaId) {
     try {
-      const tplRes = await fetch(`https://graph.facebook.com/v22.0/${wabaId}/message_templates?limit=50`, {
+      const r = await fetch(`https://graph.facebook.com/v22.0/${wabaId}/message_templates?limit=50`, {
         headers: { "Authorization": `Bearer ${ACCESS_TOKEN}` },
       });
-      const tplData = await tplRes.json();
-      templates = (tplData?.data || []).map((t: any) => ({
-        name: t.name,
-        language: t.language,
-        status: t.status,
-        id: t.id,
-      }));
-    } catch {}
+      templates = await r.json();
+    } catch (e: any) { templates = { error: e.message }; }
   }
 
-  // Step 3: Try sending template with discovered language
-  const notificacao = templates.find((t: any) => t.name === "notificacao_conteudo");
-  let sendResult: any = null;
-
-  if (notificacao && digits) {
+  // Debug 3: Try sending with hello_world (always exists in en_US)
+  let helloResult: any = null;
+  if (digits) {
     try {
-      const res = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`, {
+      const r = await fetch(`https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${ACCESS_TOKEN}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Authorization": `Bearer ${ACCESS_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           messaging_product: "whatsapp",
           to: digits,
           type: "template",
-          template: {
-            name: "notificacao_conteudo",
-            language: { code: notificacao.language },
-            components: [
-              {
-                type: "body",
-                parameters: [
-                  { type: "text", text: "Teste" },
-                  { type: "text", text: "Conteúdo de teste" },
-                  { type: "text", text: "https://looptools.io" },
-                ],
-              },
-            ],
-          },
+          template: { name: "hello_world", language: { code: "en_US" } },
         }),
       });
-      sendResult = { status: res.status, data: await res.json().catch(() => ({})) };
-    } catch (e: any) {
-      sendResult = { error: e.message };
-    }
+      helloResult = { status: r.status, data: await r.json().catch(() => ({})) };
+    } catch (e: any) { helloResult = { error: e.message }; }
   }
 
   return NextResponse.json({
+    phoneNumberId: PHONE_NUMBER_ID,
+    tokenPrefix: ACCESS_TOKEN.slice(0, 10) + "...",
+    phoneInfo,
     wabaId,
-    phone: digits,
-    templates,
-    notificacao_language: notificacao?.language || "NOT FOUND",
-    sendResult,
+    templates: templates?.data?.map((t: any) => ({ name: t.name, language: t.language, status: t.status })) || templates,
+    helloWorldTest: helloResult,
   });
 }
