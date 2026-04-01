@@ -21,30 +21,38 @@ interface Client {
   _count: { contents: number };
 }
 
+function formatPhone(phone: string | null | undefined) {
+  if (!phone) return "—";
+  const d = phone.replace(/\D/g, "");
+  if (d.startsWith("351") && d.length >= 12) return `+351 ${d.slice(3, 6)} ${d.slice(6, 9)} ${d.slice(9)}`;
+  if (d.startsWith("55") && d.length >= 12) return `+55 ${d.slice(2, 4)} ${d.slice(4, 9)}-${d.slice(9)}`;
+  return phone.startsWith("+") ? phone : `+${phone}`;
+}
+
 function ClientRow({ client, onEdit, onDelete }: { client: Client; onEdit: (c: Client) => void; onDelete: (id: string) => void }) {
   return (
     <tr className="hover:bg-slate-50 transition-colors">
-      <td className="px-6 py-4">
-        <div className="flex items-center gap-3">
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
             style={{ background: "#1a0d2c", color: "#e67efa" }}>
             {client.name.charAt(0).toUpperCase()}
           </div>
-          <span className="font-medium text-slate-800">{client.name}</span>
+          <span className="font-medium text-sm text-slate-800">{client.name}</span>
         </div>
       </td>
-      <td className="px-6 py-4 text-sm text-slate-500 hidden sm:table-cell">{client.email}</td>
-      <td className="px-6 py-4 text-sm text-slate-500 hidden sm:table-cell">{client.phone || "—"}</td>
-      <td className="px-6 py-4 hidden md:table-cell">
-        <span className="text-sm text-slate-700">{client._count.contents} posts</span>
+      <td className="px-4 py-3 text-xs text-slate-500 hidden sm:table-cell">{client.email}</td>
+      <td className="px-4 py-3 text-xs text-slate-500 hidden sm:table-cell whitespace-nowrap">{formatPhone(client.phone)}</td>
+      <td className="px-4 py-3 hidden md:table-cell">
+        <span className="text-xs text-slate-700">{client._count.contents} posts</span>
       </td>
-      <td className="px-6 py-4 text-sm text-slate-500 hidden md:table-cell">
+      <td className="px-4 py-3 text-xs text-slate-500 hidden md:table-cell whitespace-nowrap">
         {format(new Date(client.createdAt), "dd/MM/yyyy")}
       </td>
-      <td className="px-6 py-4">
-        <div className="flex items-center gap-2 justify-end">
+      <td className="px-3 py-3">
+        <div className="flex items-center gap-1.5 justify-end">
           <Link href={`/dashboard/content?client=${client.id}`}
-            className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg transition-colors hover:opacity-80"
+            className="flex items-center gap-1 text-xs px-2 py-1.5 rounded-lg transition-colors hover:opacity-80"
             style={{ color: "#e67efa", background: "rgba(230,127,250,0.08)" }}>
             <FileText className="w-3.5 h-3.5" /> Conteúdos
           </Link>
@@ -331,12 +339,12 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                   <table className="w-full">
                     <thead className="bg-slate-50 border-b border-slate-100">
                       <tr>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Cliente</th>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Email</th>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Telefone</th>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
-                        <th className="px-6 py-2.5" />
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Cliente</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Email</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Telefone</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
+                        <th className="px-3 py-2.5" />
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
@@ -379,12 +387,12 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                   <table className="w-full">
                     <thead className="bg-slate-50 border-b border-slate-100">
                       <tr>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Cliente</th>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Email</th>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Telefone</th>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
-                        <th className="text-left px-6 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
-                        <th className="px-6 py-2.5" />
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Cliente</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Email</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Telefone</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Conteúdos</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Cadastro</th>
+                        <th className="px-3 py-2.5" />
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
