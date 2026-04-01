@@ -13,6 +13,8 @@ function formatPhone(phone: string): string {
   return digits;
 }
 
+const LANG_CODES = ["pt_PT", "pt_BR", "pt", "por", "en_US"];
+
 async function sendTemplate(to: string, templateName: string, params: string[]): Promise<boolean> {
   if (!isConfigured()) {
     console.warn(`[WhatsApp] Não configurado — PHONE_NUMBER_ID: ${!!PHONE_NUMBER_ID}, ACCESS_TOKEN: ${!!ACCESS_TOKEN}`);
@@ -27,45 +29,57 @@ async function sendTemplate(to: string, templateName: string, params: string[]):
 
   console.log(`[WhatsApp] Enviando template "${templateName}" para ${phone} com params:`, params);
 
-  try {
-    const body = {
-      messaging_product: "whatsapp",
-      to: phone,
-      type: "template",
-      template: {
-        name: templateName,
-        language: { code: "pt" },
-        components: [
-          {
-            type: "body",
-            parameters: params.map(text => ({ type: "text", text })),
-          },
-        ],
-      },
-    };
+  for (const langCode of LANG_CODES) {
+    try {
+      const body = {
+        messaging_product: "whatsapp",
+        to: phone,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: langCode },
+          components: [
+            {
+              type: "body",
+              parameters: params.map(text => ({ type: "text", text })),
+            },
+          ],
+        },
+      };
 
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${ACCESS_TOKEN}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${ACCESS_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
 
-    const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({}));
 
-    if (!res.ok) {
-      console.error(`[WhatsApp] Erro ${res.status} no template "${templateName}":`, JSON.stringify(data));
+      if (res.ok) {
+        console.log(`[WhatsApp] ✓ Template "${templateName}" enviado com lang="${langCode}" para ${phone}:`, data?.messages?.[0]?.id);
+        return true;
+      }
+
+      // Se o erro é de template/idioma, tenta o próximo código
+      if (data?.error?.code === 132001) {
+        console.log(`[WhatsApp] Template "${templateName}" não existe em "${langCode}", tentando próximo...`);
+        continue;
+      }
+
+      // Outro erro — não vale a pena tentar outro idioma
+      console.error(`[WhatsApp] Erro ${res.status} no template "${templateName}" (lang="${langCode}"):`, JSON.stringify(data));
+      return false;
+    } catch (e) {
+      console.error(`[WhatsApp] Falha ao enviar template "${templateName}" (lang="${langCode}"):`, e);
       return false;
     }
-
-    console.log(`[WhatsApp] ✓ Template "${templateName}" enviado com sucesso para ${phone}:`, data?.messages?.[0]?.id);
-    return true;
-  } catch (e) {
-    console.error(`[WhatsApp] Falha ao enviar template "${templateName}":`, e);
-    return false;
   }
+
+  console.error(`[WhatsApp] Template "${templateName}" não encontrado em nenhum idioma:`, LANG_CODES);
+  return false;
 }
 
 // ─── Notification: content ready for client approval ─────────────────────────
