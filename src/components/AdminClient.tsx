@@ -16,6 +16,7 @@ interface Client {
   id: string;
   name: string;
   email: string;
+  phone?: string | null;
   createdAt: string;
   _count: { contents: number };
 }
@@ -134,7 +135,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     setEditClient(client);
     setEditName(client.name);
     setEditEmail(client.email);
-    setEditPhone((client as any).phone || "");
+    setEditPhone(client.phone || "");
     setEditPassword("");
     setEditError("");
     setShowEditPwd(false);
