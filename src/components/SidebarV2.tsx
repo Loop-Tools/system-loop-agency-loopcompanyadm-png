@@ -140,15 +140,52 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
     );
   }
 
-  // ─── Section label ─────────────────────────────────────────────────────────
-  function SectionLabel({ label }: { label: string }) {
+  // ─── Collapsible section state (persisted in localStorage) ──────────────────
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      return JSON.parse(localStorage.getItem("loop-sidebar-sections") || "{}");
+    } catch { return {}; }
+  });
+
+  function toggleSection(key: string) {
+    setOpenSections(prev => {
+      const next = { ...prev, [key]: !prev[key] };
+      localStorage.setItem("loop-sidebar-sections", JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function isSectionOpen(key: string) {
+    return openSections[key] !== false; // open by default
+  }
+
+  // ─── Section label (collapsible) ──────────────────────────────────────────
+  function SectionLabel({ label, sectionKey }: { label: string; sectionKey?: string }) {
     if (collapsed) return <div className="my-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }} />;
+    if (!sectionKey) {
+      return (
+        <div className="pt-4 pb-1 px-3">
+          <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.25)" }}>
+            {label}
+          </span>
+        </div>
+      );
+    }
+    const open = isSectionOpen(sectionKey);
     return (
-      <div className="pt-4 pb-1 px-3">
+      <button
+        onClick={() => toggleSection(sectionKey)}
+        className="flex items-center gap-1.5 w-full pt-4 pb-1 px-3 group/section"
+      >
+        <ChevronDown
+          className={cn("w-3 h-3 flex-shrink-0 transition-transform duration-200", !open && "-rotate-90")}
+          style={{ color: "rgba(255,255,255,0.2)" }}
+        />
         <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.25)" }}>
           {label}
         </span>
-      </div>
+      </button>
     );
   }
 
@@ -203,35 +240,47 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {/* ── Conteúdo ── */}
         {!isCollaborator && (
           <>
-            <SectionLabel label="Conteúdo" />
-            <NavItem href="/dashboard/content" label="Conteúdos" icon={FileText} />
-            <NavItem href="/dashboard/insights" label="Insights" icon={BarChart2} />
+            <SectionLabel label="Conteúdo" sectionKey="content" />
+            {(collapsed || isSectionOpen("content")) && (
+              <>
+                <NavItem href="/dashboard/content" label="Conteúdos" icon={FileText} />
+                <NavItem href="/dashboard/insights" label="Insights" icon={BarChart2} />
+              </>
+            )}
           </>
         )}
 
         {/* ── Gestão (admin) ── */}
         {isAdmin && (
           <>
-            <SectionLabel label="Gestão" />
-            <NavItem href="/dashboard/admin" label="Clientes" icon={Users} />
-            <NavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
+            <SectionLabel label="Gestão" sectionKey="management" />
+            {(collapsed || isSectionOpen("management")) && (
+              <>
+                <NavItem href="/dashboard/admin" label="Clientes" icon={Users} />
+                <NavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
+              </>
+            )}
           </>
         )}
 
         {/* ── CRM (admin + comercial) ── */}
         {hasCrm && (
           <>
-            <SectionLabel label="Comercial" />
-            <NavItem href="/dashboard/crm" label="Pipeline" icon={Target} />
-            <NavItem href="/dashboard/crm/dashboard" label="Dashboard Vendas" icon={TrendingUp} />
+            <SectionLabel label="Comercial" sectionKey="crm" />
+            {(collapsed || isSectionOpen("crm")) && (
+              <>
+                <NavItem href="/dashboard/crm" label="CRM" icon={Target} />
+                <NavItem href="/dashboard/crm/dashboard" label="Dashboard Vendas" icon={TrendingUp} />
+              </>
+            )}
           </>
         )}
 
         {/* ── Operacional (admin) ── */}
         {isAdmin && (
           <>
-            <SectionLabel label="Operacional" />
-            {collapsed ? (
+            <SectionLabel label="Operacional" sectionKey="operational" />
+            {collapsed && isSectionOpen("operational") && (
               <Link
                 href="/dashboard/operational"
                 onClick={onClose}
@@ -248,7 +297,9 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
               >
                 <Briefcase className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
               </Link>
-            ) : (
+            )}
+
+            {!collapsed && isSectionOpen("operational") && (
               <button
                 onClick={() => setOperationalOpen((v) => !v)}
                 className={cn(
@@ -267,7 +318,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
               </button>
             )}
 
-            {!collapsed && operationalOpen && (
+            {!collapsed && operationalOpen && isSectionOpen("operational") && (
               <div className="ml-4 border-l pl-3 space-y-0.5" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
                 {clientsLoading ? (
                   <div className="flex items-center gap-2 px-3 py-2">
