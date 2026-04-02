@@ -9,8 +9,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const notifications = await ctx.db.notification.findMany({
     where: { userId: ctx.userId },
     include: {
-      content: { select: { id: true, title: true } },
-      task: { select: { id: true, title: true, clientId: true } },
+      content: { select: { id: true, title: true, user: { select: { id: true, name: true } } } },
+      task: { select: { id: true, title: true, clientId: true, client: { select: { id: true, name: true } } } },
     },
     orderBy: [{ read: "asc" }, { createdAt: "desc" }],
     take: 100,
