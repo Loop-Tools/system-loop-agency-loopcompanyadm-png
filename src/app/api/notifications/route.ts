@@ -9,7 +9,10 @@ export async function GET(req: NextRequest) {
 
     const notifications = await ctx.db.notification.findMany({
       where: { userId: ctx.userId },
-      include: { content: { select: { id: true, title: true } } },
+      include: {
+        content: { select: { id: true, title: true, user: { select: { id: true, name: true } } } },
+        task: { select: { id: true, title: true, clientId: true, client: { select: { id: true, name: true } } } },
+      },
       orderBy: { createdAt: "desc" },
       take: 50,
     });

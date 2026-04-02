@@ -11,8 +11,8 @@ import {
 interface Notification {
   id: string; type: string; title: string; message: string;
   read: boolean; createdAt: string;
-  content: { id: string; title: string } | null;
-  task: { id: string; title: string; clientId: string } | null;
+  content: { id: string; title: string; user?: { id: string; name: string } } | null;
+  task: { id: string; title: string; clientId: string; client?: { id: string; name: string } } | null;
   taskId?: string | null;
   clientId?: string | null;
 }
@@ -108,12 +108,24 @@ export default function NotificationsClient({ notifications: initial, filter: in
               </div>
               <p className="text-sm text-slate-500 mt-0.5">{n.message}</p>
 
-              {/* Context label: task or content name */}
-              {n.task && (
-                <div className="mt-1.5 flex items-center gap-1.5">
-                  <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium truncate max-w-[250px]">
-                    📋 {n.task.title}
-                  </span>
+              {/* Context label: task or content name + client */}
+              {(n.task || n.content) && (
+                <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                  {n.task && (
+                    <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium truncate max-w-[250px]">
+                      📋 {n.task.title}
+                    </span>
+                  )}
+                  {!n.task && n.content && (
+                    <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium truncate max-w-[250px]">
+                      📄 {n.content.title}
+                    </span>
+                  )}
+                  {(n.task?.client?.name || n.content?.user?.name) && (
+                    <span className="text-xs bg-[#e67efa]/10 text-[#1a0d2c] px-2 py-0.5 rounded-md font-medium truncate max-w-[200px]">
+                      👤 {n.task?.client?.name || n.content?.user?.name}
+                    </span>
+                  )}
                 </div>
               )}
 

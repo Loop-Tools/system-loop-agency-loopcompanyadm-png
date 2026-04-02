@@ -56,26 +56,46 @@ export async function processMentions({
   let taskTitle: string | undefined;
   let contentTitle: string | undefined;
 
+  let clientName: string | undefined;
+
   if (taskId) {
-    const task = await prisma.task.findUnique({ where: { id: taskId }, select: { title: true, clientId: true } });
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      select: { title: true, clientId: true, client: { select: { name: true } } },
+    });
     if (task) {
       taskTitle = task.title;
+      clientName = task.client.name || undefined;
       link = `${APP_URL}/dashboard/operational?clientId=${task.clientId}&taskId=${taskId}`;
     }
   } else if (contentId) {
-    const content = await prisma.content.findUnique({ where: { id: contentId }, select: { title: true } });
+    const content = await prisma.content.findUnique({
+      where: { id: contentId },
+      select: { title: true, user: { select: { name: true } } },
+    });
     if (content) {
       contentTitle = content.title;
+      clientName = content.user.name || undefined;
       link = `${APP_URL}/dashboard/content/${contentId}`;
     }
   }
+
+  // Build notification title with task/content and client context
+  const contextParts: string[] = [];
+  if (taskTitle) contextParts.push(`na tarefa "${taskTitle}"`);
+  else if (contentTitle) contextParts.push(`no conteúdo "${contentTitle}"`);
+  if (clientName) contextParts.push(`do cliente ${clientName}`);
+
+  const notifTitle = contextParts.length > 0
+    ? `${mentionerName} mencionou-te ${contextParts.join(" ")}`
+    : `${mentionerName} mencionou-te`;
 
   // Create in-app notifications
   await prisma.notification.createMany({
     data: Array.from(mentionedUsers.keys()).map((userId: string) => ({
       userId,
       type: "MENTION",
-      title: `${mentionerName} mencionou-te`,
+      title: notifTitle,
       message: `"${text.slice(0, 100)}${text.length > 100 ? "…" : ""}"`,
       taskId: taskId || null,
       contentId: contentId || null,
