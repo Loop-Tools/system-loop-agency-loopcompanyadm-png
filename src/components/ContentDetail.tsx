@@ -47,6 +47,8 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   const [rejectComment, setRejectComment] = useState("");
   const [bufferId, setBufferId] = useState(content.bufferId);
   const [markingRevised, setMarkingRevised] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleValue, setTitleValue] = useState(content.title);
   const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
   const [confirmRemoveMedia, setConfirmRemoveMedia] = useState(false);
 
@@ -158,6 +160,16 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSaveTitle() {
+    if (!titleValue.trim() || titleValue === content.title) { setEditingTitle(false); return; }
+    setLoading(true);
+    try {
+      await fetch(`/api/content/${content.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: titleValue.trim() }) });
+      setEditingTitle(false);
+      router.refresh();
+    } finally { setLoading(false); }
   }
 
   async function handleSaveCaption() {
@@ -361,7 +373,24 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                 )}
               </div>
             </div>
-            <h1 className="text-xl font-bold text-[#1a0d2c] mb-2">{content.title}</h1>
+            {editingTitle && canSeeInternal ? (
+              <input
+                autoFocus
+                value={titleValue}
+                onChange={e => setTitleValue(e.target.value)}
+                onBlur={handleSaveTitle}
+                onKeyDown={e => { if (e.key === "Enter") handleSaveTitle(); if (e.key === "Escape") { setTitleValue(content.title); setEditingTitle(false); } }}
+                className="text-xl font-bold text-[#1a0d2c] mb-2 w-full border-b-2 border-[#e67efa] focus:outline-none bg-transparent"
+              />
+            ) : (
+              <h1
+                className={`text-xl font-bold text-[#1a0d2c] mb-2 ${canSeeInternal ? "cursor-pointer hover:text-[#c44de0] transition-colors" : ""}`}
+                onClick={() => canSeeInternal && setEditingTitle(true)}
+                title={canSeeInternal ? "Clica para editar o título" : undefined}
+              >
+                {titleValue}
+              </h1>
+            )}
             {content.pillar && <span className="text-sm text-[#e67efa] bg-purple-50 px-2 py-0.5 rounded-full font-medium">{content.pillar}</span>}
             <div className="grid grid-cols-2 gap-4 mt-4 text-sm">
               <div className="flex items-center gap-2 text-slate-500">
