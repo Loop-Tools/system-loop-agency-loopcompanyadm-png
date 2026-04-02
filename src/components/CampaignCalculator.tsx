@@ -20,6 +20,8 @@ const DEFAULTS = {
   // Financeiro
   ticket: 800,
   ticket2: 1200,
+  // Projeção
+  contractMonths: 6,
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -166,7 +168,7 @@ export default function CampaignCalculator() {
   const profit = revenueNet - v.budget;
   const roi = v.budget > 0 ? (profit / v.budget) * 100 : 0;
 
-  const rev6m = v.renewed * v.ticket2 * 6;
+  const rev6m = v.renewed * v.ticket2 * v.contractMonths;
   const totalRev = revenueNet + rev6m;
 
   // ── Target: 10 clients ──
@@ -242,6 +244,7 @@ export default function CampaignCalculator() {
             </div>
             <InputField label="Ticket mês de teste" value={v.ticket} unit="€" onChange={(x) => set("ticket", x)} />
             <InputField label="Ticket mensal pós-teste" value={v.ticket2} unit="€" onChange={(x) => set("ticket2", x)} />
+            <InputField label="Meses de contrato" value={v.contractMonths} unit="" onChange={(x) => set("contractMonths", Math.round(x))} />
           </div>
         </div>
 
@@ -289,12 +292,12 @@ export default function CampaignCalculator() {
           {/* Secção 3 — Projeção 6 meses */}
           <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#1a0d2c] mb-4">
-              <TrendingUp className="w-4 h-4 text-[#e67efa]" /> Projeção a 6 meses
+              <TrendingUp className="w-4 h-4 text-[#e67efa]" /> Projeção a {v.contractMonths} meses
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <MetricCard label="Clientes que renovam" value={String(v.renewed)} color="blue" />
-              <MetricCard label="Receita 6 meses de contrato" value={eur(rev6m)} color="blue" />
-              <MetricCard label="Receita total acumulada" value={eur(totalRev)} sub="Mês teste + 6 meses" color="green" />
+              <MetricCard label={`Receita ${v.contractMonths} meses de contrato`} value={eur(rev6m)} color="blue" />
+              <MetricCard label="Receita total acumulada" value={eur(totalRev)} sub={`Mês teste + ${v.contractMonths} meses`} color="green" />
             </div>
           </div>
 
