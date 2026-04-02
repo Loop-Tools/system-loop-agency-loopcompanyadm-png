@@ -1,14 +1,13 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import ProfileClient from "@/components/ProfileClient";
 
 export default async function ProfilePage() {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  const ctx = await getTenantContext();
+  if (!ctx) redirect("/login");
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id! },
+  const user = await ctx.db.user.findUnique({
+    where: { id: ctx.userId },
     select: { id: true, name: true, email: true, role: true, avatar: true },
   });
 

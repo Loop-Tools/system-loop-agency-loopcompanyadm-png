@@ -1,18 +1,17 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import DashboardShellV2 from "@/components/DashboardShellV2";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  if (!session) redirect("/login");
+  const ctx = await getTenantContext();
+  if (!ctx) redirect("/login");
 
   const [unreadCount, dbUser] = await Promise.all([
-    prisma.notification.count({ where: { userId: session.user.id!, read: false } }),
-    prisma.user.findUnique({ where: { id: session.user.id! }, select: { avatar: true, name: true, email: true } }),
+    ctx.db.notification.count({ where: { userId: ctx.userId, read: false } }),
+    ctx.db.user.findUnique({ where: { id: ctx.userId }, select: { avatar: true, name: true, email: true } }),
   ]);
 
-  const user = { ...(session.user as any), avatar: dbUser?.avatar, name: dbUser?.name, email: dbUser?.email };
+  const user = { ...(ctx.session.user as any), avatar: dbUser?.avatar, name: dbUser?.name, email: dbUser?.email };
 
   return (
     <DashboardShellV2 user={user} unreadCount={unreadCount}>

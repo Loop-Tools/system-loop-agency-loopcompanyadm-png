@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 
 // GET — list notifications for current user
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const notifications = await prisma.notification.findMany({
-      where: { userId: session.user.id! },
+    const notifications = await ctx.db.notification.findMany({
+      where: { userId: ctx.userId },
       include: { content: { select: { id: true, title: true } } },
       orderBy: { createdAt: "desc" },
       take: 50,
@@ -25,14 +24,13 @@ export async function GET(req: NextRequest) {
 // POST — create notification (ADMIN only)
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth();
-    const roleN = (session?.user as any)?.role;
-    if (!session?.user || (roleN !== "ADMIN" && roleN !== "DIRECTOR")) {
+    const ctx = await getTenantContext();
+    if (!ctx || (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await req.json();
-    const notification = await prisma.notification.create({
+    const notification = await ctx.db.notification.create({
       data: {
         userId: body.userId,
         type: body.type,
@@ -40,6 +38,7 @@ export async function POST(req: NextRequest) {
         message: body.message,
         link: body.link || null,
         taskId: body.taskId || null,
+        tenantId: ctx.tenantId,
       },
     });
     return NextResponse.json(notification, { status: 201 });
@@ -52,11 +51,11 @@ export async function POST(req: NextRequest) {
 // PATCH — mark all as read
 export async function PATCH() {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    await prisma.notification.updateMany({
-      where: { userId: session.user.id!, read: false },
+    await ctx.db.notification.updateMany({
+      where: { userId: ctx.userId, read: false },
       data: { read: true },
     });
 

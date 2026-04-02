@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 
 const subItemInclude = {
   assignee: { select: { id: true, name: true, avatar: true } },
@@ -8,10 +7,10 @@ const subItemInclude = {
 };
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const ctx = await getTenantContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const subItems = await prisma.subItem.findMany({
+  const subItems = await ctx.db.subItem.findMany({
     where: { taskId: params.id },
     include: subItemInclude,
     orderBy: { sortOrder: "asc" },
@@ -20,15 +19,14 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const role = (session.user as any).role;
-  if (role !== "ADMIN" && role !== "DIRECTOR" && role !== "COLLABORATOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const ctx = await getTenantContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR" && ctx.role !== "COLLABORATOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await req.json();
-  const count = await prisma.subItem.count({ where: { taskId: params.id } });
+  const count = await ctx.db.subItem.count({ where: { taskId: params.id } });
 
-  const subItem = await prisma.subItem.create({
+  const subItem = await ctx.db.subItem.create({
     data: {
       taskId: params.id,
       name: body.name || "Novo subitem",
@@ -37,6 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       status: body.status || "PENDING",
       dueDate: body.dueDate ? new Date(body.dueDate) : null,
       sortOrder: body.sortOrder ?? count,
+      tenantId: ctx.tenantId,
     },
     include: subItemInclude,
   });

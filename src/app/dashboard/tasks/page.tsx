@@ -1,17 +1,16 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { isAdminLevel } from "@/lib/roles";
 import TasksOverviewClient from "@/components/TasksOverviewClient";
 
 export default async function TasksPage() {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isAdminLevel(ctx.role)) {
     redirect("/dashboard");
   }
 
   const [tasks, clients, collaborators] = await Promise.all([
-    prisma.task.findMany({
+    ctx.db.task.findMany({
       include: {
         client: { select: { id: true, name: true } },
         collaborator: { select: { id: true, name: true, avatar: true } },
@@ -21,12 +20,12 @@ export default async function TasksPage() {
       orderBy: { createdAt: "desc" },
       take: 500,
     }),
-    prisma.user.findMany({
+    ctx.db.user.findMany({
       where: { role: "CLIENT" },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
-    prisma.user.findMany({
+    ctx.db.user.findMany({
       where: { role: { in: ["COLLABORATOR", "DIRECTOR", "ADMIN"] } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },

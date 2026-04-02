@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getTenantContext } from "@/lib/tenant";
 import { isAdminLevel } from "@/lib/roles";
 import { sendWelcomeEmail } from "@/lib/email";
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isAdminLevel(ctx.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

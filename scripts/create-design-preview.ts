@@ -9,20 +9,30 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
+  // Ensure a default tenant exists
+  let tenant = await prisma.tenant.findFirst();
+  if (!tenant) {
+    tenant = await prisma.tenant.create({
+      data: { name: "Default", slug: "default" },
+    });
+  }
+
   const email = "designpreview@looptools.io";
   const password = "LoopDesign2026!";
   const hashed = await bcrypt.hash(password, 10);
 
-  const user = await prisma.user.upsert({
-    where: { email },
-    update: {},
-    create: {
-      name: "Design Preview",
-      email,
-      password: hashed,
-      role: "ADMIN",
-    },
-  });
+  let user = await prisma.user.findFirst({ where: { email } });
+  if (!user) {
+    user = await prisma.user.create({
+      data: {
+        name: "Design Preview",
+        email,
+        password: hashed,
+        role: "ADMIN",
+        tenantId: tenant.id,
+      },
+    });
+  }
 
   console.log(`✅ Utilizador criado/existente: ${user.email} (id: ${user.id})`);
   console.log(`   Login: ${email}`);

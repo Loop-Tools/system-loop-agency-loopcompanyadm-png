@@ -10,11 +10,15 @@ declare module "next-auth" {
       image?: string | null;
       role: string;
       avatar?: string | null;
+      tenantId: string;
+      isSuperAdmin: boolean;
     };
   }
   interface User {
     role: string;
     avatar?: string | null;
+    tenantId: string;
+    isSuperAdmin: boolean;
   }
 }
 
@@ -23,5 +27,7 @@ declare module "next-auth/jwt" {
     id: string;
     role: string;
     avatar?: string | null;
+    tenantId: string;
+    isSuperAdmin: boolean;
   }
 }

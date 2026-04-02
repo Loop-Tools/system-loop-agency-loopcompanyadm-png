@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getTenantContext } from "@/lib/tenant";
 import { put } from "@vercel/blob";
 
 const MAX_SIZE = 200 * 1024 * 1024; // 200 MB
@@ -14,8 +14,8 @@ const ALLOWED_TYPES = [
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
-    const filename = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const filename = `tenants/${ctx.tenantId}/uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
     const blob = await put(filename, file, { access: "public" });
 

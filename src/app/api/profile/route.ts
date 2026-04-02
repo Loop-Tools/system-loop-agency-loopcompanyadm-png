@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import bcrypt from "bcryptjs";
 
 export async function GET() {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const ctx = await getTenantContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id! },
+  const user = await ctx.db.user.findUnique({
+    where: { id: ctx.userId },
     select: { id: true, name: true, email: true, role: true, avatar: true, createdAt: true },
   });
 
@@ -17,13 +16,13 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const ctx = await getTenantContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
   const { name, email, avatar, currentPassword, newPassword } = body;
 
-  const user = await prisma.user.findUnique({ where: { id: session.user.id! } });
+  const user = await ctx.db.user.findUnique({ where: { id: ctx.userId } });
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Password change
@@ -37,12 +36,12 @@ export async function PUT(req: NextRequest) {
 
   // Email uniqueness check
   if (email && email !== user.email) {
-    const exists = await prisma.user.findUnique({ where: { email } });
+    const exists = await ctx.db.user.findFirst({ where: { email } });
     if (exists) return NextResponse.json({ error: "Este email já está em uso" }, { status: 400 });
   }
 
-  const updated = await prisma.user.update({
-    where: { id: session.user.id! },
+  const updated = await ctx.db.user.update({
+    where: { id: ctx.userId },
     data: {
       ...(name && { name }),
       ...(email && { email }),

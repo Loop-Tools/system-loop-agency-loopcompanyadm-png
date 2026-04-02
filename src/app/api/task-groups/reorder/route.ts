@@ -1,20 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { isInternalRole } from "@/lib/roles";
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isInternalRole((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isInternalRole(ctx.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { groups } = await req.json() as { groups: { id: string; sortOrder: number }[] };
   if (!Array.isArray(groups)) return NextResponse.json({ error: "Invalid" }, { status: 400 });
 
-  await prisma.$transaction(
+  await ctx.db.$transaction(
     groups.map(({ id, sortOrder }) =>
-      prisma.taskGroup.update({ where: { id }, data: { sortOrder } })
+      ctx.db.taskGroup.update({ where: { id }, data: { sortOrder } })
     )
   );
 

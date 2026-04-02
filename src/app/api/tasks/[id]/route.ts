@@ -1,20 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { taskInclude } from "@/lib/taskInclude";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const task = await prisma.task.findUnique({ where: { id: params.id }, include: taskInclude });
+    const task = await ctx.db.task.findUnique({ where: { id: params.id }, include: taskInclude });
     if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const role = (session.user as any).role;
-    const isAdmin = role === "ADMIN" || role === "DIRECTOR";
-    const isAssignee = task.assignees?.some((a: { userId?: string; user?: { id: string } }) => a.userId === session.user.id || a.user?.id === session.user.id);
-    if (!isAdmin && task.collaboratorId !== session.user.id && !isAssignee) {
+    const isAdmin = ctx.role === "ADMIN" || ctx.role === "DIRECTOR";
+    const isAssignee = task.assignees?.some((a: { userId?: string; user?: { id: string } }) => a.userId === ctx.userId || a.user?.id === ctx.userId);
+    if (!isAdmin && task.collaboratorId !== ctx.userId && !isAssignee) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     return NextResponse.json(task);
@@ -26,25 +24,24 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const role = (session.user as any).role as string;
-    const userId = session.user.id!;
+    const { role, userId, db } = ctx;
     const body = await req.json();
 
-    const task = await prisma.task.findUnique({ where: { id: params.id } });
+    const task = await db.task.findUnique({ where: { id: params.id } });
     if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     if (role === "COLLABORATOR") {
-      const isAssignee = await prisma.taskAssignee.findFirst({
-        where: { taskId: params.id, userId: session.user.id },
+      const isAssignee = await db.taskAssignee.findFirst({
+        where: { taskId: params.id, userId },
       });
-      if (task.collaboratorId !== session.user.id && !isAssignee) {
+      if (task.collaboratorId !== userId && !isAssignee) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
       const oldStatus = task.status;
-      const updated = await prisma.task.update({
+      const updated = await db.task.update({
         where: { id: params.id },
         data: {
           status: body.status ?? task.status,
@@ -56,11 +53,12 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       });
       // Log status change
       if (body.status && body.status !== oldStatus) {
-        await prisma.taskActivityLog.create({
+        await db.taskActivityLog.create({
           data: {
             taskId: params.id, userId,
             action: "status_changed",
             details: JSON.stringify({ from: oldStatus, to: body.status }),
+            tenantId: ctx.tenantId,
           },
         });
       }
@@ -76,16 +74,16 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     let newCollaboratorId = body.collaboratorId !== undefined ? (body.collaboratorId || null) : task.collaboratorId;
     if (body.assigneeIds !== undefined) {
       const ids: string[] = Array.from(new Set(body.assigneeIds as string[])); // deduplicate
-      await prisma.taskAssignee.deleteMany({ where: { taskId: params.id } });
+      await db.taskAssignee.deleteMany({ where: { taskId: params.id } });
       for (const uid of ids) {
-        await prisma.taskAssignee.create({
-          data: { taskId: params.id, userId: uid },
+        await db.taskAssignee.create({
+          data: { taskId: params.id, userId: uid, tenantId: ctx.tenantId },
         });
       }
       newCollaboratorId = ids[0] ?? null;
     }
 
-    const updated = await prisma.task.update({
+    const updated = await db.task.update({
       where: { id: params.id },
       data: {
         title: body.title ?? task.title,
@@ -111,17 +109,17 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     // Log activity
     const logs: any[] = [];
     if (body.status && body.status !== oldStatus) {
-      logs.push({ taskId: params.id, userId, action: "status_changed", details: JSON.stringify({ from: oldStatus, to: body.status }) });
+      logs.push({ taskId: params.id, userId, action: "status_changed", details: JSON.stringify({ from: oldStatus, to: body.status }), tenantId: ctx.tenantId });
     }
     if (body.collaboratorId !== undefined && body.collaboratorId !== oldCollaboratorId) {
-      logs.push({ taskId: params.id, userId, action: "assigned", details: JSON.stringify({ collaboratorId: body.collaboratorId }) });
+      logs.push({ taskId: params.id, userId, action: "assigned", details: JSON.stringify({ collaboratorId: body.collaboratorId }), tenantId: ctx.tenantId });
     }
     if (logs.length > 0) {
-      await prisma.taskActivityLog.createMany({ data: logs });
+      await db.taskActivityLog.createMany({ data: logs });
     }
 
     // Run automations (FIX 11: deduplication guard)
-    const automations = await prisma.taskAutomation.findMany({
+    const automations = await db.taskAutomation.findMany({
       where: { clientId: task.clientId, active: true },
     });
 
@@ -141,16 +139,16 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       firedAutomations.add(auto.id);
       automationFired = true;
       if (auto.actionType === "MOVE_TO_GROUP") {
-        await prisma.task.update({ where: { id: params.id }, data: { groupId: auto.actionValue } });
+        await db.task.update({ where: { id: params.id }, data: { groupId: auto.actionValue } });
       } else if (auto.actionType === "CHANGE_STATUS") {
-        await prisma.task.update({ where: { id: params.id }, data: { status: auto.actionValue } });
+        await db.task.update({ where: { id: params.id }, data: { status: auto.actionValue } });
       } else if (auto.actionType === "ASSIGN_TO") {
-        await prisma.task.update({ where: { id: params.id }, data: { collaboratorId: auto.actionValue } });
+        await db.task.update({ where: { id: params.id }, data: { collaboratorId: auto.actionValue } });
       }
     }
 
     if (automationFired) {
-      const final = await prisma.task.findUnique({ where: { id: params.id }, include: taskInclude });
+      const final = await db.task.findUnique({ where: { id: params.id }, include: taskInclude });
       return NextResponse.json(final);
     }
 
@@ -163,12 +161,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    const roleD = (session?.user as any)?.role;
-    if (!session?.user || (roleD !== "ADMIN" && roleD !== "DIRECTOR")) {
+    const ctx = await getTenantContext();
+    if (!ctx || (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    await prisma.task.delete({ where: { id: params.id } });
+    await ctx.db.task.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

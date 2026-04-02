@@ -4,31 +4,44 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
+  // Ensure a default tenant exists
+  let tenant = await prisma.tenant.findFirst();
+  if (!tenant) {
+    tenant = await prisma.tenant.create({
+      data: { name: "Default", slug: "default" },
+    });
+  }
+  const tenantId = tenant.id;
+
   // Create admin
   const adminPassword = await bcrypt.hash("admin123", 10);
-  const admin = await prisma.user.upsert({
-    where: { email: "admin@agencia.com" },
-    update: {},
-    create: {
-      email: "admin@agencia.com",
-      name: "Admin Agência",
-      password: adminPassword,
-      role: "ADMIN",
-    },
-  });
+  let admin = await prisma.user.findFirst({ where: { email: "admin@agencia.com" } });
+  if (!admin) {
+    admin = await prisma.user.create({
+      data: {
+        email: "admin@agencia.com",
+        name: "Admin Agência",
+        password: adminPassword,
+        role: "ADMIN",
+        tenantId,
+      },
+    });
+  }
 
   // Create demo client
   const clientPassword = await bcrypt.hash("cliente123", 10);
-  const client = await prisma.user.upsert({
-    where: { email: "cliente@demo.com" },
-    update: {},
-    create: {
-      email: "cliente@demo.com",
-      name: "Cliente Demo",
-      password: clientPassword,
-      role: "CLIENT",
-    },
-  });
+  let client = await prisma.user.findFirst({ where: { email: "cliente@demo.com" } });
+  if (!client) {
+    client = await prisma.user.create({
+      data: {
+        email: "cliente@demo.com",
+        name: "Cliente Demo",
+        password: clientPassword,
+        role: "CLIENT",
+        tenantId,
+      },
+    });
+  }
 
   // Create sample content
   const contents = [
@@ -43,6 +56,7 @@ async function main() {
       status: "PUBLISHED",
       scheduledAt: new Date("2025-03-05T09:00:00"),
       userId: client.id,
+      tenantId,
     },
     {
       lc: "002",
@@ -55,6 +69,7 @@ async function main() {
       status: "PENDING",
       scheduledAt: new Date("2025-03-07T10:00:00"),
       userId: client.id,
+      tenantId,
     },
     {
       lc: "003",
@@ -67,6 +82,7 @@ async function main() {
       status: "PENDING",
       scheduledAt: new Date("2025-03-10T09:30:00"),
       userId: client.id,
+      tenantId,
     },
     {
       lc: "004",
@@ -79,6 +95,7 @@ async function main() {
       status: "REJECTED",
       scheduledAt: new Date("2025-03-12T11:00:00"),
       userId: client.id,
+      tenantId,
     },
     {
       lc: "005",
@@ -92,6 +109,7 @@ async function main() {
       scheduledAt: new Date("2025-03-15T09:00:00"),
       bufferId: "buffer_demo_123",
       userId: client.id,
+      tenantId,
     },
   ];
 
@@ -110,6 +128,7 @@ async function main() {
         text: "A lista de hábitos precisa ser mais específica e voltada para o nosso público. Pode incluir exemplos práticos?",
         contentId: rejectedContent.id,
         userId: client.id,
+        tenantId,
       },
     });
   }

@@ -1,24 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { hasCrmAccess } from "@/lib/roles";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user || !hasCrmAccess((session.user as any).role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !hasCrmAccess(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await req.json();
 
-    const interaction = await prisma.crmInteraction.create({
+    const interaction = await ctx.db.crmInteraction.create({
       data: {
         contactId: params.id,
-        userId: session.user.id!,
+        userId: ctx.userId,
         type: body.type || "NOTE",
         summary: body.summary,
         details: body.details || null,
+        tenantId: ctx.tenantId,
       },
       include: { user: { select: { id: true, name: true, avatar: true } } },
     });

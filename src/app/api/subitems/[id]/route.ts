@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 
 const subItemInclude = {
   assignee: { select: { id: true, name: true, avatar: true } },
@@ -9,16 +8,15 @@ const subItemInclude = {
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    const role = (session.user as any).role;
-    if (role !== "ADMIN" && role !== "DIRECTOR" && role !== "COLLABORATOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR" && ctx.role !== "COLLABORATOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const body = await req.json();
-    const subItem = await prisma.subItem.findUnique({ where: { id: params.id } });
+    const subItem = await ctx.db.subItem.findUnique({ where: { id: params.id } });
     if (!subItem) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const updated = await prisma.subItem.update({
+    const updated = await ctx.db.subItem.update({
       where: { id: params.id },
       data: {
         name: body.name ?? subItem.name,
@@ -39,12 +37,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    const role = (session.user as any).role;
-    if (role !== "ADMIN" && role !== "DIRECTOR" && role !== "COLLABORATOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR" && ctx.role !== "COLLABORATOR") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    await prisma.subItem.delete({ where: { id: params.id } });
+    await ctx.db.subItem.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

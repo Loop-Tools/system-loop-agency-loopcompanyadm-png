@@ -1,18 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { hasCrmAccess } from "@/lib/roles";
 import bcrypt from "bcryptjs";
 import { sendWelcomeEmail } from "@/lib/email";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user || !hasCrmAccess((session.user as any).role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !hasCrmAccess(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const contact = await prisma.crmContact.findUnique({ where: { id: params.id } });
+    const contact = await ctx.db.crmContact.findUnique({ where: { id: params.id } });
     if (!contact) return NextResponse.json({ error: "Not found" }, { status: 404 });
     if (contact.stage !== "FECHADO_GANHO") {
       return NextResponse.json({ error: "Só é possível converter contactos com negócio fechado" }, { status: 400 });
@@ -24,7 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json({ error: "O contacto precisa de um email para ser convertido" }, { status: 400 });
     }
 
-    const existing = await prisma.user.findUnique({ where: { email: contact.email } });
+    const existing = await ctx.db.user.findFirst({ where: { email: contact.email } });
     if (existing) {
       return NextResponse.json({ error: "Já existe um utilizador com este email" }, { status: 400 });
     }
@@ -33,17 +32,18 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const password = body.password || Math.random().toString(36).slice(-8);
     const hashed = await bcrypt.hash(password, 10);
 
-    const user = await prisma.user.create({
+    const user = await ctx.db.user.create({
       data: {
         name: contact.name,
         email: contact.email,
         phone: contact.phone,
         password: hashed,
         role: "CLIENT",
+        tenantId: ctx.tenantId,
       },
     });
 
-    await prisma.crmContact.update({
+    await ctx.db.crmContact.update({
       where: { id: params.id },
       data: { convertedUserId: user.id },
     });

@@ -1,28 +1,27 @@
-import { auth } from "@/lib/auth";
+import { getTenantContext } from "@/lib/tenant";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/db";
 import { isAdminLevel } from "@/lib/roles";
 import OperationalCalendar from "@/components/OperationalCalendar";
 
 export default async function OperationalCalendarPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
-  if (!isAdminLevel((session.user as any).role)) redirect("/dashboard");
+  const ctx = await getTenantContext();
+  if (!ctx) redirect("/login");
+  if (!isAdminLevel(ctx.role)) redirect("/dashboard");
 
   const [clients, internalUsers] = await Promise.all([
-    prisma.user.findMany({
+    ctx.db.user.findMany({
       where: { role: "CLIENT" },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
-    prisma.user.findMany({
+    ctx.db.user.findMany({
       where: { role: { in: ["ADMIN", "DIRECTOR", "COLLABORATOR"] } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
   ]);
 
-  const contents = await prisma.content.findMany({
+  const contents = await ctx.db.content.findMany({
     select: {
       id: true, title: true, status: true, scheduledAt: true, date: true,
       userId: true, user: { select: { id: true, name: true } },
@@ -30,7 +29,7 @@ export default async function OperationalCalendarPage() {
     orderBy: { date: "asc" },
   });
 
-  const tasks = await prisma.task.findMany({
+  const tasks = await ctx.db.task.findMany({
     select: {
       id: true, title: true, type: true, status: true, startDate: true, endDate: true,
       clientId: true, client: { select: { id: true, name: true } },

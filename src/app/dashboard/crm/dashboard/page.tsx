@@ -1,11 +1,11 @@
-import { auth } from "@/lib/auth";
+import { getTenantContext } from "@/lib/tenant";
 import { redirect } from "next/navigation";
 import { hasCrmAccess } from "@/lib/roles";
 import CrmDashboardClient from "@/components/crm/CrmDashboardClient";
 
 export default async function CrmDashboardPage() {
-  const session = await auth();
-  if (!session?.user || !hasCrmAccess((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !hasCrmAccess(ctx.role)) {
     redirect("/dashboard");
   }
 

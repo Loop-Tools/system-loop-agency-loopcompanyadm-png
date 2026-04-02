@@ -14,7 +14,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const user = await prisma.user.findUnique({
+        // Find user by email (email is unique per tenant, but for now find first match)
+        const user = await prisma.user.findFirst({
           where: { email: credentials.email as string },
         });
 
@@ -33,28 +34,34 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           name: user.name,
           role: user.role,
           avatar: user.avatar,
+          tenantId: user.tenantId,
+          isSuperAdmin: user.isSuperAdmin,
         };
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id!;
-        token.role = user.role;
-        token.avatar = user.avatar;
+        token.role = (user as any).role;
+        token.avatar = (user as any).avatar;
+        token.tenantId = (user as any).tenantId;
+        token.isSuperAdmin = (user as any).isSuperAdmin;
       }
       // Re-fetch role and profile from DB to reflect admin changes in real-time
       if (token.id) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.id as string },
-          select: { name: true, email: true, avatar: true, role: true },
+          select: { name: true, email: true, avatar: true, role: true, tenantId: true, isSuperAdmin: true },
         });
         if (dbUser) {
           token.name = dbUser.name;
           token.email = dbUser.email;
           token.avatar = dbUser.avatar;
           token.role = dbUser.role;
+          token.tenantId = dbUser.tenantId;
+          token.isSuperAdmin = dbUser.isSuperAdmin;
         }
       }
       return token;
@@ -66,6 +73,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         session.user.avatar = token.avatar;
         session.user.name = token.name as string;
         session.user.email = token.email as string;
+        session.user.tenantId = token.tenantId;
+        session.user.isSuperAdmin = token.isSuperAdmin;
       }
       return session;
     },

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { notifyClientReview } from "@/lib/notify";
 import { validateOrigin } from "@/lib/csrf";
 
@@ -9,9 +8,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!validateOrigin(req)) {
       return NextResponse.json({ error: "Origem inválida" }, { status: 403 });
     }
-    const session = await auth();
-    const role = (session?.user as any)?.role;
-    if (!session?.user || (role !== "ADMIN" && role !== "DIRECTOR")) {
+    const ctx = await getTenantContext();
+    if (!ctx || (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -20,7 +18,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json({ error: "Data é obrigatória" }, { status: 400 });
     }
 
-    const content = await prisma.content.findUnique({
+    const content = await ctx.db.content.findUnique({
       where: { id: params.id },
       include: { user: { select: { id: true, name: true, email: true } } },
     });
@@ -29,7 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json({ error: "Conteúdo não está no status 'Definir data'" }, { status: 400 });
     }
 
-    const updated = await prisma.content.update({
+    const updated = await ctx.db.content.update({
       where: { id: params.id },
       data: {
         date: new Date(date),
@@ -45,6 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         client: { id: content.user.id, name: content.user.name, email: content.user.email },
         scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
         date: new Date(date),
+        tenantId: ctx.tenantId,
       });
     } catch (e) { console.error("notify client review error:", e); }
 

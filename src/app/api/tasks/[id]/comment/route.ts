@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { processMentions } from "@/lib/mentions";
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const ctx = await getTenantContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const comments = await prisma.taskComment.findMany({
+  const comments = await ctx.db.taskComment.findMany({
     where: { taskId: params.id },
     include: { user: { select: { id: true, name: true } } },
     orderBy: { createdAt: "asc" },
@@ -17,11 +16,10 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 }
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const ctx = await getTenantContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const role = (session.user as any).role;
-  if (role !== "ADMIN" && role !== "DIRECTOR" && role !== "COLLABORATOR") {
+  if (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR" && ctx.role !== "COLLABORATOR") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -29,28 +27,30 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const { text, attachmentUrl, attachmentType } = body;
   if (!text?.trim() && !attachmentUrl) return NextResponse.json({ error: "Texto ou anexo obrigatório" }, { status: 400 });
 
-  const task = await prisma.task.findUnique({ where: { id: params.id } });
+  const task = await ctx.db.task.findUnique({ where: { id: params.id } });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  if (role === "COLLABORATOR" && task.collaboratorId !== session.user.id) {
+  if (ctx.role === "COLLABORATOR" && task.collaboratorId !== ctx.userId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const comment = await prisma.taskComment.create({
+  const comment = await ctx.db.taskComment.create({
     data: {
-      taskId: params.id, userId: session.user.id!, text: text || "",
+      taskId: params.id, userId: ctx.userId, text: text || "",
       attachmentUrl: attachmentUrl || null, attachmentType: attachmentType || null,
+      tenantId: ctx.tenantId,
     },
     include: { user: { select: { id: true, name: true } } },
   });
 
   // FIX 8: Log comment activity
-  await prisma.taskActivityLog.create({
+  await ctx.db.taskActivityLog.create({
     data: {
       taskId: task.id,
-      userId: session.user.id!,
+      userId: ctx.userId,
       action: "comment_added",
       details: `Comentário adicionado`,
+      tenantId: ctx.tenantId,
     },
   });
 
@@ -58,9 +58,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (text?.trim()) {
     processMentions({
       text,
-      mentionerId: session.user.id!,
-      mentionerName: session.user.name || "Alguém",
+      mentionerId: ctx.userId,
+      mentionerName: ctx.session.user.name || "Alguém",
       taskId: params.id,
+      tenantId: ctx.tenantId,
     }).catch(() => {});
   }
 

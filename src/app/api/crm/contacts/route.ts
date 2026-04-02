@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { hasCrmAccess, isAdminLevel } from "@/lib/roles";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth();
-    const role = (session?.user as any)?.role;
-    if (!session?.user || !hasCrmAccess(role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !hasCrmAccess(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -18,8 +16,8 @@ export async function GET(req: NextRequest) {
     const where: any = {};
 
     // COMERCIAL only sees own contacts
-    if (!isAdminLevel(role)) {
-      where.ownerId = session.user.id;
+    if (!isAdminLevel(ctx.role)) {
+      where.ownerId = ctx.userId;
     }
 
     if (stage) where.stage = stage;
@@ -31,7 +29,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const contacts = await prisma.crmContact.findMany({
+    const contacts = await ctx.db.crmContact.findMany({
       where,
       include: {
         owner: { select: { id: true, name: true, avatar: true } },
@@ -49,15 +47,14 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth();
-    const role = (session?.user as any)?.role;
-    if (!session?.user || !hasCrmAccess(role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !hasCrmAccess(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await req.json();
 
-    const contact = await prisma.crmContact.create({
+    const contact = await ctx.db.crmContact.create({
       data: {
         name: body.name,
         company: body.company || null,
@@ -68,7 +65,8 @@ export async function POST(req: NextRequest) {
         contractValue: body.contractValue || 0,
         paidTrafficInvestment: body.paidTrafficInvestment || 0,
         stage: body.stage || "LEAD",
-        ownerId: body.ownerId || session.user.id!,
+        ownerId: body.ownerId || ctx.userId,
+        tenantId: ctx.tenantId,
       },
       include: {
         owner: { select: { id: true, name: true, avatar: true } },

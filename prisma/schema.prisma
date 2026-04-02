@@ -7,31 +7,101 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ─── Multi-Tenant ────────────────────────────────────────────────────────────
+
+model Tenant {
+  id           String   @id @default(cuid())
+  name         String                          // "Loop Company"
+  slug         String   @unique                // "loop-company"
+
+  // Branding
+  logoUrl      String?
+  primaryColor String   @default("#e67efa")
+  darkBg       String   @default("#1a0d2c")
+
+  // WhatsApp Business API (per-tenant)
+  whatsappPhoneNumberId String?
+  whatsappAccessToken   String?                // encrypted
+  whatsappLangCode      String  @default("pt_BR")
+
+  // Email / SMTP (per-tenant, fallback to platform env)
+  smtpHost     String?
+  smtpPort     String?
+  smtpUser     String?
+  smtpPass     String?                         // encrypted
+  smtpFrom     String?
+
+  // Stripe Billing
+  stripeCustomerId     String?  @unique
+  stripeSubscriptionId String?
+  plan                 String   @default("TRIAL") // TRIAL | STARTER | PRO | ENTERPRISE
+  planExpiresAt        DateTime?
+
+  // Limits
+  maxUsers     Int @default(5)
+  maxContents  Int @default(50)
+  maxStorageMb Int @default(500)
+
+  // State
+  onboardingComplete Boolean @default(false)
+  active             Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  users              User[]
+  clientFolders      ClientFolder[]
+  clientCollaborators ClientCollaborator[]
+  contents           Content[]
+  comments           Comment[]
+  notifications      Notification[]
+  bufferIntegrations BufferIntegration[]
+  tasks              Task[]
+  taskGroups         TaskGroup[]
+  taskComments       TaskComment[]
+  subItems           SubItem[]
+  taskAssignees      TaskAssignee[]
+  taskActivityLogs   TaskActivityLog[]
+  taskAutomations    TaskAutomation[]
+  crmContacts        CrmContact[]
+  crmInteractions    CrmInteraction[]
+}
+
+// ─── Users ───────────────────────────────────────────────────────────────────
+
 model ClientFolder {
   id        String   @id @default(cuid())
+  tenantId  String
   name      String
   color     String   @default("#579BFC")
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   clients User[] @relation("ClientFolderClients")
+
+  @@index([tenantId])
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  password  String
-  role      String   @default("CLIENT") // CLIENT | ADMIN | DIRECTOR | COLLABORATOR | COMERCIAL
+  id               String    @id @default(cuid())
+  tenantId         String
+  email            String
+  name             String
+  password         String
+  role             String    @default("CLIENT") // CLIENT | ADMIN | DIRECTOR | COLLABORATOR | COMERCIAL
   phone            String?
   avatar           String?
+  isSuperAdmin     Boolean   @default(false)
   folderId         String?
   resetToken       String?
   resetTokenExpiry DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   folder ClientFolder? @relation("ClientFolderClients", fields: [folderId], references: [id], onDelete: SetNull)
 
   contents          Content[]            @relation("ContentOwner")
@@ -57,33 +127,45 @@ model User {
   crmContacts       CrmContact[]     @relation("CrmContactOwner")
   crmConvertedFrom  CrmContact[]     @relation("CrmConvertedUser")
   crmInteractions   CrmInteraction[] @relation("CrmInteractionUser")
+
+  @@unique([email, tenantId])
+  @@index([tenantId])
 }
 
 model TaskAssignee {
-  id     String @id @default(cuid())
-  taskId String
-  userId String
+  id       String @id @default(cuid())
+  tenantId String
+  taskId   String
+  userId   String
 
-  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([taskId, userId])
+  @@index([tenantId])
 }
 
 model ClientCollaborator {
   id             String   @id @default(cuid())
+  tenantId       String
   clientId       String
   collaboratorId String
   createdAt      DateTime @default(now())
 
-  client       User @relation("ClientUser",       fields: [clientId],       references: [id], onDelete: Cascade)
-  collaborator User @relation("CollaboratorUser", fields: [collaboratorId], references: [id], onDelete: Cascade)
+  tenant       Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  client       User   @relation("ClientUser",       fields: [clientId],       references: [id], onDelete: Cascade)
+  collaborator User   @relation("CollaboratorUser", fields: [collaboratorId], references: [id], onDelete: Cascade)
 
   @@unique([clientId, collaboratorId])
+  @@index([tenantId])
 }
+
+// ─── Content Management ──────────────────────────────────────────────────────
 
 model Content {
   id       String   @id @default(cuid())
+  tenantId String
   lc       String?
   date     DateTime?
   title    String
@@ -102,9 +184,7 @@ model Content {
   captionEditedRole String?
 
   status       String    @default("PENDING")
-  // Statuses: PENDING | APPROVED | SCHEDULED | PUBLISHED | REJECTED
-  //           ADMIN_REVIEW | CLIENT_REVIEW | CLIENT_APPROVED
-  adminFeedback String?  // feedback from admin when rejecting back to collaborator
+  adminFeedback String?
   scheduledAt  DateTime?
   bufferId     String?
   reminderSent Boolean   @default(false)
@@ -112,6 +192,7 @@ model Content {
   userId         String
   collaboratorId String?
 
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user          User           @relation("ContentOwner",        fields: [userId],         references: [id], onDelete: Cascade)
   collaborator  User?          @relation("ContentCollaborator", fields: [collaboratorId], references: [id])
   comments      Comment[]
@@ -120,25 +201,32 @@ model Content {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
 }
 
 model Comment {
   id             String   @id @default(cuid())
+  tenantId       String
   text           String
   contentId      String
   userId         String
   attachmentUrl  String?
-  attachmentType String?  // "image" | "video" | "link"
+  attachmentType String?
   createdAt      DateTime @default(now())
 
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId],    references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }
 
 model Notification {
   id        String   @id @default(cuid())
+  tenantId  String
   userId    String
-  type      String   // REJECTION | REMINDER | REVISED | APPROVED
+  type      String
   title     String
   message   String
   contentId String?
@@ -147,26 +235,34 @@ model Notification {
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   content Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
   task    Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
 }
 
 model BufferIntegration {
   id          String   @id @default(cuid())
+  tenantId    String
   accessToken String
   profileIds  String   @default("[]")
   userId      String   @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }
 
 // ─── Operational / Task Management ────────────────────────────────────────────
 
 model Task {
   id             String    @id @default(cuid())
+  tenantId       String
   clientId       String
   collaboratorId String?
   reviewerId     String?
@@ -174,8 +270,8 @@ model Task {
   groupId        String?
 
   title       String
-  type        String    @default("OUTRO") // GRAVACAO | EDICAO_VIDEO | BLOG | DESIGN | COPY | SOCIAL_MEDIA | OUTRO
-  status      String    @default("PENDING") // PENDING | IN_PROGRESS | IN_REVIEW | IN_APPROVAL | WAITING | DONE | FINALIZADO | BLOCKED
+  type        String    @default("OUTRO")
+  status      String    @default("PENDING")
   sortOrder   Int       @default(0)
 
   startDate   DateTime?
@@ -183,13 +279,14 @@ model Task {
   notes       String?
   address     String?
   videoCount  Int?
-  briefFile   String?   // URL to uploaded brief/script file
-  contentFile String?   // Uploaded media file for task output
-  contentUrl  String?   // External link for task output
+  briefFile   String?
+  contentFile String?
+  contentUrl  String?
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   client       User       @relation("ClientTasks",       fields: [clientId],       references: [id], onDelete: Cascade)
   collaborator User?      @relation("CollaboratorTasks", fields: [collaboratorId], references: [id])
   reviewer     User?      @relation("TaskReviewer",      fields: [reviewerId],     references: [id])
@@ -201,10 +298,13 @@ model Task {
   activityLog     TaskActivityLog[]
   notifications   Notification[]
   assignees       TaskAssignee[]
+
+  @@index([tenantId])
 }
 
 model TaskGroup {
   id        String   @id @default(cuid())
+  tenantId  String
   clientId  String
   name      String
   color     String   @default("#9D99FF")
@@ -212,25 +312,33 @@ model TaskGroup {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   client User   @relation("ClientGroups", fields: [clientId], references: [id], onDelete: Cascade)
   tasks  Task[]
+
+  @@index([tenantId])
 }
 
 model TaskComment {
   id             String   @id @default(cuid())
+  tenantId       String
   taskId         String
   userId         String
   text           String
   attachmentUrl  String?
-  attachmentType String?  // "image" | "video" | "link"
+  attachmentType String?
   createdAt      DateTime @default(now())
 
-  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }
 
 model SubItem {
   id         String    @id @default(cuid())
+  tenantId   String
   taskId     String
   name       String
   assigneeId String?
@@ -241,43 +349,56 @@ model SubItem {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
-  task     Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  assignee User? @relation("SubItemAssignee", fields: [assigneeId], references: [id])
-  reviewer User? @relation("SubItemReviewer", fields: [reviewerId], references: [id])
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task     Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  assignee User?  @relation("SubItemAssignee", fields: [assigneeId], references: [id])
+  reviewer User?  @relation("SubItemReviewer", fields: [reviewerId], references: [id])
+
+  @@index([tenantId])
 }
 
 model TaskAutomation {
   id          String   @id @default(cuid())
+  tenantId    String
   clientId    String
   name        String   @default("")
   active      Boolean  @default(true)
 
-  triggerType  String  // STATUS_CHANGED_TO | ASSIGNED_TO | MOVED_TO_GROUP
-  triggerValue String  // status value, userId, or groupId
+  triggerType  String
+  triggerValue String
 
-  actionType   String  // MOVE_TO_GROUP | CHANGE_STATUS | ASSIGN_TO
-  actionValue  String  // target groupId, status value, or userId
+  actionType   String
+  actionValue  String
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }
 
 model TaskActivityLog {
   id        String   @id @default(cuid())
+  tenantId  String
   taskId    String
   userId    String
   action    String
   details   String   @default("{}")
   createdAt DateTime @default(now())
 
-  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }
 
 // ─── CRM ──────────────────────────────────────────────────────────────────────
 
 model CrmContact {
   id              String    @id @default(cuid())
+  tenantId        String
   name            String
   company         String?
   email           String?
@@ -288,7 +409,6 @@ model CrmContact {
   paidTrafficInvestment  Decimal?  @default(0) @db.Decimal(12, 2)
 
   stage           String    @default("LEAD")
-  // LEAD | CONTACTO | PROPOSTA | NEGOCIACAO | FECHADO_GANHO | FECHADO_PERDIDO
 
   sortOrder       Int       @default(0)
   lostReason      String?
@@ -296,6 +416,7 @@ model CrmContact {
   convertedUserId String?
 
   ownerId         String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   owner           User      @relation("CrmContactOwner", fields: [ownerId], references: [id])
   convertedUser   User?     @relation("CrmConvertedUser", fields: [convertedUserId], references: [id])
 
@@ -303,18 +424,24 @@ model CrmContact {
 
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+
+  @@index([tenantId])
 }
 
 model CrmInteraction {
   id        String   @id @default(cuid())
+  tenantId  String
   contactId String
   userId    String
-  type      String   // CALL | MEETING | EMAIL | NOTE
+  type      String
   summary   String
   details   String?
 
-  contact   CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  user      User       @relation("CrmInteractionUser", fields: [userId], references: [id])
+  tenant  Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contact CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  user    User       @relation("CrmInteractionUser", fields: [userId], references: [id])
 
   createdAt DateTime @default(now())
+
+  @@index([tenantId])
 }

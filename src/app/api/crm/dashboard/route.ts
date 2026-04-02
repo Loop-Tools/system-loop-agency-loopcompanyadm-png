@@ -1,28 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { hasCrmAccess, isAdminLevel } from "@/lib/roles";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth();
-    const role = (session?.user as any)?.role;
-    if (!session?.user || !hasCrmAccess(role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !hasCrmAccess(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const ownerFilter = isAdminLevel(role) ? {} : { ownerId: session.user.id! };
+    const ownerFilter = isAdminLevel(ctx.role) ? {} : { ownerId: ctx.userId };
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
     const [all, thisMonth, wonThisMonth, lostThisMonth] = await Promise.all([
-      prisma.crmContact.findMany({ where: ownerFilter, select: { stage: true, contractValue: true, paidTrafficInvestment: true } }),
-      prisma.crmContact.count({ where: { ...ownerFilter, createdAt: { gte: monthStart } } }),
-      prisma.crmContact.findMany({
+      ctx.db.crmContact.findMany({ where: ownerFilter, select: { stage: true, contractValue: true, paidTrafficInvestment: true } }),
+      ctx.db.crmContact.count({ where: { ...ownerFilter, createdAt: { gte: monthStart } } }),
+      ctx.db.crmContact.findMany({
         where: { ...ownerFilter, stage: "FECHADO_GANHO", wonAt: { gte: monthStart } },
         select: { contractValue: true },
       }),
-      prisma.crmContact.count({
+      ctx.db.crmContact.count({
         where: { ...ownerFilter, stage: "FECHADO_PERDIDO", updatedAt: { gte: monthStart } },
       }),
     ]);

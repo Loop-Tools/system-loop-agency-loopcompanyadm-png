@@ -1,7 +1,6 @@
 // Admin approves content for client review, or rejects back to collaborator
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { notifyClientReview, notifyCollaboratorRejection } from "@/lib/notify";
 import { validateOrigin } from "@/lib/csrf";
 
@@ -10,9 +9,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!validateOrigin(req)) {
       return NextResponse.json({ error: "Origem inválida" }, { status: 403 });
     }
-    const session = await auth();
-    const roleAR = (session?.user as any)?.role;
-    if (!session?.user || (roleAR !== "ADMIN" && roleAR !== "DIRECTOR")) {
+    const ctx = await getTenantContext();
+    if (!ctx || (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -21,7 +19,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json({ error: "action deve ser 'approve' ou 'reject'" }, { status: 400 });
     }
 
-    const content = await prisma.content.findUnique({
+    const content = await ctx.db.content.findUnique({
       where: { id: params.id },
       include: {
         user: { select: { id: true, name: true, email: true } },
@@ -34,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       const hasDate = !!(content.date);
       const newStatus = hasDate ? "CLIENT_REVIEW" : "AWAITING_DATE";
 
-      const updated = await prisma.content.update({
+      const updated = await ctx.db.content.update({
         where: { id: params.id },
         data: { status: newStatus, adminFeedback: null },
       });
@@ -47,6 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
             client: { id: content.user.id, name: content.user.name, email: content.user.email },
             scheduledAt: content.scheduledAt,
             date: content.date,
+            tenantId: ctx.tenantId,
           });
         } catch (e) { console.error("notify client review error:", e); }
       }
@@ -59,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json({ error: "Feedback obrigatório ao reprovar" }, { status: 400 });
     }
 
-    const updated = await prisma.content.update({
+    const updated = await ctx.db.content.update({
       where: { id: params.id },
       data: { status: "ADMIN_REVIEW_REJECTED", adminFeedback: feedback },
     });
@@ -72,6 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
           contentTitle: content.title,
           feedback,
           collaborator: { id: content.collaborator.id, email: content.collaborator.email },
+          tenantId: ctx.tenantId,
         });
       }
     } catch (e) { console.error("notify collaborator rejection error:", e); }

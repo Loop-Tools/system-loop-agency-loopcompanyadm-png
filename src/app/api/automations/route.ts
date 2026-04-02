@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { isAdminLevel } from "@/lib/roles";
 
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isAdminLevel(ctx.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const clientId = req.nextUrl.searchParams.get("clientId");
   if (!clientId) return NextResponse.json({ error: "clientId required" }, { status: 400 });
 
-  const automations = await prisma.taskAutomation.findMany({
+  const automations = await ctx.db.taskAutomation.findMany({
     where: { clientId },
     orderBy: { createdAt: "asc" },
   });
@@ -19,8 +18,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isAdminLevel(ctx.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const body = await req.json();
@@ -28,8 +27,8 @@ export async function POST(req: NextRequest) {
   if (!clientId || !triggerType || !triggerValue || !actionType || !actionValue) {
     return NextResponse.json({ error: "Campos obrigatórios em falta" }, { status: 400 });
   }
-  const automation = await prisma.taskAutomation.create({
-    data: { clientId, name: name || "", triggerType, triggerValue, actionType, actionValue },
+  const automation = await ctx.db.taskAutomation.create({
+    data: { clientId, name: name || "", triggerType, triggerValue, actionType, actionValue, tenantId: ctx.tenantId },
   });
   return NextResponse.json(automation, { status: 201 });
 }

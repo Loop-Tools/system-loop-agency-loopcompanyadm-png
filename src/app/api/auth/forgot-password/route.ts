@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   const { email } = await req.json();
   if (!email) return NextResponse.json({ error: "Email obrigatório" }, { status: 400 });
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findFirst({ where: { email: email as string } });
   if (!user) {
     // Don't reveal if email exists — return ok silently
     return NextResponse.json({ ok: true });

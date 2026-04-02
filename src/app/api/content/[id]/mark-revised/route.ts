@@ -1,19 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { notifyRevised, notifyClientReview } from "@/lib/notify";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const role = (session.user as any).role;
-    if (role !== "ADMIN" && role !== "DIRECTOR" && role !== "COLLABORATOR") {
+    if (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR" && ctx.role !== "COLLABORATOR") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const content = await prisma.content.findUnique({
+    const content = await ctx.db.content.findUnique({
       where: { id: params.id },
       include: { user: { select: { id: true, name: true, email: true } } },
     });
@@ -28,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const wasClientRejected = content.status === "CLIENT_REJECTED";
     const newStatus = wasClientRejected ? "CLIENT_REVIEW" : "PENDING";
 
-    await prisma.content.update({
+    await ctx.db.content.update({
       where: { id: params.id },
       data: { status: newStatus },
     });
@@ -41,12 +39,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         client: content.user,
         scheduledAt: content.scheduledAt,
         date: content.date,
+        tenantId: ctx.tenantId,
       });
     } else {
       await notifyRevised({
         contentId: content.id,
         contentTitle: content.title,
         client: content.user,
+        tenantId: ctx.tenantId,
       });
     }
 

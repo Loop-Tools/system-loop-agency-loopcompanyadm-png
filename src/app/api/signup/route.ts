@@ -19,14 +19,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "A senha deve ter pelo menos 8 caracteres." }, { status: 400 });
   }
 
-  const existing = await prisma.user.findUnique({ where: { email } });
+  const existing = await prisma.user.findFirst({ where: { email: email as string } });
   if (existing) {
     return NextResponse.json({ error: "Já existe uma conta com este email." }, { status: 409 });
   }
 
+  // Lookup or create a default tenant for self-signup
+  let tenant = await prisma.tenant.findFirst();
+  if (!tenant) {
+    tenant = await prisma.tenant.create({
+      data: { name: "Default", slug: "default" },
+    });
+  }
+
   const hashed = await bcrypt.hash(password, 10);
   await prisma.user.create({
-    data: { name, email, password: hashed, role: "ADMIN" },
+    data: { name, email, password: hashed, role: "ADMIN", tenantId: tenant.id },
   });
 
   return NextResponse.json({ ok: true }, { status: 201 });

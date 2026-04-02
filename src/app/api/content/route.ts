@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const ctx = await getTenantContext();
+    if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -14,14 +13,13 @@ export async function GET(req: NextRequest) {
 
     let where: any = {};
 
-    const roleC = (session.user as any).role;
-    if (roleC === "ADMIN" || roleC === "DIRECTOR") {
+    if (ctx.role === "ADMIN" || ctx.role === "DIRECTOR") {
       if (userId) where.userId = userId;
     } else {
-      where.userId = session.user.id;
+      where.userId = ctx.userId;
     }
 
-    const contents = await prisma.content.findMany({
+    const contents = await ctx.db.content.findMany({
       where,
       include: {
         user: { select: { id: true, name: true, email: true } },
@@ -42,20 +40,19 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth();
-    const rolePost = (session?.user as any)?.role;
-    if (!session?.user || (rolePost !== "ADMIN" && rolePost !== "DIRECTOR" && rolePost !== "COLLABORATOR")) {
+    const ctx = await getTenantContext();
+    if (!ctx || (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR" && ctx.role !== "COLLABORATOR")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await req.json();
 
-    const targetUser = await prisma.user.findUnique({ where: { id: body.userId }, select: { role: true } });
+    const targetUser = await ctx.db.user.findUnique({ where: { id: body.userId }, select: { role: true } });
     if (!targetUser || targetUser.role !== "CLIENT") {
       return NextResponse.json({ error: "userId deve ser um cliente" }, { status: 400 });
     }
 
-    const content = await prisma.content.create({
+    const content = await ctx.db.content.create({
       data: {
         lc: body.lc,
         date: body.date ? new Date(body.date) : null,
@@ -71,6 +68,7 @@ export async function POST(req: NextRequest) {
         scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
         userId: body.userId,
         collaboratorId: body.collaboratorId || null,
+        tenantId: ctx.tenantId,
       },
     });
 

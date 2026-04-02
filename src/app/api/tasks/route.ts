@@ -1,28 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { taskInclude } from "@/lib/taskInclude";
 import { isAdminLevel } from "@/lib/roles";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const role = (session.user as any).role as string;
-    const userId = session.user.id!;
+    const { role, userId, db } = ctx;
     const clientId = req.nextUrl.searchParams.get("clientId");
     const mine = req.nextUrl.searchParams.get("mine") === "true";
 
     let tasks;
     if (isAdminLevel(role) && !mine) {
-      tasks = await prisma.task.findMany({
+      tasks = await db.task.findMany({
         where: clientId ? { clientId } : undefined,
         include: taskInclude,
         orderBy: [{ groupId: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
       });
     } else if (role === "COLLABORATOR" || (isAdminLevel(role) && mine)) {
-      tasks = await prisma.task.findMany({
+      tasks = await db.task.findMany({
         where: {
           OR: [
             { collaboratorId: userId },
@@ -46,8 +44,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user || !isAdminLevel((session.user as any).role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !isAdminLevel(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -62,7 +60,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "clientId e title obrigatórios" }, { status: 400 });
     }
 
-    const task = await prisma.task.create({
+    const task = await ctx.db.task.create({
       data: {
         clientId,
         collaboratorId: collaboratorId || null,
@@ -81,6 +79,7 @@ export async function POST(req: NextRequest) {
         contentFile: contentFile || null,
         contentUrl: contentUrl || null,
         sortOrder: sortOrder ?? 0,
+        tenantId: ctx.tenantId,
       },
       include: taskInclude,
     });

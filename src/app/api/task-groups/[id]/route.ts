@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user || !["ADMIN","DIRECTOR"].includes((session.user as any).role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !["ADMIN","DIRECTOR"].includes(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const body = await req.json();
-    const group = await prisma.taskGroup.update({
+    const group = await ctx.db.taskGroup.update({
       where: { id: params.id },
       data: {
         name: body.name ?? undefined,
@@ -26,15 +25,15 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user || !["ADMIN","DIRECTOR"].includes((session.user as any).role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !["ADMIN","DIRECTOR"].includes(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const taskCount = await prisma.task.count({ where: { groupId: params.id } });
+    const taskCount = await ctx.db.task.count({ where: { groupId: params.id } });
     if (taskCount > 0) {
       return NextResponse.json({ error: "Não é possível apagar um grupo com tarefas" }, { status: 400 });
     }
-    await prisma.taskGroup.delete({ where: { id: params.id } });
+    await ctx.db.taskGroup.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

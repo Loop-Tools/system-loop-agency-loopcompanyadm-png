@@ -1,13 +1,12 @@
 import { redirect, notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import ContentDetail from "@/components/ContentDetail";
 
 export default async function ContentDetailPage({ params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  const ctx = await getTenantContext();
+  if (!ctx) redirect("/login");
 
-  const content = await prisma.content.findUnique({
+  const content = await ctx.db.content.findUnique({
     where: { id: params.id },
     include: {
       user: { select: { id: true, name: true, email: true } },
@@ -21,17 +20,17 @@ export default async function ContentDetailPage({ params }: { params: { id: stri
 
   if (!content) notFound();
 
-  const role = (session.user as any).role as string;
+  const role = ctx.role;
   const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isCollaborator = role === "COLLABORATOR";
-  const isOwner = content.userId === session.user.id;
+  const isOwner = content.userId === ctx.userId;
 
   if (!isAdmin && !isCollaborator && !isOwner) redirect("/dashboard");
 
   return (
     <ContentDetail
       content={content as any}
-      currentUser={{ id: session.user.id!, role, name: session.user.name || "" }}
+      currentUser={{ id: ctx.userId, role, name: ctx.session.user.name || "" }}
       isAdmin={isAdmin}
     />
   );

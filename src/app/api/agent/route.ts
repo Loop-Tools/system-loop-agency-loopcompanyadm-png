@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
-import { prisma } from "@/lib/db";
-import { auth } from "@/lib/auth";
+import { getTenantContext } from "@/lib/tenant";
 import { isInternalRole } from "@/lib/roles";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
@@ -84,21 +83,23 @@ const TOOLS: Anthropic.Tool[] = [
 async function executeTool(
   name: string,
   input: Record<string, unknown>,
-  clientId: string
+  clientId: string,
+  db: any,
+  tenantId: string
 ): Promise<string> {
   switch (name) {
     case "list_groups": {
-      const groups = await prisma.taskGroup.findMany({
+      const groups = await db.taskGroup.findMany({
         where: { clientId },
         orderBy: { sortOrder: "asc" },
         select: { id: true, name: true },
       });
       if (groups.length === 0) return "Nenhum grupo encontrado.";
-      return groups.map((g) => `• ${g.name} (ID: ${g.id})`).join("\n");
+      return groups.map((g: any) => `• ${g.name} (ID: ${g.id})`).join("\n");
     }
 
     case "list_tasks": {
-      const tasks = await prisma.task.findMany({
+      const tasks = await db.task.findMany({
         where: {
           clientId,
           ...(input.groupId ? { groupId: input.groupId as string } : {}),
@@ -108,16 +109,16 @@ async function executeTool(
         take: 50,
       });
       if (tasks.length === 0) return "Nenhuma tarefa encontrada.";
-      return tasks.map((t) => `• ${t.title} — ${t.status} (ID: ${t.id})`).join("\n");
+      return tasks.map((t: any) => `• ${t.title} — ${t.status} (ID: ${t.id})`).join("\n");
     }
 
     case "create_task": {
-      const last = await prisma.task.findFirst({
+      const last = await db.task.findFirst({
         where: { clientId, groupId: input.groupId as string },
         orderBy: { sortOrder: "desc" },
         select: { sortOrder: true },
       });
-      const task = await prisma.task.create({
+      const task = await db.task.create({
         data: {
           clientId,
           groupId: input.groupId as string,
@@ -126,6 +127,7 @@ async function executeTool(
           type: "OUTRO",
           sortOrder: (last?.sortOrder ?? -1) + 1,
           endDate: input.endDate ? new Date(input.endDate as string) : null,
+          tenantId,
         },
         select: { id: true, title: true },
       });
@@ -137,7 +139,7 @@ async function executeTool(
       if (input.title) data.title = input.title;
       if (input.status) data.status = input.status;
       if (input.endDate) data.endDate = new Date(input.endDate as string);
-      const task = await prisma.task.update({
+      const task = await db.task.update({
         where: { id: input.taskId as string, clientId },
         data,
         select: { id: true, title: true, status: true },
@@ -146,12 +148,12 @@ async function executeTool(
     }
 
     case "delete_task": {
-      const task = await prisma.task.findUnique({
+      const task = await db.task.findUnique({
         where: { id: input.taskId as string, clientId },
         select: { title: true },
       });
       if (!task) return `Tarefa não encontrada ou sem permissão.`;
-      await prisma.task.delete({ where: { id: input.taskId as string, clientId } });
+      await db.task.delete({ where: { id: input.taskId as string, clientId } });
       return `Eliminado: "${task.title}"`;
     }
 
@@ -161,8 +163,8 @@ async function executeTool(
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isInternalRole((session.user as { role?: string }).role ?? "")) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isInternalRole(ctx.role)) {
     return new Response("Não autorizado", { status: 401 });
   }
 
@@ -242,7 +244,9 @@ O clientId atual é: ${clientId}`;
               resultText = await executeTool(
                 block.name,
                 block.input as Record<string, unknown>,
-                clientId
+                clientId,
+                ctx.db,
+                ctx.tenantId
               );
               send({ type: "tool_result", id: block.id, result: resultText });
             } catch (e) {

@@ -1,14 +1,13 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import NotificationsClient from "@/components/NotificationsClient";
 
 export default async function NotificationsPage({ searchParams }: { searchParams: { filter?: string } }) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  const ctx = await getTenantContext();
+  if (!ctx) redirect("/login");
 
-  const notifications = await prisma.notification.findMany({
-    where: { userId: session.user.id! },
+  const notifications = await ctx.db.notification.findMany({
+    where: { userId: ctx.userId },
     include: {
       content: { select: { id: true, title: true } },
       task: { select: { id: true, title: true, clientId: true } },

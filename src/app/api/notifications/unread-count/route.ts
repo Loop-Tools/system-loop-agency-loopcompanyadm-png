@@ -1,18 +1,17 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 
 export async function GET() {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ count: 0 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ count: 0 });
 
     const [count, mentionCount] = await Promise.all([
-      prisma.notification.count({
-        where: { userId: session.user.id!, read: false },
+      ctx.db.notification.count({
+        where: { userId: ctx.userId, read: false },
       }),
-      prisma.notification.count({
-        where: { userId: session.user.id!, read: false, type: "MENTION" },
+      ctx.db.notification.count({
+        where: { userId: ctx.userId, read: false, type: "MENTION" },
       }),
     ]);
 

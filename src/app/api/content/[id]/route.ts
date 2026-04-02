@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { scheduleBufferPost } from "@/lib/buffer";
 import { notifyRejection } from "@/lib/notify";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const content = await prisma.content.findUnique({
+    const content = await ctx.db.content.findUnique({
       where: { id: params.id },
       include: {
         user: { select: { id: true, name: true, email: true } },
@@ -23,14 +22,13 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const role = (session.user as any).role;
-    const isInternal = role === "ADMIN" || role === "DIRECTOR" || role === "COLLABORATOR";
-    if (!isInternal && content.userId !== session.user.id) {
+    const isInternal = ctx.role === "ADMIN" || ctx.role === "DIRECTOR" || ctx.role === "COLLABORATOR";
+    if (!isInternal && content.userId !== ctx.userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // FIX 6: Collaborator can only read their assigned content
-    if (role === "COLLABORATOR" && content.collaboratorId !== session.user.id) {
+    if (ctx.role === "COLLABORATOR" && content.collaboratorId !== ctx.userId) {
       return NextResponse.json({ error: "Sem permissão" }, { status: 403 });
     }
 
@@ -43,32 +41,31 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await req.json();
-    const role = (session.user as any).role as string;
-    const isAdmin = role === "ADMIN" || role === "DIRECTOR";
-    const isCollaborator = role === "COLLABORATOR";
+    const isAdmin = ctx.role === "ADMIN" || ctx.role === "DIRECTOR";
+    const isCollaborator = ctx.role === "COLLABORATOR";
     const isInternal = isAdmin || isCollaborator;
 
-    const content = await prisma.content.findUnique({
+    const content = await ctx.db.content.findUnique({
       where: { id: params.id },
       include: { user: { select: { id: true, name: true, email: true } } },
     });
 
     if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const isOwner = content.userId === session.user.id;
+    const isOwner = content.userId === ctx.userId;
     if (!isInternal && !isOwner) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     // Track caption changes
     let captionFields: any = {};
     if (body.caption !== undefined && body.caption !== content.caption) {
       captionFields = {
-        captionEditedById: session.user.id,
+        captionEditedById: ctx.userId,
         captionEditedAt: new Date(),
-        captionEditedRole: role,
+        captionEditedRole: ctx.role,
       };
     }
 
@@ -78,7 +75,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
     if (body.status === "APPROVED" && content.scheduledAt) {
       try {
-        const integration = await prisma.bufferIntegration.findUnique({
+        const integration = await ctx.db.bufferIntegration.findUnique({
           where: { userId: content.userId },
         });
         if (integration?.accessToken) {
@@ -103,13 +100,13 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     // FIX 9: Notify on rejection — awaited (not fire-and-forget)
     if (body.status === "REJECTED") {
       try {
-        const admins = await prisma.user.findMany({
+        const admins = await ctx.db.user.findMany({
           where: { role: "ADMIN" },
           select: { id: true, email: true },
         });
         const recipients = [...admins];
         if (content.collaboratorId) {
-          const collab = await prisma.user.findUnique({
+          const collab = await ctx.db.user.findUnique({
             where: { id: content.collaboratorId },
             select: { id: true, email: true },
           });
@@ -121,13 +118,14 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
           clientName: content.user.name,
           rejectReason: body.rejectReason || "Motivo não informado",
           recipients,
+          tenantId: ctx.tenantId,
         });
       } catch (err) {
         console.error("Rejection notify error:", err);
       }
     }
 
-    const updated = await prisma.content.update({
+    const updated = await ctx.db.content.update({
       where: { id: params.id },
       data: {
         ...(isInternal && {
@@ -166,12 +164,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    const roleD = (session?.user as any)?.role;
-    if (!session?.user || (roleD !== "ADMIN" && roleD !== "DIRECTOR")) {
+    const ctx = await getTenantContext();
+    if (!ctx || (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    await prisma.content.delete({ where: { id: params.id } });
+    await ctx.db.content.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

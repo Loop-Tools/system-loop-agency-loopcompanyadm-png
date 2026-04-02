@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { STATUS_LABELS } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -33,10 +32,10 @@ const TASK_STATUS_COLORS: Record<string, string> = {
 const cardStyle = { background: "#ffffff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" };
 
 export default async function DashboardPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  const ctx = await getTenantContext();
+  if (!ctx) redirect("/login");
 
-  const role = (session.user as any).role as string;
+  const role = ctx.role;
   const isAdmin = isAdminLevel(role);
   const isCollaborator = role === "COLLABORATOR";
 
@@ -44,13 +43,13 @@ export default async function DashboardPage() {
 
   // ── Collaborator dashboard ────────────────────────────────────────────────
   if (isCollaborator) {
-    const userId = session.user.id!;
+    const userId = ctx.userId;
     const [totalTasks, pendingTasks, inProgressTasks, doneTasks, recentTasks] = await Promise.all([
-      prisma.task.count({ where: { collaboratorId: userId } }),
-      prisma.task.count({ where: { collaboratorId: userId, status: "PENDING" } }),
-      prisma.task.count({ where: { collaboratorId: userId, status: { in: ["IN_PROGRESS", "IN_REVIEW"] } } }),
-      prisma.task.count({ where: { collaboratorId: userId, status: { in: ["DONE", "FINALIZADO"] } } }),
-      prisma.task.findMany({
+      ctx.db.task.count({ where: { collaboratorId: userId } }),
+      ctx.db.task.count({ where: { collaboratorId: userId, status: "PENDING" } }),
+      ctx.db.task.count({ where: { collaboratorId: userId, status: { in: ["IN_PROGRESS", "IN_REVIEW"] } } }),
+      ctx.db.task.count({ where: { collaboratorId: userId, status: { in: ["DONE", "FINALIZADO"] } } }),
+      ctx.db.task.findMany({
         where: { collaboratorId: userId },
         include: { client: { select: { name: true } } },
         orderBy: { updatedAt: "desc" },
@@ -65,7 +64,7 @@ export default async function DashboardPage() {
             {today}
           </p>
           <h1 className="text-2xl font-bold" style={{ color: "#1a0d2c" }}>
-            Olá, {session.user.name?.split(" ")[0]}!
+            Olá, {ctx.session.user.name?.split(" ")[0]}!
           </h1>
         </div>
 
@@ -120,14 +119,14 @@ export default async function DashboardPage() {
   }
 
   // ── Admin / Director / Client dashboard ───────────────────────────────────
-  const where = isAdmin ? {} : { userId: session.user.id! };
+  const where = isAdmin ? {} : { userId: ctx.userId };
 
   const [totalContent, pendingCount, approvedCount, rejectedCount, recentContent] = await Promise.all([
-    prisma.content.count({ where }),
-    prisma.content.count({ where: { ...where, status: "PENDING" } }),
-    prisma.content.count({ where: { ...where, status: { in: ["APPROVED", "SCHEDULED", "PUBLISHED"] } } }),
-    prisma.content.count({ where: { ...where, status: "REJECTED" } }),
-    prisma.content.findMany({
+    ctx.db.content.count({ where }),
+    ctx.db.content.count({ where: { ...where, status: "PENDING" } }),
+    ctx.db.content.count({ where: { ...where, status: { in: ["APPROVED", "SCHEDULED", "PUBLISHED"] } } }),
+    ctx.db.content.count({ where: { ...where, status: "REJECTED" } }),
+    ctx.db.content.findMany({
       where,
       include: { user: { select: { name: true } } },
       orderBy: { updatedAt: "desc" },
@@ -142,7 +141,7 @@ export default async function DashboardPage() {
           {today}
         </p>
         <h1 className="text-2xl font-bold" style={{ color: "#1a0d2c" }}>
-          Olá, {session.user.name?.split(" ")[0]}!
+          Olá, {ctx.session.user.name?.split(" ")[0]}!
         </h1>
       </div>
 

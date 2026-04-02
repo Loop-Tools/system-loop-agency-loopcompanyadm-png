@@ -1,12 +1,12 @@
-import { auth } from "@/lib/auth";
+import { getTenantContext } from "@/lib/tenant";
 import { redirect } from "next/navigation";
 import { isInternalRole } from "@/lib/roles";
 import CollaboratorTaskView from "@/components/CollaboratorTaskView";
 
 export default async function MyTasksPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
-  if (!isInternalRole((session.user as any).role)) redirect("/dashboard");
+  const ctx = await getTenantContext();
+  if (!ctx) redirect("/login");
+  if (!isInternalRole(ctx.role)) redirect("/dashboard");
 
   return (
     <div className="p-4 sm:p-8 max-w-4xl mx-auto">

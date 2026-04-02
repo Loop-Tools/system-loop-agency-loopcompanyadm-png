@@ -1,7 +1,6 @@
 // Client approves or rejects content from CLIENT_REVIEW queue
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { notifyClientApproval, notifyClientRejectionUrgent } from "@/lib/notify";
 import { validateOrigin } from "@/lib/csrf";
 
@@ -25,15 +24,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!validateOrigin(req)) {
       return NextResponse.json({ error: "Origem inválida" }, { status: 403 });
     }
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctx = await getTenantContext();
+    if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { action, reason } = await req.json();
     if (!action || !["approve", "reject"].includes(action)) {
       return NextResponse.json({ error: "action deve ser 'approve' ou 'reject'" }, { status: 400 });
     }
 
-    const content = await prisma.content.findUnique({
+    const content = await ctx.db.content.findUnique({
       where: { id: params.id },
       include: {
         user: { select: { id: true, name: true, email: true } },
@@ -43,8 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!content) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     // Only the content owner (client) can review
-    const role = (session.user as any).role;
-    if (role !== "ADMIN" && role !== "DIRECTOR" && content.userId !== session.user.id) {
+    if (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR" && content.userId !== ctx.userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -54,19 +52,20 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     if (action === "approve") {
-      const updated = await prisma.content.update({
+      const updated = await ctx.db.content.update({
         where: { id: params.id },
         data: { status: "CLIENT_APPROVED" },
       });
 
       // FIX 9: Notify admin — awaited (not fire-and-forget)
       try {
-        const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true, email: true } });
+        const admins = await ctx.db.user.findMany({ where: { role: "ADMIN" }, select: { id: true, email: true } });
         await notifyClientApproval({
           contentId: content.id,
           contentTitle: content.title,
           clientName: content.user.name,
           admins,
+          tenantId: ctx.tenantId,
         });
       } catch (e) { console.error("notify client approval error:", e); }
 
@@ -77,14 +76,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const urgency = calcUrgency(content.scheduledAt);
     const deadline = calcDeadline(content.scheduledAt);
 
-    const updated = await prisma.content.update({
+    const updated = await ctx.db.content.update({
       where: { id: params.id },
       data: { status: "CLIENT_REJECTED", adminFeedback: reason || null },
     });
 
     // Update linked task status to IN_REVIEW
     try {
-      await prisma.task.updateMany({
+      await ctx.db.task.updateMany({
         where: { contentId: content.id },
         data: { status: "IN_REVIEW" },
       });
@@ -92,7 +91,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
     // Notify admins (app notification)
     try {
-      const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { id: true, email: true } });
+      const admins = await ctx.db.user.findMany({ where: { role: "ADMIN" }, select: { id: true, email: true } });
       await notifyClientRejectionUrgent({
         contentId: content.id,
         contentTitle: content.title,
@@ -102,6 +101,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         deadline,
         scheduledAt: content.scheduledAt,
         recipients: admins,
+        tenantId: ctx.tenantId,
       });
     } catch (e) { console.error("notify admin rejection error:", e); }
 
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
       // If content has no collaborator, check linked task
       if (!collaborator) {
-        const linkedTask = await prisma.task.findFirst({
+        const linkedTask = await ctx.db.task.findFirst({
           where: { contentId: content.id, collaboratorId: { not: null } },
           select: { collaborator: { select: { id: true, name: true, email: true } } },
         });
@@ -120,13 +120,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
       if (collaborator) {
         // App notification
-        await prisma.notification.create({
+        await ctx.db.notification.create({
           data: {
             userId: collaborator.id,
             type: "REJECTION",
             title: `Conteúdo reprovado pelo cliente`,
             message: `${content.user.name} reprovou "${content.title}". Motivo: ${reason || "Não informado"}`,
             contentId: content.id,
+            tenantId: ctx.tenantId,
           },
         });
 

@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { processMentions } from "@/lib/mentions";
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const ctx = await getTenantContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const comments = await prisma.comment.findMany({
+  const comments = await ctx.db.comment.findMany({
     where: { contentId: params.id },
     include: { user: { select: { id: true, name: true } } },
     orderBy: { createdAt: "asc" },
@@ -17,8 +16,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 }
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await auth();
-  if (!session?.user) {
+  const ctx = await getTenantContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -28,13 +27,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: "Comment text or attachment required" }, { status: 400 });
   }
 
-  const comment = await prisma.comment.create({
+  const comment = await ctx.db.comment.create({
     data: {
       text: body.text || "",
       contentId: params.id,
-      userId: session.user.id!,
+      userId: ctx.userId,
       attachmentUrl: body.attachmentUrl || null,
       attachmentType: body.attachmentType || null,
+      tenantId: ctx.tenantId,
     },
     include: {
       user: { select: { id: true, name: true } },
@@ -45,9 +45,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (body.text?.trim()) {
     processMentions({
       text: body.text,
-      mentionerId: session.user.id!,
-      mentionerName: session.user.name || "Alguém",
+      mentionerId: ctx.userId,
+      mentionerName: ctx.session.user.name || "Alguém",
       contentId: params.id,
+      tenantId: ctx.tenantId,
     }).catch(() => {});
   }
 

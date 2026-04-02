@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { isAdminLevel } from "@/lib/roles";
 
 // GET: list all internal team members (COLLABORATOR, DIRECTOR, ADMIN)
 export async function GET() {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isAdminLevel(ctx.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const collaborators = await prisma.user.findMany({
+  const collaborators = await ctx.db.user.findMany({
     where: { role: { in: ["COLLABORATOR", "DIRECTOR"] } },
     select: {
       id: true, name: true, email: true, role: true, createdAt: true,
@@ -26,17 +25,17 @@ export async function GET() {
 
 // POST: assign collaborator/director to client
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isAdminLevel(ctx.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { collaboratorId, clientId } = await req.json();
 
-  const record = await prisma.clientCollaborator.upsert({
+  const record = await ctx.db.clientCollaborator.upsert({
     where: { clientId_collaboratorId: { clientId, collaboratorId } },
     update: {},
-    create: { clientId, collaboratorId },
+    create: { clientId, collaboratorId, tenantId: ctx.tenantId },
   });
 
   return NextResponse.json(record, { status: 201 });
@@ -44,14 +43,14 @@ export async function POST(req: NextRequest) {
 
 // DELETE: remove assignment from client
 export async function DELETE(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isAdminLevel(ctx.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { collaboratorId, clientId } = await req.json();
 
-  await prisma.clientCollaborator.deleteMany({
+  await ctx.db.clientCollaborator.deleteMany({
     where: { clientId, collaboratorId },
   });
 

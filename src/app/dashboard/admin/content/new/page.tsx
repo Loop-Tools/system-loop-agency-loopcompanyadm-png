@@ -1,18 +1,17 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { isAdminLevel } from "@/lib/roles";
 import ContentForm from "@/components/ContentForm";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 
 export default async function NewContentPage() {
-  const session = await auth();
-  if (!session?.user || !isAdminLevel((session.user as any).role)) {
+  const ctx = await getTenantContext();
+  if (!ctx || !isAdminLevel(ctx.role)) {
     redirect("/dashboard");
   }
 
-  const clients = await prisma.user.findMany({
+  const clients = await ctx.db.user.findMany({
     where: { role: "CLIENT" },
     select: { id: true, name: true },
     orderBy: { name: "asc" },

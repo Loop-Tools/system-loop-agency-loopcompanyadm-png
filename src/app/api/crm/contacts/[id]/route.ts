@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { hasCrmAccess } from "@/lib/roles";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user || !hasCrmAccess((session.user as any).role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !hasCrmAccess(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const contact = await prisma.crmContact.findUnique({
+    const contact = await ctx.db.crmContact.findUnique({
       where: { id: params.id },
       include: {
         owner: { select: { id: true, name: true, avatar: true } },
@@ -32,8 +31,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user || !hasCrmAccess((session.user as any).role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !hasCrmAccess(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -57,7 +56,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       if (body.stage === "FECHADO_PERDIDO") data.lostReason = body.lostReason || null;
     }
 
-    const updated = await prisma.crmContact.update({
+    const updated = await ctx.db.crmContact.update({
       where: { id: params.id },
       data,
       include: {
@@ -75,12 +74,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const session = await auth();
-    if (!session?.user || !hasCrmAccess((session.user as any).role)) {
+    const ctx = await getTenantContext();
+    if (!ctx || !hasCrmAccess(ctx.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await prisma.crmContact.delete({ where: { id: params.id } });
+    await ctx.db.crmContact.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

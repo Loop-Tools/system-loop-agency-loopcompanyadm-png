@@ -13,6 +13,7 @@ export async function notifyRejection(params: {
   clientName: string;
   rejectReason: string;
   recipients: { id: string; email: string }[];
+  tenantId: string;
 }) {
   // In-app notifications
   for (const r of params.recipients) {
@@ -23,6 +24,7 @@ export async function notifyRejection(params: {
         title: `Conteúdo reprovado: ${params.contentTitle}`,
         message: `${params.clientName} reprovou. Motivo: ${params.rejectReason}`,
         contentId: params.contentId,
+        tenantId: params.tenantId,
       },
     });
   }
@@ -47,6 +49,7 @@ export async function notifyRevised(params: {
   contentId: string;
   contentTitle: string;
   client: { id: string; name: string; email: string };
+  tenantId: string;
 }) {
   await prisma.notification.create({
     data: {
@@ -55,6 +58,7 @@ export async function notifyRevised(params: {
       title: `Conteúdo atualizado: ${params.contentTitle}`,
       message: "O conteúdo que você reprovou foi revisado e está pronto para aprovação.",
       contentId: params.contentId,
+      tenantId: params.tenantId,
     },
   });
 
@@ -87,6 +91,7 @@ export async function notifyAdminReview(params: {
   contentTitle: string;
   collaboratorName: string;
   admins: { id: string; email: string }[];
+  tenantId: string;
 }) {
   for (const admin of params.admins) {
     await prisma.notification.create({
@@ -96,6 +101,7 @@ export async function notifyAdminReview(params: {
         title: `Conteúdo para revisão: ${params.contentTitle}`,
         message: `${params.collaboratorName} submeteu o conteúdo para a tua aprovação antes de ir ao cliente.`,
         contentId: params.contentId,
+        tenantId: params.tenantId,
       },
     });
   }
@@ -116,6 +122,7 @@ export async function notifyClientReview(params: {
   client: { id: string; name: string; email: string };
   scheduledAt?: Date | null;
   date?: Date | null;
+  tenantId: string;
 }) {
   await prisma.notification.create({
     data: {
@@ -124,6 +131,7 @@ export async function notifyClientReview(params: {
       title: `Novo conteúdo para aprovar: ${params.contentTitle}`,
       message: "Tens um novo conteúdo pronto para a tua aprovação.",
       contentId: params.contentId,
+      tenantId: params.tenantId,
     },
   });
   try {
@@ -156,6 +164,7 @@ export async function notifyCollaboratorRejection(params: {
   contentTitle: string;
   feedback: string;
   collaborator: { id: string; email: string };
+  tenantId: string;
 }) {
   await prisma.notification.create({
     data: {
@@ -164,6 +173,7 @@ export async function notifyCollaboratorRejection(params: {
       title: `Conteúdo devolvido: ${params.contentTitle}`,
       message: `O admin devolveu o conteúdo com feedback: ${params.feedback}`,
       contentId: params.contentId,
+      tenantId: params.tenantId,
     },
   });
   try {
@@ -182,6 +192,7 @@ export async function notifyClientApproval(params: {
   contentTitle: string;
   clientName: string;
   admins: { id: string; email: string }[];
+  tenantId: string;
 }) {
   for (const admin of params.admins) {
     await prisma.notification.create({
@@ -191,6 +202,7 @@ export async function notifyClientApproval(params: {
         title: `Cliente aprovou: ${params.contentTitle}`,
         message: `${params.clientName} aprovou o conteúdo. Pronto para agendar.`,
         contentId: params.contentId,
+        tenantId: params.tenantId,
       },
     });
   }
@@ -214,6 +226,7 @@ export async function notifyClientRejectionUrgent(params: {
   deadline: Date | null;
   scheduledAt: Date | null;
   recipients: { id: string; email: string }[];
+  tenantId: string;
 }) {
   const urgencyLabel: Record<string, string> = { LOW: "Baixa Urgência", MEDIUM: "Urgência Média", HIGH: "URGENTE" };
   for (const r of params.recipients) {
@@ -224,6 +237,7 @@ export async function notifyClientRejectionUrgent(params: {
         title: `[${urgencyLabel[params.urgency]}] Cliente reprovou: ${params.contentTitle}`,
         message: `${params.clientName} reprovou. Motivo: ${params.reason}`,
         contentId: params.contentId,
+        tenantId: params.tenantId,
       },
     });
   }
@@ -248,6 +262,7 @@ export async function notifyReminder(params: {
   contentTitle: string;
   client: { id: string; name: string; email: string };
   scheduledAt: Date;
+  tenantId: string;
 }) {
   await prisma.notification.create({
     data: {
@@ -256,6 +271,7 @@ export async function notifyReminder(params: {
       title: `Aprovação pendente: ${params.contentTitle}`,
       message: `Publicação em menos de 48h. Verifique o conteúdo.`,
       contentId: params.contentId,
+      tenantId: params.tenantId,
     },
   });
 

@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import ContentListV2 from "@/components/ContentListV2";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -9,22 +8,22 @@ import { Plus } from "lucide-react";
 const PAGE_SIZE = 50;
 
 export default async function ContentPage({ searchParams }: { searchParams: { page?: string } }) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  const ctx = await getTenantContext();
+  if (!ctx) redirect("/login");
 
-  const role = (session.user as any).role as string;
+  const role = ctx.role;
   if (role === "COLLABORATOR") redirect("/dashboard");
   const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isInternal = isAdmin;
 
   const CLIENT_VISIBLE_STATUSES = ["CLIENT_REVIEW", "CLIENT_APPROVED", "APPROVED", "SCHEDULED", "PUBLISHED", "REJECTED"];
-  const where: any = isAdmin ? {} : { userId: session.user.id!, status: { in: CLIENT_VISIBLE_STATUSES } };
+  const where: any = isAdmin ? {} : { userId: ctx.userId, status: { in: CLIENT_VISIBLE_STATUSES } };
 
   const page = Math.max(1, parseInt(searchParams.page || "1", 10));
   const skip = (page - 1) * PAGE_SIZE;
 
   const [contents, total] = await Promise.all([
-    prisma.content.findMany({
+    ctx.db.content.findMany({
       where,
       include: {
         user: { select: { id: true, name: true } },
@@ -34,14 +33,14 @@ export default async function ContentPage({ searchParams }: { searchParams: { pa
       take: PAGE_SIZE,
       skip,
     }),
-    prisma.content.count({ where }),
+    ctx.db.content.count({ where }),
   ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   let clients: { id: string; name: string }[] = [];
   if (isAdmin) {
-    clients = await prisma.user.findMany({ where: { role: "CLIENT" }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+    clients = await ctx.db.user.findMany({ where: { role: "CLIENT" }, select: { id: true, name: true }, orderBy: { name: "asc" } });
   }
 
   return (

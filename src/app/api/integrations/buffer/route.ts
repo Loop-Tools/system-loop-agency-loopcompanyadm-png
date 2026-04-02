@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getTenantContext } from "@/lib/tenant";
 import { getBufferProfiles } from "@/lib/buffer";
 
 export async function GET() {
-  const session = await auth();
-  if (!session?.user) {
+  const ctx = await getTenantContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const integration = await prisma.bufferIntegration.findUnique({
-    where: { userId: session.user.id! },
+  const integration = await ctx.db.bufferIntegration.findUnique({
+    where: { userId: ctx.userId },
   });
 
   if (!integration) {
@@ -32,8 +31,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user) {
+  const ctx = await getTenantContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -53,8 +52,8 @@ export async function POST(req: NextRequest) {
 
   const profileIds = body.profileIds || profiles.map((p: any) => p.id);
 
-  const integration = await prisma.bufferIntegration.upsert({
-    where: { userId: session.user.id! },
+  const integration = await ctx.db.bufferIntegration.upsert({
+    where: { userId: ctx.userId },
     update: {
       accessToken: body.accessToken,
       profileIds: JSON.stringify(profileIds),
@@ -62,7 +61,8 @@ export async function POST(req: NextRequest) {
     create: {
       accessToken: body.accessToken,
       profileIds: JSON.stringify(profileIds),
-      userId: session.user.id!,
+      userId: ctx.userId,
+      tenantId: ctx.tenantId,
     },
   });
 
@@ -70,13 +70,13 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE() {
-  const session = await auth();
-  if (!session?.user) {
+  const ctx = await getTenantContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  await prisma.bufferIntegration.deleteMany({
-    where: { userId: session.user.id! },
+  await ctx.db.bufferIntegration.deleteMany({
+    where: { userId: ctx.userId },
   });
 
   return NextResponse.json({ success: true });
