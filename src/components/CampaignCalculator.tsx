@@ -110,10 +110,6 @@ function Slider({
           background: `linear-gradient(to right, #e67efa ${ratio}%, #e2e8f0 ${ratio}%)`,
         }}
       />
-      <div className="flex justify-between text-[10px] text-slate-400 tabular-nums">
-        <span>{unit === "€" ? eur(min) : pct(min / 100)}</span>
-        <span>{unit === "€" ? eur(max) : pct(max / 100)}</span>
-      </div>
     </div>
   );
 }
