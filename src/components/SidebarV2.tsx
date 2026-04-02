@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Users, LogOut, UserCheck, X, BarChart2,
   ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, FolderPlus, Check, Loader2,
-  Target, TrendingUp, Handshake, Settings2, PenSquare,
+  Target, TrendingUp, Handshake, Settings2, PenSquare, Calculator,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 
@@ -293,6 +293,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
               <>
                 <SubNavItem href="/dashboard/admin" label="Clientes" icon={Users} />
                 <SubNavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
+                <SubNavItem href="/dashboard/admin/calculadora" label="Calculadora" icon={Calculator} />
               </>
             )}
           </>
