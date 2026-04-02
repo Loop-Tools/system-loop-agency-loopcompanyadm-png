@@ -33,83 +33,46 @@ function pctRaw(v: number) {
   return v.toFixed(1) + "%";
 }
 
-// ─── Slider Component ────────────────────────────────────────────────────────
+// ─── Input Field Component ───────────────────────────────────────────────────
 
-function Slider({
-  label, value, min, max, step, unit, onChange,
+function InputField({
+  label, value, unit, onChange,
 }: {
-  label: string; value: number; min: number; max: number; step: number;
-  unit: string; onChange: (v: number) => void;
+  label: string; value: number; unit: string; onChange: (v: number) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const displayValue = unit === "€" ? value : value * 100;
-  const ratio = ((value - min) / (max - min)) * 100;
+  const display = unit === "€"
+    ? String(value)
+    : (value * 100).toFixed(1).replace(/\.0$/, "");
 
-  function startEdit() {
-    setDraft(unit === "€" ? String(value) : (value * 100).toFixed(1).replace(/\.0$/, ""));
-    setEditing(true);
-    setTimeout(() => inputRef.current?.select(), 0);
-  }
-
-  function commitEdit() {
-    setEditing(false);
-    const parsed = parseFloat(draft.replace(",", "."));
+  function commit(raw: string) {
+    setDraft(null);
+    const parsed = parseFloat(raw.replace(",", "."));
     if (isNaN(parsed)) return;
-    const clamped = unit === "€"
-      ? Math.max(min, Math.min(max, parsed))
-      : Math.max(min, Math.min(max, parsed / 100));
-    onChange(clamped);
+    onChange(unit === "€" ? parsed : parsed / 100);
   }
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-700">{label}</span>
-        {editing ? (
-          <div className="flex items-center gap-1">
-            <input
-              ref={inputRef}
-              type="text"
-              inputMode="decimal"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commitEdit}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitEdit();
-                if (e.key === "Escape") setEditing(false);
-              }}
-              className="w-20 text-right text-sm font-bold text-[#1a0d2c] tabular-nums bg-[#e67efa]/10 border border-[#e67efa]/30 rounded-md px-2 py-0.5 outline-none focus:border-[#e67efa]"
-            />
-            <span className="text-xs text-slate-400">{unit === "€" ? "€" : "%"}</span>
-          </div>
-        ) : (
-          <button
-            onClick={startEdit}
-            className="text-sm font-bold text-[#1a0d2c] tabular-nums hover:bg-[#e67efa]/10 px-2 py-0.5 rounded-md transition-colors cursor-text"
-            title="Clica para editar manualmente"
-          >
-            {unit === "€" ? eur(value) : pct(value)}
-          </button>
-        )}
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm font-medium text-slate-700 flex-1">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
+          value={draft ?? display}
+          onFocus={() => setDraft(display)}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={(e) => commit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { commit((e.target as HTMLInputElement).value); inputRef.current?.blur(); }
+          }}
+          className="w-20 text-right text-sm font-bold text-[#1a0d2c] tabular-nums border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#e67efa] focus:ring-2 focus:ring-[#e67efa]/20 transition-colors"
+        />
+        <span className="text-xs font-medium text-slate-400 w-4">{unit === "€" ? "€" : "%"}</span>
       </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={unit === "€" ? value : value * 100}
-        onChange={(e) => {
-          const raw = Number(e.target.value);
-          onChange(unit === "€" ? raw : raw / 100);
-        }}
-        className="w-full h-2 rounded-full appearance-none cursor-pointer accent-slider"
-        style={{
-          background: `linear-gradient(to right, #e67efa ${ratio}%, #e2e8f0 ${ratio}%)`,
-        }}
-      />
     </div>
   );
 }
@@ -250,11 +213,11 @@ export default function CampaignCalculator() {
             <div className="flex items-center gap-2 text-sm font-semibold text-[#1a0d2c]">
               <Target className="w-4 h-4 text-[#e67efa]" /> Variáveis de aquisição
             </div>
-            <Slider label="Orçamento Meta Ads" value={v.budget} min={100} max={3000} step={50} unit="€" onChange={(x) => set("budget", x)} />
-            <Slider label="Custo por lead (CPL)" value={v.cpl} min={5} max={100} step={1} unit="€" onChange={(x) => set("cpl", x)} />
-            <Slider label="Taxa de qualificação" value={v.qualRate} min={0.1} max={0.8} step={0.05} unit="%" onChange={(x) => set("qualRate", x)} />
-            <Slider label="Taxa de conversão em reunião" value={v.meetRate} min={0.1} max={0.9} step={0.05} unit="%" onChange={(x) => set("meetRate", x)} />
-            <Slider label="Taxa de fecho na proposta" value={v.closeRate} min={0.1} max={0.9} step={0.05} unit="%" onChange={(x) => set("closeRate", x)} />
+            <InputField label="Orçamento Meta Ads" value={v.budget} unit="€" onChange={(x) => set("budget", x)} />
+            <InputField label="Custo por lead (CPL)" value={v.cpl} unit="€" onChange={(x) => set("cpl", x)} />
+            <InputField label="Taxa de qualificação" value={v.qualRate} unit="%" onChange={(x) => set("qualRate", x)} />
+            <InputField label="Taxa de conversão em reunião" value={v.meetRate} unit="%" onChange={(x) => set("meetRate", x)} />
+            <InputField label="Taxa de fecho na proposta" value={v.closeRate} unit="%" onChange={(x) => set("closeRate", x)} />
           </div>
 
           {/* Grupo 2 */}
@@ -262,10 +225,10 @@ export default function CampaignCalculator() {
             <div className="flex items-center gap-2 text-sm font-semibold text-[#1a0d2c]">
               <DollarSign className="w-4 h-4 text-[#e67efa]" /> Variáveis financeiras
             </div>
-            <Slider label="Ticket mês de teste" value={v.ticket} min={400} max={2000} step={50} unit="€" onChange={(x) => set("ticket", x)} />
-            <Slider label="Taxa de reembolso esperada" value={v.refundRate} min={0} max={0.4} step={0.05} unit="%" onChange={(x) => set("refundRate", x)} />
-            <Slider label="Taxa de renovação para contrato" value={v.renewRate} min={0.2} max={1} step={0.05} unit="%" onChange={(x) => set("renewRate", x)} />
-            <Slider label="Ticket mensal pós-teste" value={v.ticket2} min={500} max={3000} step={100} unit="€" onChange={(x) => set("ticket2", x)} />
+            <InputField label="Ticket mês de teste" value={v.ticket} unit="€" onChange={(x) => set("ticket", x)} />
+            <InputField label="Taxa de reembolso esperada" value={v.refundRate} unit="%" onChange={(x) => set("refundRate", x)} />
+            <InputField label="Taxa de renovação para contrato" value={v.renewRate} unit="%" onChange={(x) => set("renewRate", x)} />
+            <InputField label="Ticket mensal pós-teste" value={v.ticket2} unit="€" onChange={(x) => set("ticket2", x)} />
           </div>
         </div>
 
@@ -373,25 +336,6 @@ export default function CampaignCalculator() {
           .print\\:p-2, .print\\:p-2 * { visibility: visible; }
           .print\\:hidden { display: none !important; }
           @page { margin: 1cm; size: A4 landscape; }
-        }
-        input[type="range"].accent-slider::-webkit-slider-thumb {
-          -webkit-appearance: none;
-          width: 18px;
-          height: 18px;
-          border-radius: 50%;
-          background: #e67efa;
-          border: 2px solid white;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-          cursor: pointer;
-        }
-        input[type="range"].accent-slider::-moz-range-thumb {
-          width: 18px;
-          height: 18px;
-          border-radius: 50%;
-          background: #e67efa;
-          border: 2px solid white;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-          cursor: pointer;
         }
       `}</style>
     </div>

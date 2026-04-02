@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
 
-    const targetUser = await ctx.db.user.findUnique({ where: { id: body.userId }, select: { role: true } });
+    const targetUser = await ctx.db.user.findUnique({ where: { id: body.userId }, select: { role: true, tenantId: true } });
     if (!targetUser || targetUser.role !== "CLIENT") {
       return NextResponse.json({ error: "userId deve ser um cliente" }, { status: 400 });
     }
