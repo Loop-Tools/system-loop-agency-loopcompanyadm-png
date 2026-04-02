@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { rateLimit } from "@/lib/rateLimit";
+import { generateUniqueSlug } from "@/lib/slug";
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for") ?? "unknown";
@@ -10,32 +11,53 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
-  const { name, email, password } = body;
+  const { name, email, password, companyName } = body;
 
-  if (!name || !email || !password) {
-    return NextResponse.json({ error: "Nome, email e senha são obrigatórios." }, { status: 400 });
+  if (!name || !email || !password || !companyName) {
+    return NextResponse.json({ error: "Todos os campos são obrigatórios." }, { status: 400 });
   }
   if (password.length < 8) {
     return NextResponse.json({ error: "A senha deve ter pelo menos 8 caracteres." }, { status: 400 });
   }
 
+  // Check if email already exists globally
   const existing = await prisma.user.findFirst({ where: { email: email as string } });
   if (existing) {
     return NextResponse.json({ error: "Já existe uma conta com este email." }, { status: 409 });
   }
 
-  // Lookup or create a default tenant for self-signup
-  let tenant = await prisma.tenant.findFirst();
-  if (!tenant) {
-    tenant = await prisma.tenant.create({
-      data: { name: "Default", slug: "default" },
-    });
-  }
-
+  const slug = await generateUniqueSlug(companyName);
   const hashed = await bcrypt.hash(password, 10);
-  await prisma.user.create({
-    data: { name, email, password: hashed, role: "ADMIN", tenantId: tenant.id },
+
+  // Create Tenant + Admin User atomically
+  const result = await prisma.$transaction(async (tx) => {
+    const tenant = await tx.tenant.create({
+      data: {
+        name: companyName.trim(),
+        slug,
+        plan: "TRIAL",
+        planExpiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days
+        maxUsers: 3,
+        maxContents: 20,
+        maxStorageMb: 100,
+      },
+    });
+
+    const user = await tx.user.create({
+      data: {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password: hashed,
+        role: "ADMIN",
+        tenantId: tenant.id,
+      },
+    });
+
+    return { tenant, user };
   });
 
-  return NextResponse.json({ ok: true }, { status: 201 });
+  return NextResponse.json({
+    ok: true,
+    tenantSlug: result.tenant.slug,
+  }, { status: 201 });
 }

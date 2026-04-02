@@ -6,7 +6,7 @@ import { Eye, EyeOff } from "lucide-react";
 import Logo from "@/components/Logo";
 
 export default function SignupPage() {
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", companyName: "" });
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -68,13 +68,23 @@ export default function SignupPage() {
             )}
 
             <div>
-              <label className="block text-sm font-medium mb-1.5" style={{ color: "#1a0d2c" }}>Nome completo</label>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: "#1a0d2c" }}>Nome da agência</label>
+              <input type="text" value={form.companyName} onChange={(e) => setField("companyName", e.target.value)} required
+                className="w-full px-4 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none"
+                style={{ transition: "box-shadow 0.15s" }}
+                onFocus={(e) => (e.target.style.boxShadow = "0 0 0 3px rgba(230,127,250,0.25)")}
+                onBlur={(e) => (e.target.style.boxShadow = "none")}
+                placeholder="Ex: Agência Digital 360" />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: "#1a0d2c" }}>Seu nome</label>
               <input type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} required
                 className="w-full px-4 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none"
                 style={{ transition: "box-shadow 0.15s" }}
                 onFocus={(e) => (e.target.style.boxShadow = "0 0 0 3px rgba(230,127,250,0.25)")}
                 onBlur={(e) => (e.target.style.boxShadow = "none")}
-                placeholder="Seu nome" />
+                placeholder="Seu nome completo" />
             </div>
 
             <div>
