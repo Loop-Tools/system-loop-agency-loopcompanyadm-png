@@ -1,5 +1,5 @@
 "use client";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import {
   RotateCcw, Printer, TrendingUp, TrendingDown, AlertTriangle,
   CheckCircle2, Users, DollarSign, Target, BarChart3, ArrowDown,
@@ -41,14 +41,59 @@ function Slider({
   label: string; value: number; min: number; max: number; step: number;
   unit: string; onChange: (v: number) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const displayValue = unit === "€" ? value : value * 100;
   const ratio = ((value - min) / (max - min)) * 100;
+
+  function startEdit() {
+    setDraft(unit === "€" ? String(value) : (value * 100).toFixed(1).replace(/\.0$/, ""));
+    setEditing(true);
+    setTimeout(() => inputRef.current?.select(), 0);
+  }
+
+  function commitEdit() {
+    setEditing(false);
+    const parsed = parseFloat(draft.replace(",", "."));
+    if (isNaN(parsed)) return;
+    const clamped = unit === "€"
+      ? Math.max(min, Math.min(max, parsed))
+      : Math.max(min, Math.min(max, parsed / 100));
+    onChange(clamped);
+  }
+
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-slate-700">{label}</span>
-        <span className="text-sm font-bold text-[#1a0d2c] tabular-nums">
-          {unit === "€" ? eur(value) : pct(value)}
-        </span>
+        {editing ? (
+          <div className="flex items-center gap-1">
+            <input
+              ref={inputRef}
+              type="text"
+              inputMode="decimal"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commitEdit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitEdit();
+                if (e.key === "Escape") setEditing(false);
+              }}
+              className="w-20 text-right text-sm font-bold text-[#1a0d2c] tabular-nums bg-[#e67efa]/10 border border-[#e67efa]/30 rounded-md px-2 py-0.5 outline-none focus:border-[#e67efa]"
+            />
+            <span className="text-xs text-slate-400">{unit === "€" ? "€" : "%"}</span>
+          </div>
+        ) : (
+          <button
+            onClick={startEdit}
+            className="text-sm font-bold text-[#1a0d2c] tabular-nums hover:bg-[#e67efa]/10 px-2 py-0.5 rounded-md transition-colors cursor-text"
+            title="Clica para editar manualmente"
+          >
+            {unit === "€" ? eur(value) : pct(value)}
+          </button>
+        )}
       </div>
       <input
         type="range"
