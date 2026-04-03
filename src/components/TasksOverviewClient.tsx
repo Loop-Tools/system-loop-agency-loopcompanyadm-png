@@ -2,7 +2,8 @@
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Search, X, ClipboardList } from "lucide-react";
+import { Search, X, ClipboardList, ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { Avatar } from "@/components/operational/ui/Avatar";
 import { STATUS_CONFIG } from "@/components/operational/constants";
 
@@ -171,9 +172,15 @@ export default function TasksOverviewClient({ tasks, clients, collaborators }: P
                 {filtered.map((task) => {
                   const statusCfg = STATUS_MAP[task.status];
                   return (
-                    <tr key={task.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-4 py-3 font-medium text-[#1a0d2c] max-w-[260px] truncate">
-                        {task.title}
+                    <tr key={task.id} className="hover:bg-slate-50 transition-colors group">
+                      <td className="px-4 py-3 font-medium text-[#1a0d2c] max-w-[260px]">
+                        <Link
+                          href={`/dashboard/operational?clientId=${task.client.id}&taskId=${task.id}`}
+                          className="flex items-center gap-1.5 hover:text-[#e67efa] transition-colors truncate"
+                        >
+                          {task.title}
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 opacity-0 group-hover:opacity-50 transition-opacity" />
+                        </Link>
                       </td>
                       <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                         {task.client.name}

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Users, LogOut, UserCheck, X, BarChart2,
   ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, FolderPlus, Check, Loader2,
-  Target, TrendingUp, Handshake, Settings2, PenSquare, Calculator,
+  Target, TrendingUp, Handshake, Settings2, PenSquare, Calculator, ListChecks,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 
@@ -316,6 +316,10 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {isAdmin && (
           <>
             <SectionLabel label="Operacional" sectionKey="operational" icon={Briefcase} />
+
+            {(collapsed || isSectionOpen("operational")) && (
+              <SubNavItem href="/dashboard/tasks" label="Tarefas" icon={ListChecks} />
+            )}
 
             {collapsed && isSectionOpen("operational") && (
               <Link
