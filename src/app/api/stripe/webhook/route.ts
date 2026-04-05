@@ -46,17 +46,19 @@ export async function POST(req: NextRequest) {
         const tenantId = subscription.metadata?.tenantId;
         if (!tenantId) break;
 
-        const priceId = subscription.items.data[0]?.price.id;
+        const firstItem = subscription.items.data[0];
+        const priceId = firstItem?.price.id;
         const planInfo = priceId ? getPlanFromPriceId(priceId) : null;
 
         if (subscription.status === "active" || subscription.status === "trialing") {
           const planConfig = planInfo ? PLANS[planInfo.plan] : null;
+          const periodEnd = firstItem?.current_period_end;
           await prisma.tenant.update({
             where: { id: tenantId },
             data: {
               plan: planInfo?.plan || subscription.metadata?.plan || "STARTER",
-              planExpiresAt: subscription.current_period_end
-                ? new Date(subscription.current_period_end * 1000)
+              planExpiresAt: periodEnd
+                ? new Date(periodEnd * 1000)
                 : null,
               ...(planConfig && {
                 maxUsers: planConfig.maxUsers,
