@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, Play } from "lucide-react";
+import { useSignupModal } from "./LandingWrapper";
 
 // ─── Card slot positions (front → back) ──────────────────────────────────────
 const SLOTS = [
@@ -176,6 +176,7 @@ const CARDS = [
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 export default function Hero() {
+  const openSignup = useSignupModal();
   const [active, setActive] = useState(0);
 
   useEffect(() => {
@@ -253,8 +254,8 @@ export default function Hero() {
 
           {/* CTAs */}
           <div className="flex flex-col sm:flex-row gap-3 justify-center mb-10">
-            <Link
-              href="/signup"
+            <button
+              onClick={openSignup}
               className="inline-flex items-center justify-center px-8 py-4 rounded-full font-bold text-white transition-all hover:scale-[1.04] hover:brightness-110 text-base"
               style={{
                 background: "#b870fc",
@@ -262,7 +263,7 @@ export default function Hero() {
               }}
             >
               Comece grátis por 14 dias
-            </Link>
+            </button>
             <button
               onClick={() =>
                 document.getElementById("como-funciona")?.scrollIntoView({ behavior: "smooth" })

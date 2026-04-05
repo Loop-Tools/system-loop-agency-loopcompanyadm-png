@@ -3,8 +3,10 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import Logo from "@/components/Logo";
+import { useSignupModal } from "./LandingWrapper";
 
 export default function Navbar() {
+  const openSignup = useSignupModal();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -81,22 +83,22 @@ export default function Navbar() {
             >
               Entrar
             </Link>
-            <Link
-              href="/signup"
+            <button
+              onClick={openSignup}
               className="text-sm font-semibold text-white px-5 py-2 transition-all"
               style={{
                 background: "#b870fc",
                 borderRadius: "8px",
               }}
               onMouseEnter={(e) => {
-                (e.currentTarget as HTMLAnchorElement).style.background = "#a855f7";
+                (e.currentTarget as HTMLButtonElement).style.background = "#a855f7";
               }}
               onMouseLeave={(e) => {
-                (e.currentTarget as HTMLAnchorElement).style.background = "#b870fc";
+                (e.currentTarget as HTMLButtonElement).style.background = "#b870fc";
               }}
             >
               Comece Grátis
-            </Link>
+            </button>
           </div>
 
           {/* Mobile: hamburger */}
@@ -143,14 +145,13 @@ export default function Navbar() {
               >
                 Entrar
               </Link>
-              <Link
-                href="/signup"
+              <button
                 className="text-center text-sm font-semibold text-white py-2.5 rounded-lg transition-all"
                 style={{ background: "#b870fc" }}
-                onClick={() => setMenuOpen(false)}
+                onClick={() => { setMenuOpen(false); openSignup(); }}
               >
                 Comece Grátis
-              </Link>
+              </button>
             </div>
           </div>
         </div>

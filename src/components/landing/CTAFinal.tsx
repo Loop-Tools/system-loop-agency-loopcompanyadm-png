@@ -1,6 +1,9 @@
-import Link from "next/link";
+"use client";
+import { useSignupModal } from "./LandingWrapper";
 
 export default function CTAFinal() {
+  const openSignup = useSignupModal();
+
   return (
     <section
       className="relative overflow-hidden py-32"
@@ -37,8 +40,8 @@ export default function CTAFinal() {
           Junte-se a centenas de equipas que já trocaram 4 ferramentas por uma.
         </p>
 
-        <Link
-          href="/signup"
+        <button
+          onClick={openSignup}
           className="inline-flex items-center justify-center font-bold rounded-full transition-all hover:scale-[1.04]"
           style={{
             background: "#ffffff",
@@ -52,7 +55,7 @@ export default function CTAFinal() {
           }}
         >
           Comece grátis por 14 dias
-        </Link>
+        </button>
 
         <p
           className="mt-4 text-center"

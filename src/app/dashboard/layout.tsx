@@ -10,7 +10,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const [unreadCount, dbUser, tenant] = await Promise.all([
     ctx.db.notification.count({ where: { userId: ctx.userId, read: false } }),
     ctx.db.user.findUnique({ where: { id: ctx.userId }, select: { avatar: true, name: true, email: true, tenantId: true } }),
-    ctx.db.tenant.findUnique({ where: { id: ctx.tenantId }, select: { plan: true, planExpiresAt: true } }),
+    ctx.db.tenant.findUnique({ where: { id: ctx.tenantId }, select: { plan: true, planExpiresAt: true, stripeSubscriptionId: true } }),
   ]);
 
   const user = { ...(ctx.session.user as any), avatar: dbUser?.avatar, name: dbUser?.name, email: dbUser?.email };
@@ -19,7 +19,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <DashboardShellV2 user={user} unreadCount={unreadCount}>
       {isAdmin && tenant && (
-        <PlanBanner plan={tenant.plan} planExpiresAt={tenant.planExpiresAt?.toISOString() ?? null} />
+        <PlanBanner plan={tenant.plan} hasSubscription={!!tenant.stripeSubscriptionId} planExpiresAt={tenant.planExpiresAt?.toISOString() ?? null} />
       )}
       {children}
     </DashboardShellV2>

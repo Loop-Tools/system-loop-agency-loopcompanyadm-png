@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { Check, X as XIcon } from "lucide-react";
+import { useSignupModal } from "./LandingWrapper";
 
 type Billing = "monthly" | "annual";
 
@@ -75,6 +75,7 @@ const plans = [
 ];
 
 export default function Pricing() {
+  const openSignup = useSignupModal();
   const [billing, setBilling] = useState<Billing>("monthly");
 
   return (
@@ -196,23 +197,23 @@ export default function Pricing() {
                   ))}
                 </ul>
 
-                <Link
-                  href="/signup"
-                  className="block w-full text-center py-3 rounded-xl text-sm font-bold transition-all"
+                <button
+                  onClick={openSignup}
+                  className="block w-full text-center py-3 rounded-xl text-sm font-bold transition-all cursor-pointer"
                   style={{
                     background: plan.popular ? "#b870fc" : "transparent",
                     color: plan.popular ? "#fff" : "#b870fc",
                     border: plan.popular ? "none" : "1px solid #b870fc",
                   }}
                   onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLAnchorElement).style.background = plan.popular ? "#a855f7" : "rgba(184,112,252,0.1)";
+                    (e.currentTarget as HTMLButtonElement).style.background = plan.popular ? "#a855f7" : "rgba(184,112,252,0.1)";
                   }}
                   onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLAnchorElement).style.background = plan.popular ? "#b870fc" : "transparent";
+                    (e.currentTarget as HTMLButtonElement).style.background = plan.popular ? "#b870fc" : "transparent";
                   }}
                 >
                   Começar grátis por 14 dias
-                </Link>
+                </button>
               </div>
             );
           })}
