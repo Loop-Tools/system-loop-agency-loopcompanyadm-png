@@ -4,7 +4,7 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
-  Bell, CheckCheck, XCircle, RefreshCw, Clock, AtSign, ChevronDown,
+  Bell, CheckCheck, XCircle, RefreshCw, Clock, AtSign,
   MessageCircle, Send, Loader2, ExternalLink, X,
 } from "lucide-react";
 import LoopSpinner from "@/components/LoopSpinner";
@@ -33,8 +33,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
 export default function NotificationsClient({ notifications: initial, filter: initialFilter = "all" }: Props) {
   const [notifications, setNotifications] = useState(initial);
   const [marking, setMarking] = useState(false);
-  const [filter, setFilter] = useState<"all" | "mentions">(initialFilter);
-  const [showRead, setShowRead] = useState(false);
+  const [tab, setTab] = useState<"unread" | "read" | "mentions">(initialFilter === "mentions" ? "mentions" : "unread");
   const [replyOpen, setReplyOpen] = useState<string | null>(null);
   const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
 
@@ -46,12 +45,11 @@ export default function NotificationsClient({ notifications: initial, filter: in
       .catch(() => {});
   }, []);
 
-  const filtered = filter === "mentions"
-    ? notifications.filter(n => n.type === "MENTION")
-    : notifications;
+  const allUnread = notifications.filter(n => !n.read);
+  const allRead = notifications.filter(n => n.read);
+  const mentions = notifications.filter(n => n.type === "MENTION");
 
-  const unread = filtered.filter(n => !n.read);
-  const read = filtered.filter(n => n.read);
+  const displayed = tab === "unread" ? allUnread : tab === "read" ? allRead : mentions;
 
   async function markRead(id: string) {
     await fetch(`/api/notifications/${id}/read`, { method: "POST" });
@@ -189,66 +187,58 @@ export default function NotificationsClient({ notifications: initial, filter: in
     );
   }
 
+  const tabs = [
+    { key: "unread" as const, label: "Não lidas", icon: <Bell className="w-3.5 h-3.5" />, count: allUnread.length },
+    { key: "read" as const, label: "Lidas", icon: <CheckCheck className="w-3.5 h-3.5" />, count: allRead.length },
+    { key: "mentions" as const, label: "Menções", icon: <AtSign className="w-3.5 h-3.5" />, count: mentions.length },
+  ];
+
+  const emptyMessages: Record<string, { title: string; subtitle: string }> = {
+    unread: { title: "Tudo em dia! Sem notificações novas.", subtitle: "Você será notificado quando houver atualizações." },
+    read: { title: "Nenhuma notificação lida.", subtitle: "As notificações lidas aparecerão aqui." },
+    mentions: { title: "Nenhuma menção ainda.", subtitle: "Quando alguém te mencionar, aparecerá aqui." },
+  };
+
   return (
     <div>
-      {/* Filter tabs */}
+      {/* Tabs */}
       <div className="flex items-center gap-1 bg-slate-100 rounded-xl p-1 mb-5 w-fit">
-        {(["all", "mentions"] as const).map(f => (
-          <button key={f} onClick={() => setFilter(f)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${filter === f ? "bg-white shadow-sm text-[#1a0d2c]" : "text-slate-500 hover:text-slate-700"}`}>
-            {f === "mentions" ? <AtSign className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
-            {f === "all" ? "Todas" : "Menções"}
+        {tabs.map(t => (
+          <button key={t.key} onClick={() => setTab(t.key)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${tab === t.key ? "bg-white shadow-sm text-[#1a0d2c]" : "text-slate-500 hover:text-slate-700"}`}>
+            {t.icon}
+            {t.label}
+            {t.count > 0 && (
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none ${tab === t.key ? "bg-[#e67efa]/20 text-[#1a0d2c]" : "bg-slate-200 text-slate-500"}`}>
+                {t.count}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
-      {/* Unread section */}
-      {unread.length > 0 && (
-        <div className="mb-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-slate-700">Não lidas</span>
-              <span className="text-xs bg-[#e67efa]/20 text-[#1a0d2c] font-bold px-2 py-0.5 rounded-full">{unread.length}</span>
-            </div>
-            <button onClick={markAllRead} disabled={marking}
-              className="flex items-center gap-1.5 text-sm font-medium transition-opacity disabled:opacity-50 hover:opacity-75"
-              style={{ color: "#e67efa" }}>
-              <CheckCheck className="w-4 h-4" />
-              {marking ? "..." : "Marcar todas como lidas"}
-            </button>
-          </div>
-          <div className="space-y-3">
-            {unread.map(n => <NotifCard key={n.id} n={n} />)}
-          </div>
-        </div>
-      )}
-
-      {/* Read section */}
-      {read.length > 0 && (
-        <div>
-          <button
-            onClick={() => setShowRead(v => !v)}
-            className="flex items-center gap-2 mb-3 text-sm font-semibold text-slate-500 hover:text-slate-700 transition-colors">
-            <ChevronDown className={`w-4 h-4 transition-transform ${showRead ? "rotate-180" : ""}`} />
-            Lidas ({read.length})
+      {/* Mark all as read action (only on unread tab) */}
+      {tab === "unread" && allUnread.length > 0 && (
+        <div className="flex justify-end mb-3">
+          <button onClick={markAllRead} disabled={marking}
+            className="flex items-center gap-1.5 text-sm font-medium transition-opacity disabled:opacity-50 hover:opacity-75"
+            style={{ color: "#e67efa" }}>
+            <CheckCheck className="w-4 h-4" />
+            {marking ? "..." : "Marcar todas como lidas"}
           </button>
-          {showRead && (
-            <div className="space-y-3 opacity-75">
-              {read.map(n => <NotifCard key={n.id} n={n} />)}
-            </div>
-          )}
         </div>
       )}
 
-      {filtered.length === 0 && (
+      {/* Notification list */}
+      {displayed.length > 0 ? (
+        <div className={`space-y-3 ${tab === "read" ? "opacity-75" : ""}`}>
+          {displayed.map(n => <NotifCard key={n.id} n={n} />)}
+        </div>
+      ) : (
         <div className="text-center py-16 flex flex-col items-center gap-2">
           <Bell className="w-12 h-12 text-slate-200" />
-          <p className="text-slate-500 font-medium">
-            {filter === "mentions" ? "Nenhuma menção ainda." : "Tudo em dia! Sem notificações novas."}
-          </p>
-          <p className="text-sm text-slate-400">
-            {filter === "mentions" ? "Quando alguém te mencionar, aparecerá aqui." : "Você será notificado quando houver atualizações."}
-          </p>
+          <p className="text-slate-500 font-medium">{emptyMessages[tab].title}</p>
+          <p className="text-sm text-slate-400">{emptyMessages[tab].subtitle}</p>
         </div>
       )}
     </div>
