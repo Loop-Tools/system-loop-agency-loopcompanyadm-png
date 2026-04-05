@@ -39,13 +39,25 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
+
+    // Check if email is verified before attempting login
+    try {
+      const check = await fetch("/api/auth/check-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      }).then(r => r.json());
+
+      if (!check.verified) {
+        setShowVerification(true);
+        setLoading(false);
+        return;
+      }
+    } catch {}
+
     const result = await signIn("credentials", { email, password, redirect: false });
     if (result?.error) {
-      if (result.error.includes("EMAIL_NOT_VERIFIED")) {
-        setShowVerification(true);
-      } else {
-        setError("Email ou senha incorretos");
-      }
+      setError("Email ou senha incorretos");
       setLoading(false);
     } else {
       router.push("/dashboard");

@@ -28,10 +28,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             user.password
           );
           if (isValid) {
-            // Block unverified emails (only for self-registered users, i.e. ADMINs)
-            if (!user.emailVerified && user.role === "ADMIN") {
-              throw new Error("EMAIL_NOT_VERIFIED");
-            }
             return {
               id: user.id,
               email: user.email,
