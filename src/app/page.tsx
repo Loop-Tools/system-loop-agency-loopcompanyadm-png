@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import Navbar from "@/components/landing/Navbar";
 import Hero from "@/components/landing/Hero";
 import SocialProof from "@/components/landing/SocialProof";
@@ -12,9 +10,6 @@ import CTAFinal from "@/components/landing/CTAFinal";
 import Footer from "@/components/landing/Footer";
 
 export default async function Home() {
-  const session = await auth();
-  if (session) redirect("/dashboard");
-
   return (
     <>
       <Navbar />
