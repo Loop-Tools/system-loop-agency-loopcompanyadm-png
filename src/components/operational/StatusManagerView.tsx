@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Plus, Trash2, GripVertical, Check, X, Pencil } from "lucide-react";
-import { COLOR, GROUP_COLORS } from "./constants";
+import { COLOR } from "./constants";
 import type { StatusConfig } from "./types";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
@@ -23,10 +23,12 @@ export function StatusManagerView({ clientId, statuses, onStatusesChange }: Prop
   const [label, setLabel] = useState("");
   const [bg, setBg] = useState(PALETTE[0]);
   const [saving, setSaving] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
+  const [editIndex, setEditIndex] = useState<number | null>(null);
   const [editLabel, setEditLabel] = useState("");
   const [editBg, setEditBg] = useState("");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
+
+  const isEditable = statuses.length > 0 && statuses[0].id !== "";
 
   async function handleCreate() {
     if (!label.trim() || saving) return;
@@ -46,41 +48,47 @@ export function StatusManagerView({ clientId, statuses, onStatusesChange }: Prop
         setShowForm(false);
         showToast("Status criado com sucesso.", "success");
       } else {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         showToast(data.error || "Erro ao criar status", "error");
       }
     } finally { setSaving(false); }
   }
 
-  async function handleUpdate(id: string) {
-    const res = await fetch(`/api/task-statuses/${id}`, {
+  async function handleUpdate(index: number) {
+    const s = statuses[index];
+    if (!s || !s.id) return;
+    const res = await fetch(`/api/task-statuses/${s.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ label: editLabel.trim(), bg: editBg, text: isLightColor(editBg) ? "#1a0d2c" : "#FFFFFF" }),
     });
     if (res.ok) {
       const updated = await res.json();
-      onStatusesChange(statuses.map(s => s.id === id ? updated : s));
-      setEditId(null);
+      onStatusesChange(statuses.map((st, i) => i === index ? updated : st));
+      setEditIndex(null);
       showToast("Status atualizado.", "success");
     } else {
-      showToast("Erro ao atualizar status.", "error");
+      const data = await res.json().catch(() => ({}));
+      showToast(data.error || "Erro ao atualizar status.", "error");
     }
   }
 
-  async function handleDelete(id: string) {
-    const res = await fetch(`/api/task-statuses/${id}`, { method: "DELETE" });
+  async function handleDelete(index: number) {
+    const s = statuses[index];
+    if (!s || !s.id) return;
+    const res = await fetch(`/api/task-statuses/${s.id}`, { method: "DELETE" });
     if (res.ok) {
-      onStatusesChange(statuses.filter(s => s.id !== id));
-      setConfirmDeleteId(null);
+      onStatusesChange(statuses.filter((_, i) => i !== index));
+      setConfirmDeleteIndex(null);
       showToast("Status eliminado.", "success");
     } else {
       showToast("Erro ao eliminar status.", "error");
     }
   }
 
-  function startEdit(s: StatusConfig) {
-    setEditId(s.id);
+  function startEdit(index: number) {
+    const s = statuses[index];
+    setEditIndex(index);
     setEditLabel(s.label);
     setEditBg(s.bg);
   }
@@ -103,14 +111,14 @@ export function StatusManagerView({ clientId, statuses, onStatusesChange }: Prop
       </div>
 
       <div className="divide-y" style={{ borderColor: COLOR.border }}>
-        {statuses.map(s => (
-          <div key={s.id} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 transition-colors group">
+        {statuses.map((s, index) => (
+          <div key={s.id || `fallback-${index}`} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 transition-colors group">
             <GripVertical className="w-4 h-4 flex-shrink-0 opacity-0 group-hover:opacity-30 cursor-grab" />
 
-            {editId === s.id ? (
+            {editIndex === index ? (
               <>
-                <div className="flex items-center gap-2 flex-1">
-                  <div className="flex gap-1">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <div className="flex gap-1 flex-shrink-0 flex-wrap" style={{ maxWidth: 200 }}>
                     {PALETTE.map(c => (
                       <button
                         key={c}
@@ -128,33 +136,45 @@ export function StatusManagerView({ clientId, statuses, onStatusesChange }: Prop
                     autoFocus
                     value={editLabel}
                     onChange={e => setEditLabel(e.target.value)}
-                    onKeyDown={e => { if (e.key === "Enter") handleUpdate(s.id); if (e.key === "Escape") setEditId(null); }}
-                    className="flex-1 px-2 py-1 text-sm rounded border focus:outline-none focus:ring-1"
+                    onKeyDown={e => { if (e.key === "Enter") handleUpdate(index); if (e.key === "Escape") setEditIndex(null); }}
+                    className="flex-1 px-2 py-1 text-sm rounded border focus:outline-none focus:ring-1 min-w-[120px]"
                     style={{ borderColor: COLOR.border, color: COLOR.primaryText }}
                   />
+                  {editLabel.trim() && (
+                    <div
+                      className="rounded px-3 py-1 text-xs font-semibold flex-shrink-0"
+                      style={{ background: editBg, color: isLightColor(editBg) ? "#1a0d2c" : "#FFFFFF" }}
+                    >
+                      {editLabel.trim()}
+                    </div>
+                  )}
                 </div>
-                <button onClick={() => handleUpdate(s.id)} className="p-1 rounded hover:bg-green-50" style={{ color: "#00C875" }}>
+                <button onClick={() => handleUpdate(index)} className="p-1 rounded hover:bg-green-50 flex-shrink-0" style={{ color: "#00C875" }}>
                   <Check className="w-4 h-4" />
                 </button>
-                <button onClick={() => setEditId(null)} className="p-1 rounded hover:bg-slate-100" style={{ color: COLOR.secondaryText }}>
+                <button onClick={() => setEditIndex(null)} className="p-1 rounded hover:bg-slate-100 flex-shrink-0" style={{ color: COLOR.secondaryText }}>
                   <X className="w-4 h-4" />
                 </button>
               </>
             ) : (
               <>
                 <div
-                  className="rounded flex items-center justify-center text-xs font-semibold px-3 py-1"
+                  className="rounded flex items-center justify-center text-xs font-semibold px-3 py-1 flex-shrink-0"
                   style={{ background: s.bg, color: s.text, minWidth: 100 }}
                 >
                   {s.label}
                 </div>
                 <span className="flex-1 text-xs font-mono" style={{ color: COLOR.placeholder }}>{s.value}</span>
-                <button onClick={() => startEdit(s)} className="p-1 rounded hover:bg-slate-100 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: COLOR.secondaryText }}>
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-                <button onClick={() => setConfirmDeleteId(s.id)} className="p-1 rounded hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: COLOR.danger }}>
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                {isEditable && (
+                  <>
+                    <button onClick={() => startEdit(index)} className="p-1 rounded hover:bg-slate-100 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" style={{ color: COLOR.secondaryText }}>
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button onClick={() => setConfirmDeleteIndex(index)} className="p-1 rounded hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" style={{ color: COLOR.danger }}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -217,13 +237,13 @@ export function StatusManagerView({ clientId, statuses, onStatusesChange }: Prop
         </div>
       )}
 
-      {confirmDeleteId && (
+      {confirmDeleteIndex !== null && (
         <ConfirmModal
           title="Eliminar status"
           message="Tem certeza? Tarefas com este status não serão afetadas, mas o status não aparecerá mais como opção."
           confirmLabel="Eliminar"
-          onConfirm={() => handleDelete(confirmDeleteId)}
-          onCancel={() => setConfirmDeleteId(null)}
+          onConfirm={() => handleDelete(confirmDeleteIndex)}
+          onCancel={() => setConfirmDeleteIndex(null)}
         />
       )}
     </div>

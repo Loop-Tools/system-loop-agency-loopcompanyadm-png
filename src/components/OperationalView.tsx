@@ -2,7 +2,7 @@
 import { useRef, useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Figtree } from "next/font/google";
-import { X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown } from "lucide-react";
+import { X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown, Check } from "lucide-react";
 import { PersonCell } from "./operational/ui/PersonCell";
 import { BoardToolbar } from "./operational/ui/BoardToolbar";
 import { BoardView } from "./operational/board/BoardView";
@@ -181,19 +181,24 @@ export default function OperationalView({ client, internalUsers, allClients = []
   const [bulkAssigning, setBulkAssigning] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [pendingAssigneeId, setPendingAssigneeId] = useState<string | null | undefined>(undefined);
+  const [pendingReviewerId, setPendingReviewerId] = useState<string | null | undefined>(undefined);
   const bulkDateRef = useRef<HTMLInputElement>(null);
   const [agentOpen, setAgentOpen] = useState(false);
 
   const loadData = useCallback(async () => {
-    return Promise.all([
-      fetch(`/api/tasks?clientId=${client.id}`).then(r => r.json()),
-      fetch(`/api/task-groups?clientId=${client.id}`).then(r => r.json()),
-      fetch(`/api/task-statuses?clientId=${client.id}`).then(r => r.json()),
-    ]).then(([t, g, s]) => {
-      setTasks(Array.isArray(t) ? t : []);
-      setGroups(Array.isArray(g) ? g : []);
+    const [tasksRes, groupsRes] = await Promise.all([
+      fetch(`/api/tasks?clientId=${client.id}`).then(r => r.json()).catch(() => []),
+      fetch(`/api/task-groups?clientId=${client.id}`).then(r => r.json()).catch(() => []),
+    ]);
+    setTasks(Array.isArray(tasksRes) ? tasksRes : []);
+    setGroups(Array.isArray(groupsRes) ? groupsRes : []);
+
+    // Load statuses separately so failures don't block tasks/groups
+    try {
+      const s = await fetch(`/api/task-statuses?clientId=${client.id}`).then(r => r.ok ? r.json() : null);
       if (Array.isArray(s) && s.length > 0) setStatuses(s);
-    }).catch(() => {});
+    } catch {}
   }, [client.id]);
 
   useEffect(() => {
@@ -406,8 +411,24 @@ export default function OperationalView({ client, internalUsers, allClients = []
             <span className="whitespace-nowrap">Atribuir a:</span>
           </div>
           <div style={{ minWidth: 150 }} className="flex-shrink-0">
-            <PersonCell value={null} options={internalUsers} onChange={handleBulkAssign} size={24} />
+            <PersonCell
+              value={pendingAssigneeId !== undefined ? (internalUsers.find(u => u.id === pendingAssigneeId) ?? null) : null}
+              options={internalUsers}
+              onChange={id => setPendingAssigneeId(id)}
+              size={24}
+            />
           </div>
+          {pendingAssigneeId !== undefined && (
+            <button
+              onClick={() => { handleBulkAssign(pendingAssigneeId); setPendingAssigneeId(undefined); }}
+              disabled={bulkAssigning}
+              className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all flex-shrink-0"
+              style={{ background: "#00C875", color: "#fff" }}
+            >
+              <Check className="w-3.5 h-3.5" />
+              Salvar
+            </button>
+          )}
 
           <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
 
@@ -421,8 +442,25 @@ export default function OperationalView({ client, internalUsers, allClients = []
             <span className="whitespace-nowrap">Revisor:</span>
           </div>
           <div style={{ minWidth: 150 }} className="flex-shrink-0">
-            <PersonCell value={null} options={internalUsers} onChange={handleBulkReviewer} size={24} placeholder="Revisor" />
+            <PersonCell
+              value={pendingReviewerId !== undefined ? (internalUsers.find(u => u.id === pendingReviewerId) ?? null) : null}
+              options={internalUsers}
+              onChange={id => setPendingReviewerId(id)}
+              size={24}
+              placeholder="Revisor"
+            />
           </div>
+          {pendingReviewerId !== undefined && (
+            <button
+              onClick={() => { handleBulkReviewer(pendingReviewerId); setPendingReviewerId(undefined); }}
+              disabled={bulkLoading}
+              className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all flex-shrink-0"
+              style={{ background: "#00C875", color: "#fff" }}
+            >
+              <Check className="w-3.5 h-3.5" />
+              Salvar
+            </button>
+          )}
 
           <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
 

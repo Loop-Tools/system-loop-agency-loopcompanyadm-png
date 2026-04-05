@@ -16,17 +16,25 @@ interface StatusPillProps {
 export function StatusPill({ status, onChange, readonly = false, size = "md", statuses }: StatusPillProps) {
   const list = statuses && statuses.length > 0 ? statuses : FALLBACK_STATUSES;
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; direction: "down" | "up" } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const cfg = list.find(s => s.value === status) ?? list[0];
   const height = size === "sm" ? 20 : 24;
   const fontSize = size === "sm" ? 11 : 13;
 
+  const DROPDOWN_HEIGHT = Math.min(list.length * 32 + 8, 300);
+
   function calcPos() {
     if (!buttonRef.current) return null;
     const r = buttonRef.current.getBoundingClientRect();
-    return { top: r.bottom + 4, left: r.left };
+    const spaceBelow = window.innerHeight - r.bottom;
+    const spaceAbove = r.top;
+
+    if (spaceBelow >= DROPDOWN_HEIGHT + 8 || spaceBelow >= spaceAbove) {
+      return { top: r.bottom + 4, left: Math.min(r.left, window.innerWidth - 170), direction: "down" as const };
+    }
+    return { top: r.top - DROPDOWN_HEIGHT - 4, left: Math.min(r.left, window.innerWidth - 170), direction: "up" as const };
   }
 
   function handleToggle(e: React.MouseEvent) {
@@ -36,7 +44,6 @@ export function StatusPill({ status, onChange, readonly = false, size = "md", st
     setOpen(v => !v);
   }
 
-  // Close on outside click
   useEffect(() => {
     if (!open) return;
     function onMouseDown(e: MouseEvent) {
@@ -50,7 +57,6 @@ export function StatusPill({ status, onChange, readonly = false, size = "md", st
     return () => document.removeEventListener("mousedown", onMouseDown);
   }, [open]);
 
-  // Reposition on scroll / resize
   useEffect(() => {
     if (!open) return;
     function update() { setPos(calcPos()); }
@@ -92,6 +98,8 @@ export function StatusPill({ status, onChange, readonly = false, size = "md", st
             top: pos.top,
             left: pos.left,
             zIndex: 9999,
+            maxHeight: 300,
+            overflowY: "auto",
           }}
         >
           {list.map(s => (
