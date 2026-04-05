@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
-import { notifyRevised, notifyClientReview } from "@/lib/notify";
+import { notifyRevised } from "@/lib/notify";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -32,15 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     });
 
     if (wasClientRejected) {
-      // Notify client directly — content goes back for their review
-      await notifyClientReview({
-        contentId: content.id,
-        contentTitle: content.title,
-        client: content.user,
-        scheduledAt: content.scheduledAt,
-        date: content.date,
-        tenantId: ctx.tenantId,
-      });
+      // Client notification is now manual — admin sends via "Notificar cliente"
     } else {
       await notifyRevised({
         contentId: content.id,

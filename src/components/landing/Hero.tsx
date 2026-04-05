@@ -279,7 +279,7 @@ export default function Hero() {
             className="flex flex-wrap items-center justify-center gap-5 text-sm"
             style={{ color: "rgba(255,255,255,0.4)" }}
           >
-            {["14 dias grátis", "Sem cartão de crédito", "Cancele quando quiser"].map((t) => (
+            {["14 dias grátis", "Cancele quando quiser", "7 dias de garantia"].map((t) => (
               <span key={t} className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" style={{ color: "#b870fc" }} />
                 {t}

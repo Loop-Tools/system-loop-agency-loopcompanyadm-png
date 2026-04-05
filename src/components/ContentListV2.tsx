@@ -11,7 +11,7 @@ import { showToast } from "@/lib/toast";
 import {
   MessageSquare, Calendar, Search, FileText, Image, Video, List, Users,
   ChevronLeft, ChevronRight, MoreHorizontal, CalendarClock, Trash2, X, Loader2,
-  LayoutGrid,
+  LayoutGrid, Send,
 } from "lucide-react";
 import LoopSpinner from "@/components/LoopSpinner";
 
@@ -299,6 +299,8 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
   const [deleteItem, setDeleteItem] = useState<Content | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [confirmNotify, setConfirmNotify] = useState(false);
+  const [notifyLoading, setNotifyLoading] = useState(false);
 
   function toggleSelect(id: string) {
     setSelectedIds(prev => {
@@ -330,6 +332,30 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
       showToast("Erro ao eliminar conteúdos.", "error");
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  async function submitNotifyClient() {
+    if (selectedIds.size === 0) return;
+    setNotifyLoading(true);
+    try {
+      const res = await fetch("/api/notifications/notify-client", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentIds: Array.from(selectedIds) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Erro ao notificar cliente.", "error");
+        return;
+      }
+      setSelectedIds(new Set());
+      setConfirmNotify(false);
+      showToast(`Notificação enviada! ${data.notified} conteúdo(s) para ${data.clients} cliente(s).`, "success");
+    } catch {
+      showToast("Erro ao notificar cliente.", "error");
+    } finally {
+      setNotifyLoading(false);
     }
   }
 
@@ -517,6 +543,11 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
           <span className="text-sm font-semibold text-white">
             {selectedIds.size} selecionado{selectedIds.size !== 1 ? "s" : ""}
           </span>
+          <button onClick={() => setConfirmNotify(true)}
+            className="flex items-center gap-1.5 text-sm font-semibold transition-colors px-3 py-1.5 rounded-lg"
+            style={{ background: "#e67efa", color: "#1a0d2c" }}>
+            <Send className="w-4 h-4" /> Notificar cliente
+          </button>
           <button onClick={() => setConfirmBulkDelete(true)}
             className="flex items-center gap-1.5 text-red-400 hover:text-red-300 text-sm transition-colors px-3 py-1 rounded-lg hover:bg-red-900/30">
             <Trash2 className="w-4 h-4" /> Excluir selecionados
@@ -767,6 +798,39 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
                 className="flex-1 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
                 {actionLoading && <LoopSpinner className="w-4 h-4" />}
                 Excluir {selectedIds.size}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notify client confirmation */}
+      {confirmNotify && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="rounded-2xl p-6 w-full max-w-sm shadow-2xl" style={{ background: "#fff" }}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-semibold text-[#1a0d2c]">Notificar cliente</h3>
+              <button onClick={() => setConfirmNotify(false)} className="p-1 rounded-lg hover:bg-slate-100 transition-colors text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-slate-500 mb-1">O cliente será notificado sobre:</p>
+            <p className="text-sm font-medium text-[#1a0d2c] mb-2">{selectedIds.size} conteúdo{selectedIds.size !== 1 ? "s" : ""}</p>
+            <p className="text-xs text-slate-400 mb-5">
+              Será enviada uma única notificação agrupada (in-app + email + WhatsApp).
+            </p>
+            <div className="flex gap-2">
+              <button onClick={() => setConfirmNotify(false)}
+                className="flex-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+                style={{ border: "1px solid rgba(0,0,0,0.08)" }}>
+                Cancelar
+              </button>
+              <button onClick={submitNotifyClient} disabled={notifyLoading}
+                className="flex-1 px-4 py-2 rounded-xl text-sm font-semibold text-[#1a0d2c] transition-opacity hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2"
+                style={{ background: "#e67efa" }}>
+                {notifyLoading && <LoopSpinner className="w-4 h-4" />}
+                <Send className="w-4 h-4" />
+                Enviar
               </button>
             </div>
           </div>

@@ -82,7 +82,7 @@ export default function SignupPage() {
           ) : (
           <>
           <h2 className="text-2xl font-bold mb-1" style={{ color: "#1a0d2c" }}>Criar conta</h2>
-          <p className="text-sm mb-8" style={{ color: "#94a3b8" }}>14 dias grátis · Sem cartão de crédito</p>
+          <p className="text-sm mb-8" style={{ color: "#94a3b8" }}>14 dias grátis · Cancele quando quiser</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (

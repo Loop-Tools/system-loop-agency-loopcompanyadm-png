@@ -58,7 +58,7 @@ export default function CTAFinal() {
           className="mt-4 text-center"
           style={{ fontSize: "13px", color: "rgba(255,255,255,0.6)" }}
         >
-          Grátis por 14 dias. Sem cartão de crédito.
+          14 dias grátis. 7 dias de garantia. Cancele quando quiser.
         </p>
       </div>
     </section>

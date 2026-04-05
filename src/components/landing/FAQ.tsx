@@ -4,28 +4,24 @@ import { ChevronDown } from "lucide-react";
 
 const faqs = [
   {
+    q: "Meu cliente precisa criar uma conta para aprovar?",
+    a: "Não. Ele recebe um link e aprova direto, sem cadastro, sem login, sem complicações.",
+  },
+  {
+    q: "Posso mudar de plano depois?",
+    a: "Sim, a qualquer momento. Sem taxa de migração. O upgrade é imediato e o downgrade aplica-se no próximo ciclo.",
+  },
+  {
+    q: "A plataforma está em português?",
+    a: "100%. Desenvolvida para agências brasileiras e portuguesas.",
+  },
+  {
     q: "Posso testar grátis?",
-    a: "Sim! Todos os planos incluem 14 dias grátis sem necessidade de cartão de crédito.",
-  },
-  {
-    q: "Quantos utilizadores posso ter?",
-    a: "O plano inclui até 5 utilizadores. Se precisar de mais, entre em contacto — temos opções para equipas maiores.",
-  },
-  {
-    q: "Funciona com que redes sociais?",
-    a: "Instagram, Facebook, TikTok, LinkedIn, YouTube e mais plataformas em breve.",
-  },
-  {
-    q: "Preciso de cartão de crédito para testar?",
-    a: "Não. Comece a testar imediatamente, sem compromisso e sem dados de pagamento.",
+    a: "Sim! Todos os planos incluem 14 dias de teste grátis. Basta inserir o cartão e só será cobrado após o período de teste.",
   },
   {
     q: "Posso cancelar a qualquer momento?",
-    a: "Sim, sem taxas de cancelamento nem contratos de fidelidade. Cancele quando quiser nas definições da conta.",
-  },
-  {
-    q: "O meu cliente precisa de criar conta?",
-    a: "Não. O cliente recebe um link único para aprovar o conteúdo. Sem login, sem instalações, sem complicações.",
+    a: "Sim, sem taxas de cancelamento nem contratos de fidelidade. Cancele quando quiser nas definições da conta. Oferecemos 7 dias de garantia com devolução de 100% do valor.",
   },
   {
     q: "Substituiu mesmo o Monday/ClickUp?",
@@ -33,7 +29,7 @@ const faqs = [
   },
   {
     q: "É seguro?",
-    a: "Sim. Usamos encriptação SSL e os dados ficam protegidos em servidores seguros na Vercel e Neon.",
+    a: "Sim. Usamos encriptação SSL, pagamentos processados pelo Stripe e os dados ficam protegidos em servidores seguros.",
   },
 ];
 

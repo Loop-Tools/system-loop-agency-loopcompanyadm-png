@@ -89,6 +89,24 @@ export async function whatsappClientReview(params: {
   ]);
 }
 
+// ─── Notification: batch contents ready for client approval ─────────────────
+export async function whatsappClientBatch(params: {
+  clientPhone: string;
+  clientName: string;
+  count: number;
+  firstContentTitle: string;
+}) {
+  const link = `${APP_URL}/dashboard/content`;
+  const title = params.count === 1
+    ? params.firstContentTitle
+    : `${params.count} conteúdos`;
+  await sendTemplate(params.clientPhone, "notificacao_conteudo_lote", [
+    params.clientName,
+    title,
+    link,
+  ]);
+}
+
 // ─── Notification: content resubmitted after client rejection ────────────────
 export async function whatsappContentResubmitted(params: {
   contentTitle: string;

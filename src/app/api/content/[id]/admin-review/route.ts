@@ -1,7 +1,7 @@
 // Admin approves content for client review, or rejects back to collaborator
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
-import { notifyClientReview, notifyCollaboratorRejection } from "@/lib/notify";
+import { notifyCollaboratorRejection } from "@/lib/notify";
 import { validateOrigin } from "@/lib/csrf";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
@@ -37,18 +37,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         data: { status: newStatus, adminFeedback: null },
       });
 
-      if (hasDate) {
-        try {
-          await notifyClientReview({
-            contentId: content.id,
-            contentTitle: content.title,
-            client: { id: content.user.id, name: content.user.name, email: content.user.email },
-            scheduledAt: content.scheduledAt,
-            date: content.date,
-            tenantId: ctx.tenantId,
-          });
-        } catch (e) { console.error("notify client review error:", e); }
-      }
+      // Client notification is now manual — admin sends via "Notificar cliente"
 
       return NextResponse.json(updated);
     }

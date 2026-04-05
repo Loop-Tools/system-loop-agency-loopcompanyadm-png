@@ -1,7 +1,7 @@
 // Collaborator submits content for admin review (or directly to client if re-submitting after client rejection)
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
-import { notifyAdminReview, notifyClientReview } from "@/lib/notify";
+import { notifyAdminReview } from "@/lib/notify";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -39,19 +39,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const sideEffects = async () => {
       try {
         if (wasClientRejected) {
-          await Promise.all([
-            notifyClientReview({
-              contentId: content.id,
-              contentTitle: content.title,
-              client: { id: content.user.id, name: content.user.name, email: content.user.email },
-              scheduledAt: content.scheduledAt,
-              date: content.date,
-              tenantId: ctx.tenantId,
-            }),
-            ...((content as any).tasks ?? []).map((task: any) =>
+          // Client notification is now manual — admin sends via "Notificar cliente"
+          await Promise.all(
+            ((content as any).tasks ?? []).map((task: any) =>
               ctx.db.task.update({ where: { id: task.id }, data: { status: "IN_APPROVAL" } })
             ),
-          ]);
+          );
         } else {
           const admins = await ctx.db.user.findMany({ where: { role: { in: ["ADMIN", "DIRECTOR"] } }, select: { id: true, email: true } });
           const tasks = (content as any).tasks ?? [];

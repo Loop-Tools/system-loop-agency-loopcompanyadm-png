@@ -284,7 +284,78 @@ export async function sendClientReviewEmail(params: {
   });
 }
 
-// ─── 3c. Admin reprovou → notifica colaborador ────────────────────────────────
+// ─── 3b-batch. Batch notification → client has multiple contents to review ───
+
+export async function sendClientBatchEmail(params: {
+  clientName: string;
+  clientEmail: string;
+  contents: { id: string; title: string }[];
+}) {
+  if (!process.env.SMTP_HOST) return;
+
+  const count = params.contents.length;
+  const isSingle = count === 1;
+
+  const contentRows = params.contents.map(c => {
+    const link = `${APP_URL}/dashboard/content/${c.id}`;
+    return `
+      <tr>
+        <td style="padding:12px 20px;border-bottom:1px solid #f1f5f9;">
+          <a href="${link}" style="font-size:15px;color:#1a0d2c;font-weight:600;text-decoration:none;">
+            ${c.title}
+          </a>
+        </td>
+        <td style="padding:12px 20px;border-bottom:1px solid #f1f5f9;text-align:right;">
+          <a href="${link}" style="display:inline-block;font-size:12px;font-weight:700;color:#e67efa;text-decoration:none;padding:6px 14px;border-radius:6px;background:#1a0d2c;">
+            Ver
+          </a>
+        </td>
+      </tr>`;
+  }).join("");
+
+  const dashboardLink = `${APP_URL}/dashboard/content`;
+
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">
+      ${isSingle ? "Novo Conteúdo para Aprovação" : `${count} Novos Conteúdos para Aprovação`}
+    </h2>
+    <p style="margin:0 0 24px;color:#6b7280;font-size:15px;">
+      Olá, <strong>${params.clientName}</strong>!
+      ${isSingle
+        ? "Tens um novo conteúdo pronto para a tua aprovação."
+        : `Tens <strong>${count} conteúdos</strong> prontos para a tua aprovação.`}
+    </p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;border-radius:12px;overflow:hidden;margin-bottom:24px;">
+      <tr>
+        <td style="padding:12px 20px;border-bottom:2px solid #e2e8f0;">
+          <span style="font-size:12px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;">Conteúdo</span>
+        </td>
+        <td style="padding:12px 20px;border-bottom:2px solid #e2e8f0;text-align:right;">
+          <span style="font-size:12px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;">Ação</span>
+        </td>
+      </tr>
+      ${contentRows}
+    </table>
+
+    <div style="text-align:center;">
+      <a href="${dashboardLink}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 32px;border-radius:8px;text-decoration:none;">
+        Ver Todos os Conteúdos
+      </a>
+    </div>
+  `);
+
+  await createTransporter().sendMail({
+    from: FROM,
+    to: params.clientEmail,
+    subject: isSingle
+      ? `[Notificação] Novo conteúdo para aprovar: ${params.contents[0].title}`
+      : `[Notificação] ${count} novos conteúdos para aprovar`,
+    html,
+  });
+}
+
+// ─── 3c. Admin reprovou → notifica colaborador ────────��───────────────────────
 
 export async function sendCollaboratorRejectionEmail(params: {
   contentTitle: string;

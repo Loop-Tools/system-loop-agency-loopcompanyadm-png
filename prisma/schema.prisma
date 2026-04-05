@@ -34,7 +34,7 @@ model Tenant {
   // Stripe Billing
   stripeCustomerId     String?  @unique
   stripeSubscriptionId String?
-  plan                 String   @default("TRIAL") // TRIAL | STARTER | PRO | ENTERPRISE
+  plan                 String   @default("TRIAL") // TRIAL | STARTER | AGENCIA | SCALE
   planExpiresAt        DateTime?
 
   // Limits

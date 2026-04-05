@@ -256,6 +256,59 @@ export async function notifyClientRejectionUrgent(params: {
 
 }
 
+// ─── Batch Client Notification (admin manually triggers) ─────────────────────
+export async function notifyClientBatch(params: {
+  contents: { id: string; title: string; date: Date | null; scheduledAt: Date | null }[];
+  client: { id: string; name: string; email: string };
+  tenantId: string;
+}) {
+  const count = params.contents.length;
+  const isSingle = count === 1;
+
+  // Single in-app notification
+  await prisma.notification.create({
+    data: {
+      userId: params.client.id,
+      type: "REVISED",
+      title: isSingle
+        ? `Novo conteúdo para aprovar: ${params.contents[0].title}`
+        : `${count} novos conteúdos para aprovar`,
+      message: isSingle
+        ? "Tens um novo conteúdo pronto para a tua aprovação."
+        : `Tens ${count} conteúdos prontos para a tua aprovação.`,
+      contentId: isSingle ? params.contents[0].id : null,
+      tenantId: params.tenantId,
+    },
+  });
+
+  // Single email
+  try {
+    const { sendClientBatchEmail } = await import("@/lib/email");
+    await sendClientBatchEmail({
+      clientName: params.client.name,
+      clientEmail: params.client.email,
+      contents: params.contents.map(c => ({
+        id: c.id,
+        title: c.title,
+      })),
+    });
+  } catch (e) { console.error("batch email error:", e); }
+
+  // Single WhatsApp
+  try {
+    const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
+    if (user?.phone) {
+      const { whatsappClientBatch } = await import("@/lib/whatsapp");
+      await whatsappClientBatch({
+        clientPhone: user.phone,
+        clientName: params.client.name,
+        count,
+        firstContentTitle: params.contents[0].title,
+      });
+    }
+  } catch (e) { console.error("batch WhatsApp error:", e); }
+}
+
 // ─── Reminder ─────────────────────────────────────────────────────────────────
 export async function notifyReminder(params: {
   contentId: string;

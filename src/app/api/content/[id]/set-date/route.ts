@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
-import { notifyClientReview } from "@/lib/notify";
 import { validateOrigin } from "@/lib/csrf";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
@@ -36,16 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       },
     });
 
-    try {
-      await notifyClientReview({
-        contentId: content.id,
-        contentTitle: content.title,
-        client: { id: content.user.id, name: content.user.name, email: content.user.email },
-        scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
-        date: new Date(date),
-        tenantId: ctx.tenantId,
-      });
-    } catch (e) { console.error("notify client review error:", e); }
+    // Client notification is now manual — admin sends via "Notificar cliente"
 
     return NextResponse.json(updated);
   } catch (e) {
