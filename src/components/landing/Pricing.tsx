@@ -10,7 +10,7 @@ const plans = [
     name: "Starter",
     tagline: "Para agências que estão começando a organizar seus clientes",
     monthly: 97,
-    annual: 873,
+    annual: 897,
     popular: false,
     features: [
       "Até 3 workspaces de clientes",
@@ -34,7 +34,7 @@ const plans = [
     name: "Agência",
     tagline: "O sistema operacional completo para agências em crescimento",
     monthly: 197,
-    annual: 1773,
+    annual: 1997,
     popular: true,
     features: [
       "Até 10 workspaces de clientes",
@@ -56,7 +56,7 @@ const plans = [
     name: "Scale",
     tagline: "Para agências que escalam sem perder o controle",
     monthly: 397,
-    annual: 3573,
+    annual: 3997,
     popular: false,
     features: [
       "Clientes ilimitados",
@@ -227,7 +227,7 @@ export default function Pricing() {
         {/* Annual note */}
         {billing === "annual" && (
           <p className="text-center mt-3" style={{ fontSize: "12px", color: "rgba(255,255,255,0.35)" }}>
-            Starter R$ 873/ano · Agência R$ 1.773/ano · Scale R$ 3.573/ano
+            Starter R$ 897/ano · Agência R$ 1.997/ano · Scale R$ 3.997/ano
           </p>
         )}
       </div>
