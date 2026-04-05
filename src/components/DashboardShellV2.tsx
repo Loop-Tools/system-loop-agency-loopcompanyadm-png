@@ -225,7 +225,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotifItem[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
-  const [notifTab, setNotifTab] = useState<"all" | "mentions">("all");
+  const [notifTab, setNotifTab] = useState<"unread" | "read" | "mentions">("unread");
   const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -394,26 +394,22 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
 
                   {/* Tabs */}
                   <div className="flex items-center gap-1 px-4 py-2.5 border-b flex-shrink-0" style={{ borderColor: theme === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }}>
-                    <button onClick={() => { setNotifTab("all"); setReplyOpenId(null); }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all"
-                      style={{
-                        background: notifTab === "all" ? (theme === "dark" ? "rgba(255,255,255,0.1)" : "#f1f5f9") : "transparent",
-                        color: notifTab === "all" ? (theme === "dark" ? "#fff" : "#1e293b") : (theme === "dark" ? "rgba(255,255,255,0.4)" : "#94a3b8"),
-                      }}>
-                      <Bell className="w-4 h-4" />
-                      Todas
-                      {unreadCount > 0 && <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa" }}>{unreadCount}</span>}
-                    </button>
-                    <button onClick={() => { setNotifTab("mentions"); setReplyOpenId(null); }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all"
-                      style={{
-                        background: notifTab === "mentions" ? (theme === "dark" ? "rgba(255,255,255,0.1)" : "#f1f5f9") : "transparent",
-                        color: notifTab === "mentions" ? (theme === "dark" ? "#fff" : "#1e293b") : (theme === "dark" ? "rgba(255,255,255,0.4)" : "#94a3b8"),
-                      }}>
-                      <AtSign className="w-4 h-4" />
-                      Menções
-                      {mentionCount > 0 && <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa" }}>{mentionCount}</span>}
-                    </button>
+                    {([
+                      { key: "unread" as const, icon: Bell, label: "Não lidas", count: unreadCount },
+                      { key: "read" as const, icon: CheckCheck, label: "Lidas", count: notifications.filter(n => n.read).length },
+                      { key: "mentions" as const, icon: AtSign, label: "Menções", count: mentionCount },
+                    ]).map(tab => (
+                      <button key={tab.key} onClick={() => { setNotifTab(tab.key); setReplyOpenId(null); }}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                        style={{
+                          background: notifTab === tab.key ? (theme === "dark" ? "rgba(255,255,255,0.1)" : "#f1f5f9") : "transparent",
+                          color: notifTab === tab.key ? (theme === "dark" ? "#fff" : "#1e293b") : (theme === "dark" ? "rgba(255,255,255,0.4)" : "#94a3b8"),
+                        }}>
+                        <tab.icon className="w-3.5 h-3.5" />
+                        {tab.label}
+                        {tab.count > 0 && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa" }}>{tab.count}</span>}
+                      </button>
+                    ))}
                   </div>
 
                   {/* Body */}
@@ -425,17 +421,21 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
                     ) : (() => {
                       const filtered = notifTab === "mentions"
                         ? notifications.filter(n => n.type === "MENTION")
-                        : notifications;
+                        : notifTab === "unread"
+                        ? notifications.filter(n => !n.read)
+                        : notifications.filter(n => n.read);
 
                       if (filtered.length === 0) {
                         return (
                           <div className="py-12 text-center">
                             {notifTab === "mentions"
                               ? <AtSign className="w-8 h-8 mx-auto mb-2" style={{ color: theme === "dark" ? "rgba(255,255,255,0.15)" : "#e2e8f0" }} />
+                              : notifTab === "read"
+                              ? <CheckCheck className="w-8 h-8 mx-auto mb-2" style={{ color: theme === "dark" ? "rgba(255,255,255,0.15)" : "#e2e8f0" }} />
                               : <Bell className="w-8 h-8 mx-auto mb-2" style={{ color: theme === "dark" ? "rgba(255,255,255,0.15)" : "#e2e8f0" }} />
                             }
                             <p className="text-sm" style={{ color: theme === "dark" ? "rgba(255,255,255,0.4)" : "#94a3b8" }}>
-                              {notifTab === "mentions" ? "Nenhuma menção" : "Sem notificações"}
+                              {notifTab === "mentions" ? "Nenhuma menção" : notifTab === "read" ? "Nenhuma notificação lida" : "Sem notificações novas"}
                             </p>
                           </div>
                         );
