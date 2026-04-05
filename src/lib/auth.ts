@@ -14,29 +14,33 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        // Find user by email (email is unique per tenant, but for now find first match)
-        const user = await prisma.user.findFirst({
+        // Find all users with this email (email is unique per tenant, not globally)
+        const users = await prisma.user.findMany({
           where: { email: credentials.email as string },
         });
 
-        if (!user) return null;
+        if (users.length === 0) return null;
 
-        const isValid = await bcrypt.compare(
-          credentials.password as string,
-          user.password
-        );
+        // Check password against each user until we find a match
+        for (const user of users) {
+          const isValid = await bcrypt.compare(
+            credentials.password as string,
+            user.password
+          );
+          if (isValid) {
+            return {
+              id: user.id,
+              email: user.email,
+              name: user.name,
+              role: user.role,
+              avatar: user.avatar,
+              tenantId: user.tenantId,
+              isSuperAdmin: user.isSuperAdmin,
+            };
+          }
+        }
 
-        if (!isValid) return null;
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          avatar: user.avatar,
-          tenantId: user.tenantId,
-          isSuperAdmin: user.isSuperAdmin,
-        };
+        return null;
       },
     }),
   ],

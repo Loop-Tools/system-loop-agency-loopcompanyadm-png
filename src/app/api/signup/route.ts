@@ -20,8 +20,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "A senha deve ter pelo menos 8 caracteres." }, { status: 400 });
   }
 
-  // Check if email already exists globally
-  const existing = await prisma.user.findFirst({ where: { email: email as string } });
+  // Check if email already exists as an ADMIN in another tenant
+  // (same email can exist as client/collaborator in other tenants, that's fine)
+  const existing = await prisma.user.findFirst({
+    where: { email: (email as string).trim().toLowerCase(), role: "ADMIN" },
+  });
   if (existing) {
     return NextResponse.json({ error: "Já existe uma conta com este email." }, { status: 409 });
   }
