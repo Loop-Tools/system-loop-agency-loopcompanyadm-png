@@ -7,7 +7,7 @@ import { STATUS_LABELS, STATUS_COLORS } from "@/lib/utils";
 import {
   Calendar, Clock, CheckCircle2, XCircle, MessageSquare,
   ChevronLeft, ChevronUp, ChevronDown, Edit3, Save, X, RefreshCw, AlertCircle, Trash2, CalendarClock,
-  ImagePlus, Link2, Upload, Plus, Loader2,
+  ImagePlus, Link2, Upload, Plus, Loader2, Send,
 } from "lucide-react";
 import Link from "next/link";
 import MediaPreview, { MediaFile } from "@/components/MediaPreview";
@@ -737,8 +737,42 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
             </div>
           )}
 
+          {/* CLIENT_REVIEW: notify client button for internal team */}
+          {status === "CLIENT_REVIEW" && canSeeInternal && (
+            <div className="bg-white rounded-xl border border-violet-200 shadow-sm p-5">
+              <h3 className="font-semibold text-[#1a0d2c] mb-1">Notificar Cliente</h3>
+              <p className="text-xs text-slate-500 mb-4">Este conteúdo está aguardando aprovação do cliente. Envie uma notificação para lembrá-lo.</p>
+              <button
+                onClick={async () => {
+                  setLoading(true);
+                  try {
+                    const res = await fetch("/api/notifications/notify-client", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ contentIds: [content.id] }),
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                      showToast("Notificação enviada ao cliente!", "success");
+                    } else {
+                      showToast(data.error || "Erro ao notificar cliente.", "error");
+                    }
+                  } catch {
+                    showToast("Erro de conexão. Tente novamente.", "error");
+                  } finally { setLoading(false); }
+                }}
+                disabled={loading}
+                className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-sm disabled:opacity-50 transition-colors"
+                style={{ background: "#1a0d2c", color: "#e67efa" }}
+              >
+                {loading ? <LoopSpinner className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+                Notificar cliente
+              </button>
+            </div>
+          )}
+
           {/* CLIENT_REVIEW: client approves or rejects */}
-          {status === "CLIENT_REVIEW" && (content.user.id === currentUser.id || isAdmin) && (
+          {status === "CLIENT_REVIEW" && (content.user.id === currentUser.id) && (
             <div className="bg-white rounded-xl border border-violet-200 shadow-sm p-5">
               <h3 className="font-semibold text-[#1a0d2c] mb-1">A tua Aprovação</h3>
               <p className="text-xs text-slate-500 mb-4">Este conteúdo está pronto para a tua revisão final.</p>
