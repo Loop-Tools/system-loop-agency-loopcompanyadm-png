@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
 
     // Send one batch notification per client
     let totalNotified = 0;
-    for (const { client, contents: clientContents } of byClient.values()) {
+    for (const { client, contents: clientContents } of Array.from(byClient.values())) {
       await notifyClientBatch({
         contents: clientContents.map(c => ({
           id: c.id,
