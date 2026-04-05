@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import { Search, SlidersHorizontal, LayoutGrid, List, Calendar, GitBranch, X, Zap, Sparkles } from "lucide-react";
-import { STATUS_CONFIG, COLOR } from "../constants";
+import { FALLBACK_STATUSES, COLOR } from "../constants";
 import { Avatar } from "./Avatar";
-import type { Person, BoardView, BoardFilters } from "../types";
+import type { Person, BoardView, BoardFilters, StatusConfig } from "../types";
 
 interface BoardToolbarProps {
   activeView: BoardView;
@@ -11,10 +11,12 @@ interface BoardToolbarProps {
   filters: BoardFilters;
   onFiltersChange: (f: BoardFilters) => void;
   internalUsers: Person[];
+  statuses?: StatusConfig[];
   onAgentOpen?: () => void;
 }
 
-export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChange, internalUsers, onAgentOpen }: BoardToolbarProps) {
+export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChange, internalUsers, statuses, onAgentOpen }: BoardToolbarProps) {
+  const statusList = statuses && statuses.length > 0 ? statuses : FALLBACK_STATUSES;
   const [filterOpen, setFilterOpen] = useState(false);
 
   const hasActiveFilters = filters.search || filters.assigneeIds.length > 0 || filters.statusValues.length > 0 || filters.reviewerIds.length > 0;
@@ -102,7 +104,7 @@ export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChang
           <div>
             <p className="text-xs font-semibold mb-1.5" style={{ color: COLOR.secondaryText }}>Status</p>
             <div className="flex flex-wrap gap-1">
-              {STATUS_CONFIG.map(s => (
+              {statusList.map(s => (
                 <button key={s.value}
                   onClick={() => {
                     const isActive = filters.statusValues.includes(s.value);
@@ -178,7 +180,7 @@ export function BoardToolbar({ activeView, onViewChange, filters, onFiltersChang
             </span>
           )}
           {filters.statusValues.map(v => {
-            const s = STATUS_CONFIG.find(x => x.value === v);
+            const s = statusList.find(x => x.value === v);
             return s ? (
               <span key={v} className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs"
                 style={{ background: s.bg, color: "white" }}>

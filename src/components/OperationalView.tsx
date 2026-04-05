@@ -10,16 +10,17 @@ import { KanbanView } from "./operational/KanbanView";
 import { TimelineView } from "./operational/TimelineView";
 import { CalendarView } from "./operational/CalendarView";
 import { AutomationView } from "./operational/AutomationView";
+import { StatusManagerView } from "./operational/StatusManagerView";
 import { TaskDetailSlideOver } from "./operational/TaskDetailSlideOver";
 import { AgentPanel } from "./operational/ui/AgentPanel";
-import { COLOR, STATUS_CONFIG } from "./operational/constants";
+import { COLOR, FALLBACK_STATUSES } from "./operational/constants";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
-import type { Task, TaskGroup, Person, BoardView as BoardViewType, BoardFilters } from "./operational/types";
+import type { Task, TaskGroup, Person, BoardView as BoardViewType, BoardFilters, StatusConfig } from "./operational/types";
 import type { MentionUser } from "./CommentInput";
 import LoopSpinner from "@/components/LoopSpinner";
 
-function BulkStatusDropdown({ onSelect }: { onSelect: (s: string) => void }) {
+function BulkStatusDropdown({ onSelect, statuses }: { onSelect: (s: string) => void; statuses: StatusConfig[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -44,7 +45,7 @@ function BulkStatusDropdown({ onSelect }: { onSelect: (s: string) => void }) {
       </button>
       {open && (
         <div className="absolute top-full left-0 mt-1 bg-white rounded-lg shadow-xl border border-slate-200 py-1 min-w-[160px] z-50">
-          {STATUS_CONFIG.map(s => (
+          {statuses.map(s => (
             <button
               key={s.value}
               onClick={() => { onSelect(s.value); setOpen(false); }}
@@ -170,6 +171,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
   const searchParams = useSearchParams();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [groups, setGroups] = useState<TaskGroup[]>([]);
+  const [statuses, setStatuses] = useState<StatusConfig[]>(FALLBACK_STATUSES);
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState<BoardViewType>("board");
   const [filters, setFilters] = useState<BoardFilters>(EMPTY_FILTERS);
@@ -186,9 +188,11 @@ export default function OperationalView({ client, internalUsers, allClients = []
     return Promise.all([
       fetch(`/api/tasks?clientId=${client.id}`).then(r => r.json()),
       fetch(`/api/task-groups?clientId=${client.id}`).then(r => r.json()),
-    ]).then(([t, g]) => {
+      fetch(`/api/task-statuses?clientId=${client.id}`).then(r => r.json()),
+    ]).then(([t, g, s]) => {
       setTasks(Array.isArray(t) ? t : []);
       setGroups(Array.isArray(g) ? g : []);
+      if (Array.isArray(s) && s.length > 0) setStatuses(s);
     }).catch(() => {});
   }, [client.id]);
 
@@ -408,7 +412,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
           <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
 
           {/* Status */}
-          <BulkStatusDropdown onSelect={handleBulkStatus} />
+          <BulkStatusDropdown onSelect={handleBulkStatus} statuses={statuses} />
 
           <div className="w-px h-5 bg-white/20 mx-1 flex-shrink-0" />
 
@@ -472,6 +476,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
           filters={filters}
           onFiltersChange={setFilters}
           internalUsers={internalUsers}
+          statuses={statuses}
           onAgentOpen={() => setAgentOpen(true)}
         />
       </div>
@@ -482,6 +487,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
           <BoardView
             tasks={tasks}
             groups={groups}
+            statuses={statuses}
             internalUsers={internalUsers}
             clientId={client.id}
             clientName={client.name}
@@ -500,6 +506,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
         {activeView === "kanban" && (
           <KanbanView
             tasks={filteredTasks}
+            statuses={statuses}
             internalUsers={internalUsers}
             onTaskUpdate={handleTaskUpdate}
             onTaskClick={setSelectedTask}
@@ -510,6 +517,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
           <TimelineView
             tasks={filteredTasks}
             groups={groups}
+            statuses={statuses}
             onTaskClick={setSelectedTask}
           />
         )}
@@ -517,16 +525,25 @@ export default function OperationalView({ client, internalUsers, allClients = []
         {activeView === "calendar" && (
           <CalendarView
             tasks={filteredTasks}
+            statuses={statuses}
             onTaskClick={setSelectedTask}
           />
         )}
 
         {activeView === "automations" && (
-          <AutomationView
-            clientId={client.id}
-            groups={groups}
-            internalUsers={internalUsers}
-          />
+          <div className="space-y-6">
+            <StatusManagerView
+              clientId={client.id}
+              statuses={statuses}
+              onStatusesChange={setStatuses}
+            />
+            <AutomationView
+              clientId={client.id}
+              groups={groups}
+              statuses={statuses}
+              internalUsers={internalUsers}
+            />
+          </div>
         )}
       </div>
 
@@ -559,6 +576,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
         <TaskDetailSlideOver
           task={selectedTask}
           internalUsers={internalUsers}
+          statuses={statuses}
           clientName={client.name}
           onClose={() => {
             setSelectedTask(null);

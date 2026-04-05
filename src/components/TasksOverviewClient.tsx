@@ -5,7 +5,7 @@ import { ptBR } from "date-fns/locale";
 import { Search, X, ClipboardList, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/operational/ui/Avatar";
-import { STATUS_CONFIG } from "@/components/operational/constants";
+import { FALLBACK_STATUSES } from "@/components/operational/constants";
 
 interface Person { id: string; name: string; avatar?: string | null; }
 interface Client { id: string; name: string; }
@@ -29,7 +29,7 @@ interface Props {
   collaborators: Person[];
 }
 
-const STATUS_MAP = Object.fromEntries(STATUS_CONFIG.map((s) => [s.value, s]));
+const STATUS_MAP = Object.fromEntries(FALLBACK_STATUSES.map((s) => [s.value, s]));
 
 export default function TasksOverviewClient({ tasks, clients, collaborators }: Props) {
   const [clientId, setClientId] = useState("");
@@ -126,7 +126,7 @@ export default function TasksOverviewClient({ tasks, clients, collaborators }: P
             className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] bg-white text-slate-700"
           >
             <option value="">Todos os status</option>
-            {STATUS_CONFIG.map((s) => (
+            {FALLBACK_STATUSES.map((s) => (
               <option key={s.value} value={s.value}>{s.label}</option>
             ))}
           </select>

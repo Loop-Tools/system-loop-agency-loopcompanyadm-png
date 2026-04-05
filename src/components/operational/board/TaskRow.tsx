@@ -13,7 +13,7 @@ import { LinkCell } from "../ui/LinkCell";
 import { BOARD_COLS, buildBoardCols, COLOR } from "../constants";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import type { Task, Person, SubItem } from "../types";
+import type { Task, Person, SubItem, StatusConfig } from "../types";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
 
@@ -28,13 +28,14 @@ interface TaskRowProps {
   onClick: () => void;
   onUpload?: (taskId: string, file: File) => Promise<string>;
   hiddenCols?: Set<string>;
+  statuses?: StatusConfig[];
 }
 
 function relTime(d: string) {
   try { return formatDistanceToNow(new Date(d), { addSuffix: true, locale: ptBR }); } catch { return ""; }
 }
 
-export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect, onUpdate, onDelete, onClick, onUpload, hiddenCols = new Set() }: TaskRowProps) {
+export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect, onUpdate, onDelete, onClick, onUpload, hiddenCols = new Set(), statuses }: TaskRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const hasSubItems = task.subItems && task.subItems.length > 0;
@@ -138,7 +139,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
 
         {/* Status */}
         {!hiddenCols.has("status") && <div className="flex items-center justify-center px-1">
-          <StatusPill status={task.status} onChange={s => patch({ status: s })} />
+          <StatusPill status={task.status} onChange={s => patch({ status: s })} statuses={statuses} />
         </div>}
 
         {/* Revisor */}
@@ -191,6 +192,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
       {/* Subitems */}
       {expanded && hasSubItems && task.subItems.map((si: SubItem) => (
         <SubItemRowInline key={si.id} subItem={si} internalUsers={internalUsers} taskId={task.id}
+          statuses={statuses}
           onUpdate={(updated) => {
             onUpdate({ ...task, subItems: task.subItems.map(s => s.id === updated.id ? updated : s) });
           }} />
@@ -209,11 +211,12 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
   );
 }
 
-function SubItemRowInline({ subItem, internalUsers, taskId, onUpdate }: {
+function SubItemRowInline({ subItem, internalUsers, taskId, onUpdate, statuses }: {
   subItem: SubItem;
   internalUsers: Person[];
   taskId: string;
   onUpdate: (s: SubItem) => void;
+  statuses?: StatusConfig[];
 }) {
   async function patch(data: Partial<SubItem>) {
     const res = await fetch(`/api/subitems/${subItem.id}`, {
@@ -270,7 +273,7 @@ function SubItemRowInline({ subItem, internalUsers, taskId, onUpdate }: {
 
       {/* Status */}
       <div className="px-2">
-        <StatusPill status={subItem.status} onChange={s => patch({ status: s })} size="sm" />
+        <StatusPill status={subItem.status} onChange={s => patch({ status: s })} size="sm" statuses={statuses} />
       </div>
 
       {/* Reviewer (empty for subitems) */}

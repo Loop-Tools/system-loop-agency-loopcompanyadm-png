@@ -8,7 +8,7 @@ import { TaskRow } from "./TaskRow";
 import { InlineTaskCreate } from "./InlineTaskCreate";
 import { GroupFooter } from "./GroupFooter";
 import { COLOR } from "../constants";
-import type { Task, TaskGroup, Person } from "../types";
+import type { Task, TaskGroup, Person, StatusConfig } from "../types";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
 
@@ -32,13 +32,14 @@ interface BoardSectionProps {
   onGroupDelete: (id: string) => void;
   onUpload?: (taskId: string, file: File) => Promise<string>;
   hiddenCols?: Set<string>;
+  statuses?: StatusConfig[];
 }
 
 export function BoardSection({
   group, tasks, allTasks, internalUsers, clientId, clientName,
   selectedTaskIds, sortBy, sortDir, onSort,
   onSelect, onTaskCreate, onTaskUpdate, onTaskDelete, onTaskClick,
-  onGroupUpdate, onGroupDelete, onUpload, hiddenCols = new Set(),
+  onGroupUpdate, onGroupDelete, onUpload, hiddenCols = new Set(), statuses,
 }: BoardSectionProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(false);
@@ -136,6 +137,7 @@ export function BoardSection({
                     onClick={() => onTaskClick(task)}
                     onUpload={onUpload}
                     hiddenCols={hiddenCols}
+                    statuses={statuses}
                   />
                 ))}
               </SortableContext>
@@ -149,7 +151,7 @@ export function BoardSection({
               />
             </div>
           </div>
-          <GroupFooter tasks={tasks} />
+          <GroupFooter tasks={tasks} statuses={statuses} />
         </>
       )}
 

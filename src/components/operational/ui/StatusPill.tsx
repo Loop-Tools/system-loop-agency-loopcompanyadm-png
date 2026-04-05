@@ -2,21 +2,24 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
-import { STATUS_CONFIG } from "../constants";
+import { FALLBACK_STATUSES } from "../constants";
+import type { StatusConfig } from "../types";
 
 interface StatusPillProps {
   status: string;
   onChange?: (s: string) => void;
   readonly?: boolean;
   size?: "sm" | "md";
+  statuses?: StatusConfig[];
 }
 
-export function StatusPill({ status, onChange, readonly = false, size = "md" }: StatusPillProps) {
+export function StatusPill({ status, onChange, readonly = false, size = "md", statuses }: StatusPillProps) {
+  const list = statuses && statuses.length > 0 ? statuses : FALLBACK_STATUSES;
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const cfg = STATUS_CONFIG.find(s => s.value === status) ?? STATUS_CONFIG[0];
+  const cfg = list.find(s => s.value === status) ?? list[0];
   const height = size === "sm" ? 20 : 24;
   const fontSize = size === "sm" ? 11 : 13;
 
@@ -91,7 +94,7 @@ export function StatusPill({ status, onChange, readonly = false, size = "md" }: 
             zIndex: 9999,
           }}
         >
-          {STATUS_CONFIG.map(s => (
+          {list.map(s => (
             <button
               key={s.value}
               onClick={() => { onChange?.(s.value); setOpen(false); }}

@@ -16,11 +16,12 @@ import {
   parseISO,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { STATUS_CONFIG, COLOR } from "./constants";
-import type { Task } from "./types";
+import { FALLBACK_STATUSES, COLOR } from "./constants";
+import type { Task, StatusConfig } from "./types";
 
 interface CalendarViewProps {
   tasks: Task[];
+  statuses?: StatusConfig[];
   onTaskClick: (task: Task) => void;
 }
 
@@ -31,9 +32,10 @@ interface DayCellProps {
   tasks: Task[];
   isCurrentMonth: boolean;
   onTaskClick: (task: Task) => void;
+  statuses: StatusConfig[];
 }
 
-function DayCell({ day, tasks, isCurrentMonth, onTaskClick }: DayCellProps) {
+function DayCell({ day, tasks, isCurrentMonth, onTaskClick, statuses }: DayCellProps) {
   const [showAll, setShowAll] = useState(false);
   const today = isToday(day);
   const visible = showAll ? tasks : tasks.slice(0, 3);
@@ -63,7 +65,7 @@ function DayCell({ day, tasks, isCurrentMonth, onTaskClick }: DayCellProps) {
       </div>
       <div className="space-y-0.5">
         {visible.map(task => {
-          const status = STATUS_CONFIG.find(s => s.value === task.status);
+          const status = statuses.find(s => s.value === task.status);
           return (
             <button
               key={task.id}
@@ -89,7 +91,8 @@ function DayCell({ day, tasks, isCurrentMonth, onTaskClick }: DayCellProps) {
   );
 }
 
-export function CalendarView({ tasks, onTaskClick }: CalendarViewProps) {
+export function CalendarView({ tasks, statuses, onTaskClick }: CalendarViewProps) {
+  const statusList = statuses && statuses.length > 0 ? statuses : FALLBACK_STATUSES;
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
   const days = useMemo(() => {
@@ -149,6 +152,7 @@ export function CalendarView({ tasks, onTaskClick }: CalendarViewProps) {
               tasks={dayTasks}
               isCurrentMonth={isCurrentMonth}
               onTaskClick={onTaskClick}
+              statuses={statusList}
             />
           );
         })}

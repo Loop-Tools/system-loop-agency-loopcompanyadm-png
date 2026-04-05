@@ -85,5 +85,14 @@ export interface BoardFilters {
   dateTo: string | null;
 }
 
+export interface StatusConfig {
+  id: string;
+  value: string;
+  label: string;
+  bg: string;
+  text: string;
+  sortOrder: number;
+}
+
 export type BoardView = "board" | "kanban" | "timeline" | "calendar" | "automations";
 export type GroupByOption = "default" | "status" | "person" | "reviewer" | "date";

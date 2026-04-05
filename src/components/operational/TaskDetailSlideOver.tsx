@@ -11,7 +11,7 @@ import { AnexoCell } from "./ui/AnexoCell";
 import { LinkedContentCell } from "./ui/LinkedContentCell";
 import { Avatar } from "./ui/Avatar";
 import { COLOR } from "./constants";
-import type { Task, Person, SubItem, TaskComment, ActivityLogEntry } from "./types";
+import type { Task, Person, SubItem, TaskComment, ActivityLogEntry, StatusConfig } from "./types";
 import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
@@ -43,6 +43,7 @@ function Linkify({ text }: { text: string }) {
 interface TaskDetailSlideOverProps {
   task: Task;
   internalUsers: Person[];
+  statuses?: StatusConfig[];
   clientName: string;
   onClose: () => void;
   onUpdate: (task: Task) => void;
@@ -61,7 +62,7 @@ function activityLabel(entry: ActivityLogEntry): string {
   return entry.action.replace(/_/g, " ");
 }
 
-export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, onUpdate, onDelete, mentionUsers = [], readOnly = false }: TaskDetailSlideOverProps) {
+export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName, onClose, onUpdate, onDelete, mentionUsers = [], readOnly = false }: TaskDetailSlideOverProps) {
   const [tab, setTab] = useState<Tab>("details");
   const [draft, setDraft] = useState(task);
   const [saving, setSaving] = useState(false);
@@ -288,7 +289,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Status</label>
-                  <StatusPill status={draft.status} onChange={s => setDraft(d => ({ ...d, status: s }))} />
+                  <StatusPill status={draft.status} onChange={s => setDraft(d => ({ ...d, status: s }))} statuses={statuses} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Nº de vídeos</label>
@@ -562,6 +563,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
                         status={si.status}
                         size="sm"
                         onChange={s => handleUpdateSubitem(si.id, { status: s } as any)}
+                        statuses={statuses}
                       />
                     </div>
                     <button

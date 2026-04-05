@@ -1,15 +1,17 @@
 "use client";
-import { STATUS_CONFIG, COLOR } from "../constants";
-import type { Task } from "../types";
+import { FALLBACK_STATUSES, COLOR } from "../constants";
+import type { Task, StatusConfig } from "../types";
 
 interface BoardFooterProps {
   tasks: Task[];
+  statuses?: StatusConfig[];
 }
 
-export function BoardFooter({ tasks }: BoardFooterProps) {
+export function BoardFooter({ tasks, statuses }: BoardFooterProps) {
   if (tasks.length === 0) return null;
+  const list = statuses && statuses.length > 0 ? statuses : FALLBACK_STATUSES;
 
-  const counts = STATUS_CONFIG.map(s => ({
+  const counts = list.map(s => ({
     ...s,
     count: tasks.filter(t => t.status === s.value).length,
   })).filter(s => s.count > 0);

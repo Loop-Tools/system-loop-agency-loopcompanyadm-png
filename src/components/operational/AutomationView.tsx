@@ -1,8 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Plus, Zap, Trash2, ToggleLeft, ToggleRight, ChevronRight, X } from "lucide-react";
-import { STATUS_CONFIG, COLOR } from "./constants";
-import type { Person, TaskGroup } from "./types";
+import { FALLBACK_STATUSES, COLOR } from "./constants";
+import type { Person, TaskGroup, StatusConfig } from "./types";
 import ConfirmModal from "@/components/ConfirmModal";
 import LoopSpinner from "@/components/LoopSpinner";
 
@@ -19,6 +19,7 @@ interface Automation {
 interface Props {
   clientId: string;
   groups: TaskGroup[];
+  statuses?: StatusConfig[];
   internalUsers: Person[];
 }
 
@@ -34,27 +35,27 @@ const ACTION_TYPES = [
   { value: "ASSIGN_TO", label: "Atribuir a" },
 ];
 
-function triggerLabel(auto: Automation, groups: TaskGroup[], users: Person[]) {
+function triggerLabel(auto: Automation, groups: TaskGroup[], users: Person[], sl: StatusConfig[]) {
   const tType = TRIGGER_TYPES.find(t => t.value === auto.triggerType)?.label ?? auto.triggerType;
   let tVal = auto.triggerValue;
-  if (auto.triggerType === "STATUS_CHANGED_TO") tVal = STATUS_CONFIG.find(s => s.value === auto.triggerValue)?.label ?? tVal;
+  if (auto.triggerType === "STATUS_CHANGED_TO") tVal = sl.find(s => s.value === auto.triggerValue)?.label ?? tVal;
   else if (auto.triggerType === "ASSIGNED_TO") tVal = users.find(u => u.id === auto.triggerValue)?.name ?? tVal;
   else if (auto.triggerType === "MOVED_TO_GROUP") tVal = groups.find(g => g.id === auto.triggerValue)?.name ?? tVal;
   return `${tType} "${tVal}"`;
 }
 
-function actionLabel(auto: Automation, groups: TaskGroup[], users: Person[]) {
+function actionLabel(auto: Automation, groups: TaskGroup[], users: Person[], sl: StatusConfig[]) {
   const aType = ACTION_TYPES.find(a => a.value === auto.actionType)?.label ?? auto.actionType;
   let aVal = auto.actionValue;
-  if (auto.actionType === "CHANGE_STATUS") aVal = STATUS_CONFIG.find(s => s.value === auto.actionValue)?.label ?? aVal;
+  if (auto.actionType === "CHANGE_STATUS") aVal = sl.find(s => s.value === auto.actionValue)?.label ?? aVal;
   else if (auto.actionType === "MOVE_TO_GROUP") aVal = groups.find(g => g.id === auto.actionValue)?.name ?? aVal;
   else if (auto.actionType === "ASSIGN_TO") aVal = users.find(u => u.id === auto.actionValue)?.name ?? aVal;
   return `${aType} "${aVal}"`;
 }
 
-function getValueOptions(type: string, groups: TaskGroup[], users: Person[]) {
+function getValueOptions(type: string, groups: TaskGroup[], users: Person[], sl: StatusConfig[]) {
   if (type === "STATUS_CHANGED_TO" || type === "CHANGE_STATUS") {
-    return STATUS_CONFIG.map(s => ({ value: s.value, label: s.label }));
+    return sl.map(s => ({ value: s.value, label: s.label }));
   }
   if (type === "ASSIGNED_TO" || type === "ASSIGN_TO") {
     return users.map(u => ({ value: u.id, label: u.name }));
@@ -67,7 +68,8 @@ function getValueOptions(type: string, groups: TaskGroup[], users: Person[]) {
 
 const EMPTY_FORM = { name: "", triggerType: "STATUS_CHANGED_TO", triggerValue: "", actionType: "MOVE_TO_GROUP", actionValue: "" };
 
-export function AutomationView({ clientId, groups, internalUsers }: Props) {
+export function AutomationView({ clientId, groups, statuses, internalUsers }: Props) {
+  const statusList = statuses && statuses.length > 0 ? statuses : FALLBACK_STATUSES;
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [loading, setLoading] = useState(true);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -140,8 +142,8 @@ export function AutomationView({ clientId, groups, internalUsers }: Props) {
     setShowForm(true);
   }
 
-  const triggerValueOptions = getValueOptions(form.triggerType, groups, internalUsers);
-  const actionValueOptions = getValueOptions(form.actionType, groups, internalUsers);
+  const triggerValueOptions = getValueOptions(form.triggerType, groups, internalUsers, statusList);
+  const actionValueOptions = getValueOptions(form.actionType, groups, internalUsers, statusList);
 
   return (
     <div className="max-w-2xl mx-auto py-6 space-y-5">
@@ -294,11 +296,11 @@ export function AutomationView({ clientId, groups, internalUsers }: Props) {
                 {auto.name && <p className="text-xs font-semibold mb-0.5" style={{ color: COLOR.secondaryText }}>{auto.name}</p>}
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2 py-0.5 rounded text-xs font-medium" style={{ background: "#FFF3E0", color: "#E65100" }}>
-                    ⚡ {triggerLabel(auto, groups, internalUsers)}
+                    ⚡ {triggerLabel(auto, groups, internalUsers, statusList)}
                   </span>
                   <ChevronRight className="w-3 h-3 flex-shrink-0" style={{ color: COLOR.secondaryText }} />
                   <span className="px-2 py-0.5 rounded text-xs font-medium" style={{ background: "#E8F5E9", color: "#2E7D32" }}>
-                    ✅ {actionLabel(auto, groups, internalUsers)}
+                    ✅ {actionLabel(auto, groups, internalUsers, statusList)}
                   </span>
                 </div>
               </div>

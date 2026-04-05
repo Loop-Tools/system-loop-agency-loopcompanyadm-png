@@ -9,12 +9,13 @@ import { Plus, Settings2 } from "lucide-react";
 import { BoardSection } from "./BoardSection";
 import { BoardFooter } from "./BoardFooter";
 import { GROUP_COLORS, COLOR, DEFAULT_GROUP_NAMES, COLUMN_DEFS } from "../constants";
-import type { Task, TaskGroup, Person } from "../types";
+import type { Task, TaskGroup, Person, StatusConfig } from "../types";
 import LoopSpinner from "@/components/LoopSpinner";
 
 interface BoardViewProps {
   tasks: Task[];
   groups: TaskGroup[];
+  statuses?: StatusConfig[];
   internalUsers: Person[];
   clientId: string;
   clientName: string;
@@ -31,7 +32,7 @@ interface BoardViewProps {
 }
 
 export function BoardView({
-  tasks, groups, internalUsers, clientId, clientName,
+  tasks, groups, statuses, internalUsers, clientId, clientName,
   selectedTaskIds, onSelect, onTaskCreate, onTaskUpdate, onTaskDelete, onTaskClick,
   onGroupsChange, onTasksChange, onUpload, filteredTasks,
 }: BoardViewProps) {
@@ -269,6 +270,7 @@ export function BoardView({
                 onGroupDelete={id => onGroupsChange(groups.filter(g => g.id !== id))}
                 onUpload={onUpload}
                 hiddenCols={hiddenCols}
+                statuses={statuses}
               />
             ))
           )}
@@ -304,7 +306,7 @@ export function BoardView({
             )
           )}
 
-          <BoardFooter tasks={filteredTasks} />
+          <BoardFooter tasks={filteredTasks} statuses={statuses} />
         </div>
       </SortableContext>
     </DndContext>

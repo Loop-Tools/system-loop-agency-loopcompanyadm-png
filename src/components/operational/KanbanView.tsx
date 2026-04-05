@@ -9,11 +9,12 @@ import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Avatar } from "./ui/Avatar";
-import { STATUS_CONFIG, COLOR } from "./constants";
-import type { Task, Person } from "./types";
+import { FALLBACK_STATUSES, COLOR } from "./constants";
+import type { Task, Person, StatusConfig } from "./types";
 
 interface KanbanViewProps {
   tasks: Task[];
+  statuses?: StatusConfig[];
   internalUsers: Person[];
   onTaskUpdate: (task: Task) => void;
   onTaskClick: (task: Task) => void;
@@ -66,7 +67,7 @@ function KanbanCard({ task, onClick, isDragActive }: { task: Task; onClick: () =
 function KanbanColumn({
   status, tasks, onTaskClick, isDragActive,
 }: {
-  status: (typeof STATUS_CONFIG)[number];
+  status: StatusConfig;
   tasks: Task[];
   onTaskClick: (task: Task) => void;
   isDragActive: boolean;
@@ -121,7 +122,8 @@ function KanbanColumn({
   );
 }
 
-export function KanbanView({ tasks, internalUsers, onTaskUpdate, onTaskClick }: KanbanViewProps) {
+export function KanbanView({ tasks, statuses, internalUsers, onTaskUpdate, onTaskClick }: KanbanViewProps) {
+  const list = statuses && statuses.length > 0 ? statuses : FALLBACK_STATUSES;
   const [activeTask, setActiveTask] = useState<Task | null>(null);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -138,7 +140,7 @@ export function KanbanView({ tasks, internalUsers, onTaskUpdate, onTaskClick }: 
     const task = tasks.find(t => t.id === String(active.id));
     if (!task) return;
 
-    const targetStatus = STATUS_CONFIG.find(s => s.value === String(over.id));
+    const targetStatus = list.find(s => s.value === String(over.id));
     if (targetStatus && task.status !== targetStatus.value) {
       fetch(`/api/tasks/${task.id}`, {
         method: "PUT",
@@ -156,7 +158,7 @@ export function KanbanView({ tasks, internalUsers, onTaskUpdate, onTaskClick }: 
       onDragEnd={handleDragEnd}
     >
       <div className="flex gap-3 overflow-x-auto pb-4" style={{ minHeight: 400 }}>
-        {STATUS_CONFIG.map(status => (
+        {list.map(status => (
           <KanbanColumn
             key={status.value}
             status={status}

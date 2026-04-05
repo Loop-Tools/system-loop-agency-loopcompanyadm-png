@@ -64,6 +64,7 @@ model Tenant {
   taskAssignees      TaskAssignee[]
   taskActivityLogs   TaskActivityLog[]
   taskAutomations    TaskAutomation[]
+  taskStatusConfigs  TaskStatusConfig[]
   crmContacts        CrmContact[]
   crmInteractions    CrmInteraction[]
 }
@@ -117,7 +118,8 @@ model User {
   collaboratorTasks Task[]       @relation("CollaboratorTasks")
   reviewerTasks     Task[]       @relation("TaskReviewer")
   taskComments      TaskComment[]
-  clientGroups      TaskGroup[]  @relation("ClientGroups")
+  clientGroups          TaskGroup[]         @relation("ClientGroups")
+  clientTaskStatuses    TaskStatusConfig[]  @relation("ClientTaskStatuses")
 
   subItemsAssigned SubItem[] @relation("SubItemAssignee")
   subItemsReviewed SubItem[] @relation("SubItemReviewer")
@@ -354,6 +356,25 @@ model SubItem {
   assignee User?  @relation("SubItemAssignee", fields: [assigneeId], references: [id])
   reviewer User?  @relation("SubItemReviewer", fields: [reviewerId], references: [id])
 
+  @@index([tenantId])
+}
+
+model TaskStatusConfig {
+  id        String   @id @default(cuid())
+  tenantId  String
+  clientId  String
+  value     String
+  label     String
+  bg        String   @default("#C4C4C4")
+  text      String   @default("#FFFFFF")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  client User   @relation("ClientTaskStatuses", fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, clientId, value])
   @@index([tenantId])
 }
 

@@ -1,15 +1,19 @@
-export const STATUS_CONFIG = [
-  { value: "PENDING",     label: "Pendente",       bg: "#C4C4C4", text: "#FFFFFF" },
-  { value: "IN_PROGRESS", label: "Em Progresso",   bg: "#FDAB3D", text: "#FFFFFF" },
-  { value: "IN_REVIEW",   label: "Em Revisão",     bg: "#E2445C", text: "#FFFFFF" },
-  { value: "IN_APPROVAL", label: "Em Aprovação",   bg: "#e67efa", text: "#1a0d2c" },
-  { value: "WAITING",     label: "A Aguardar",     bg: "#A25DDC", text: "#FFFFFF" },
-  { value: "DONE",        label: "Feito",           bg: "#00C875", text: "#FFFFFF" },
-  { value: "FINALIZADO",  label: "Finalizado",      bg: "#0086C0", text: "#FFFFFF" },
-  { value: "BLOCKED",     label: "Bloqueado",       bg: "#E2445C", text: "#FFFFFF" },
-] as const;
+import type { StatusConfig } from "./types";
 
-export type StatusValue = typeof STATUS_CONFIG[number]["value"];
+/** Fallback used when statuses haven't been loaded yet */
+export const FALLBACK_STATUSES: StatusConfig[] = [
+  { id: "", value: "PENDING",     label: "Pendente",     bg: "#C4C4C4", text: "#FFFFFF", sortOrder: 0 },
+  { id: "", value: "IN_PROGRESS", label: "Em Progresso", bg: "#FDAB3D", text: "#FFFFFF", sortOrder: 1 },
+  { id: "", value: "IN_REVIEW",   label: "Em Revisão",   bg: "#E2445C", text: "#FFFFFF", sortOrder: 2 },
+  { id: "", value: "IN_APPROVAL", label: "Em Aprovação", bg: "#e67efa", text: "#1a0d2c", sortOrder: 3 },
+  { id: "", value: "WAITING",     label: "A Aguardar",   bg: "#A25DDC", text: "#FFFFFF", sortOrder: 4 },
+  { id: "", value: "DONE",        label: "Feito",        bg: "#00C875", text: "#FFFFFF", sortOrder: 5 },
+  { id: "", value: "FINALIZADO",  label: "Finalizado",   bg: "#0086C0", text: "#FFFFFF", sortOrder: 6 },
+  { id: "", value: "BLOCKED",     label: "Bloqueado",    bg: "#E2445C", text: "#FFFFFF", sortOrder: 7 },
+];
+
+/** @deprecated Use dynamic statuses from API instead */
+export const STATUS_CONFIG = FALLBACK_STATUSES;
 
 export const GROUP_COLORS = [
   "#579BFC", "#A25DDC", "#CAB641",

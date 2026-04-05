@@ -10,12 +10,13 @@ import {
   parseISO,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { STATUS_CONFIG, COLOR } from "./constants";
-import type { Task, TaskGroup } from "./types";
+import { FALLBACK_STATUSES, COLOR } from "./constants";
+import type { Task, TaskGroup, StatusConfig } from "./types";
 
 interface TimelineViewProps {
   tasks: Task[];
   groups: TaskGroup[];
+  statuses?: StatusConfig[];
   onTaskClick: (task: Task) => void;
 }
 
@@ -25,7 +26,8 @@ const CELL_WIDTH = 40; // px per day
 const ROW_HEIGHT = 34;
 const LABEL_WIDTH = 220;
 
-export function TimelineView({ tasks, groups, onTaskClick }: TimelineViewProps) {
+export function TimelineView({ tasks, groups, statuses, onTaskClick }: TimelineViewProps) {
+  const statusList = statuses && statuses.length > 0 ? statuses : FALLBACK_STATUSES;
   const [rangeType, setRangeType] = useState<TimeRange>("2weeks");
   const [startDate, setStartDate] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
 
@@ -55,7 +57,7 @@ export function TimelineView({ tasks, groups, onTaskClick }: TimelineViewProps) 
     const clampedEnd = end > rangeEnd ? rangeEnd : end;
     const left = differenceInDays(clampedStart, rangeStart) * CELL_WIDTH;
     const width = Math.max((differenceInDays(clampedEnd, clampedStart) + 1) * CELL_WIDTH - 4, CELL_WIDTH - 4);
-    const status = STATUS_CONFIG.find(s => s.value === task.status);
+    const status = statusList.find(s => s.value === task.status);
 
     return { left, width, color: status?.bg ?? "#C4C4C4" };
   }
