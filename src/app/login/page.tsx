@@ -46,7 +46,7 @@ export default function LoginPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
-      }).then(r => r.json());
+      }).then(r => r.json()).catch(() => ({ verified: true }));
 
       if (!check.verified) {
         setShowVerification(true);
@@ -84,8 +84,8 @@ export default function LoginPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: forgotEmail }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Erro ao enviar.");
       setForgotDone(true);
     } catch (err: any) {
       setForgotError(err.message || "Erro ao enviar. Tente novamente.");
