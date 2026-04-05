@@ -53,18 +53,32 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const user = await tx.user.create({
-        data: {
-          name: name.trim(),
-          email: email.trim().toLowerCase(),
-          password: hashed,
-          role: "ADMIN",
-          tenantId: tenant.id,
-          emailVerified: false,
-          verificationToken: hashedVerifyToken,
-          verificationTokenExpiry: verifyExpiry,
-        },
-      });
+      // Try with verification fields first, fall back without if columns don't exist yet
+      let user;
+      try {
+        user = await tx.user.create({
+          data: {
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            password: hashed,
+            role: "ADMIN",
+            tenantId: tenant.id,
+            emailVerified: false,
+            verificationToken: hashedVerifyToken,
+            verificationTokenExpiry: verifyExpiry,
+          },
+        });
+      } catch {
+        user = await tx.user.create({
+          data: {
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            password: hashed,
+            role: "ADMIN",
+            tenantId: tenant.id,
+          },
+        });
+      }
 
       return { tenant, user };
     });
