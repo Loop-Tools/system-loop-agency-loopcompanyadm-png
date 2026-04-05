@@ -396,7 +396,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
                   <div className="flex items-center gap-1 px-4 py-2.5 border-b flex-shrink-0" style={{ borderColor: theme === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }}>
                     {([
                       { key: "unread" as const, icon: Bell, label: "Não lidas", count: unreadCount },
-                      { key: "read" as const, icon: CheckCheck, label: "Lidas", count: notifications.filter(n => n.read).length },
+                      { key: "read" as const, icon: CheckCheck, label: "Lidas", count: 0 },
                       { key: "mentions" as const, icon: AtSign, label: "Menções", count: mentionCount },
                     ]).map(tab => (
                       <button key={tab.key} onClick={() => { setNotifTab(tab.key); setReplyOpenId(null); }}

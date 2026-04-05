@@ -189,7 +189,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
 
   const tabs = [
     { key: "unread" as const, label: "Não lidas", icon: <Bell className="w-3.5 h-3.5" />, count: allUnread.length },
-    { key: "read" as const, label: "Lidas", icon: <CheckCheck className="w-3.5 h-3.5" />, count: allRead.length },
+    { key: "read" as const, label: "Lidas", icon: <CheckCheck className="w-3.5 h-3.5" />, count: 0 },
     { key: "mentions" as const, label: "Menções", icon: <AtSign className="w-3.5 h-3.5" />, count: mentions.length },
   ];
 
