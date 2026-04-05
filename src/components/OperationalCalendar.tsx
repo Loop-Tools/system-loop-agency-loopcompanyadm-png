@@ -5,11 +5,12 @@ import {
   isSameDay, addMonths, subMonths, isToday,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, FileText, ClipboardList, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, ClipboardList } from "lucide-react";
 import Link from "next/link";
 import { TaskDetailSlideOver } from "./operational/TaskDetailSlideOver";
 import type { Task, Person } from "./operational/types";
 import type { MentionUser } from "./CommentInput";
+import LoopSpinner from "@/components/LoopSpinner";
 
 const STATUS_DOT: Record<string, string> = {
   PENDING: "#f59e0b", APPROVED: "#10b981", SCHEDULED: "#3b82f6",
@@ -239,7 +240,7 @@ export default function OperationalCalendar({ clients, contents, tasks, internal
       {loadingDetail && (
         <div className="fixed inset-0 bg-black/20 z-40 flex items-center justify-center">
           <div className="bg-white rounded-xl p-4 shadow-lg flex items-center gap-3">
-            <Loader2 className="w-5 h-5 animate-spin text-[#e67efa]" />
+            <LoopSpinner className="w-5 h-5 text-[#e67efa]" />
             <span className="text-sm text-slate-600">Carregando...</span>
           </div>
         </div>

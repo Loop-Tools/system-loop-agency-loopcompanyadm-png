@@ -11,6 +11,7 @@ import {
   Target, TrendingUp, Handshake, Settings2, PenSquare, Calculator, ListChecks,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Props {
   user: { name?: string; email?: string; role: string; avatar?: string | null };
@@ -356,7 +357,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
               <div className="ml-4 border-l pl-3 space-y-0.5" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
                 {clientsLoading ? (
                   <div className="flex items-center gap-2 px-3 py-2">
-                    <Loader2 className="w-3 h-3 animate-spin" style={{ color: "rgba(255,255,255,0.3)" }} />
+                    <LoopSpinner className="w-3 h-3" style={{ color:"rgba(255,255,255,0.3)" }} />
                     <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.2)" }}>A carregar...</span>
                   </div>
                 ) : (

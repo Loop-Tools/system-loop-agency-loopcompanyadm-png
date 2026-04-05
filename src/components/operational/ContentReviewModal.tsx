@@ -1,9 +1,10 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Loader2, Check, RotateCcw, CalendarClock, Calendar } from "lucide-react";
+import { X, Check, RotateCcw, CalendarClock, Calendar } from "lucide-react";
 import MediaPreview from "@/components/MediaPreview";
 import type { MediaFile } from "@/components/MediaPreview";
 import { COLOR } from "./constants";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface FullContent {
   id: string;
@@ -175,7 +176,7 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
         {/* Body */}
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-6 h-6 animate-spin" style={{ color: COLOR.blue }} />
+            <LoopSpinner className="w-6 h-6" style={{ color: COLOR.blue }} />
           </div>
         ) : content ? (
           <div className="flex flex-col md:flex-row">
@@ -271,7 +272,7 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
                     style={{ background: "#10b981" }}
                   >
                     {submitting
-                      ? <Loader2 className="w-4 h-4 animate-spin" />
+                      ? <LoopSpinner className="w-4 h-4" />
                       : <Check className="w-4 h-4" />}
                     Aprovar para o cliente
                   </button>
@@ -306,7 +307,7 @@ export function ContentReviewModal({ contentId, onClose, onStatusChange }: Conte
                     className="w-full px-4 py-2.5 rounded-xl text-white font-medium text-sm disabled:opacity-50"
                     style={{ background: COLOR.danger }}
                   >
-                    {submitting ? <Loader2 className="w-4 h-4 animate-spin inline" /> : "Enviar devolução"}
+                    {submitting ? <LoopSpinner className="w-4 h-4 inline" /> :"Enviar devolução"}
                   </button>
                   <button
                     onClick={() => { setRejecting(false); setFeedback(""); }}

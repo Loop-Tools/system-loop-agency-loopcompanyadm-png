@@ -2,8 +2,9 @@
 import { useState, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Camera, Save, Lock, User, Mail, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { Camera, Save, Lock, User, Mail, CheckCircle2, AlertCircle, Eye, EyeOff } from "lucide-react";
 import ImageCropModal from "./ImageCropModal";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface UserProfile {
   id: string;
@@ -139,7 +140,7 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
             <button onClick={() => fileRef.current?.click()} disabled={uploading}
               className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center shadow-md hover:opacity-80 transition-opacity"
               style={{ background: "#e67efa", color: "#1a0d2c" }} title="Alterar foto">
-              {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+              {uploading ? <LoopSpinner className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5" />}
             </button>
             <input ref={fileRef} type="file" accept="image/*" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileSelect(f); e.target.value = ""; }} />
@@ -184,7 +185,7 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
           <button onClick={handleSaveInfo} disabled={saving}
             className="flex items-center gap-2 font-bold text-sm px-5 py-2.5 rounded-lg disabled:opacity-50 transition-opacity hover:opacity-90"
             style={{ background: "#e67efa", color: "#1a0d2c" }}>
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {saving ? <LoopSpinner className="w-4 h-4" /> : <Save className="w-4 h-4" />}
             {saving ? "Salvando..." : "Salvar alterações"}
           </button>
         </div>
@@ -225,7 +226,7 @@ export default function ProfileClient({ profile }: { profile: UserProfile }) {
           <button onClick={handleSavePassword} disabled={savingPwd}
             className="flex items-center gap-2 font-bold text-sm px-5 py-2.5 rounded-lg disabled:opacity-50 transition-opacity hover:opacity-90"
             style={{ background: "#1a0d2c", color: "#e67efa" }}>
-            {savingPwd ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+            {savingPwd ? <LoopSpinner className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
             {savingPwd ? "Alterando..." : "Alterar senha"}
           </button>
         </div>

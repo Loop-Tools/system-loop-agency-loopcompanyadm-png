@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { toDriveEmbedUrl, isDriveUrl } from "@/lib/drive";
-import { ExternalLink, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface MediaFile {
   url: string;
@@ -30,7 +31,7 @@ function SinglePreview({ url, label }: { url: string; label?: string }) {
         >
           {!loaded && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin text-[#e67efa]" />
+              <LoopSpinner className="w-6 h-6 text-[#e67efa]" />
             </div>
           )}
           <iframe

@@ -3,10 +3,11 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { UserPlus, Users, FileText, Edit2, X, Save, Loader2, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight } from "lucide-react";
+import { UserPlus, Users, FileText, Edit2, X, Save, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight } from "lucide-react";
 import PhoneInput from "@/components/ui/PhoneInput";
 import ConfirmModal from "@/components/ConfirmModal";
 import Link from "next/link";
+import LoopSpinner from "@/components/LoopSpinner";
 
 const FOLDER_COLORS = ["#579BFC","#A25DDC","#FDAB3D","#E2445C","#00C875","#0086C0","#FF158A","#037F4C"];
 
@@ -468,7 +469,7 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                 <button onClick={handleSaveEdit} disabled={editLoading}
                   className="flex-1 flex items-center justify-center gap-2 font-bold py-2.5 rounded-lg disabled:opacity-50 transition-opacity hover:opacity-90"
                   style={{ background: "#e67efa", color: "#1a0d2c" }}>
-                  {editLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  {editLoading ? <LoopSpinner className="w-4 h-4" /> : <Save className="w-4 h-4" />}
                   {editLoading ? "Salvando..." : "Salvar"}
                 </button>
                 <button onClick={() => setEditClient(null)}

@@ -5,11 +5,12 @@ import {
   DragStartEvent, DragEndEvent,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
-import { Plus, Loader2, Settings2 } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 import { BoardSection } from "./BoardSection";
 import { BoardFooter } from "./BoardFooter";
 import { GROUP_COLORS, COLOR, DEFAULT_GROUP_NAMES, COLUMN_DEFS } from "../constants";
 import type { Task, TaskGroup, Person } from "../types";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface BoardViewProps {
   tasks: Task[];
@@ -242,7 +243,7 @@ export function BoardView({
               <button onClick={handleAddDefaultGroups} disabled={savingGroup}
                 className="px-4 py-2 rounded text-white font-medium disabled:opacity-50"
                 style={{ background: COLOR.blue, fontSize: 14 }}>
-                {savingGroup ? <Loader2 className="w-4 h-4 animate-spin inline" /> : "Criar grupos padrão"}
+                {savingGroup ? <LoopSpinner className="w-4 h-4 inline" /> :"Criar grupos padrão"}
               </button>
             </div>
           ) : (
@@ -284,7 +285,7 @@ export function BoardView({
                 <button onClick={handleAddGroup} disabled={savingGroup || !newGroupName.trim()}
                   className="px-4 py-2 rounded text-white font-medium disabled:opacity-40"
                   style={{ background: COLOR.blue, fontSize: 14 }}>
-                  {savingGroup ? <Loader2 className="w-4 h-4 animate-spin inline" /> : "Criar"}
+                  {savingGroup ? <LoopSpinner className="w-4 h-4 inline" /> :"Criar"}
                 </button>
                 <button onClick={() => { setAddingGroup(false); setNewGroupName(""); }}
                   className="px-3 py-2 rounded border text-sm"

@@ -1,9 +1,10 @@
 "use client";
 import { useState, useRef } from "react";
-import { X, Plus, Trash2, Upload, Link2, Loader2 } from "lucide-react";
+import { X, Plus, Trash2, Upload, Link2 } from "lucide-react";
 import { detectMediaSource } from "@/lib/media";
 import { COLOR } from "./constants";
 import type { Task } from "./types";
+import LoopSpinner from "@/components/LoopSpinner";
 
 const ALL_NETWORKS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "Twitter/X"];
 
@@ -284,7 +285,7 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
                             className="w-full border-2 border-dashed rounded-lg py-4 text-sm flex items-center justify-center gap-2 transition-colors"
                             style={{ borderColor: COLOR.border, color: COLOR.secondaryText }}>
                             {entry.uploading
-                              ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</>
+                              ? <><LoopSpinner className="w-4 h-4" /> Enviando...</>
                               : <><Upload className="w-4 h-4" /> Clique para selecionar</>
                             }
                           </button>
@@ -338,7 +339,7 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
               <button type="submit" disabled={loading || form.networks.length === 0}
                 className="flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold disabled:opacity-50"
                 style={{ background: "#e67efa", color: "#1a0d2c" }}>
-                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading && <LoopSpinner className="w-4 h-4" />}
                 {loading ? "Criando..." : "Criar e vincular"}
               </button>
             </div>

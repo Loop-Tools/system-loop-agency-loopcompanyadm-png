@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Loader2, Trash2, Plus, Paperclip, Link2, ExternalLink, Calendar as CalendarIcon, ChevronDown, ChevronRight } from "lucide-react";
+import { X, Trash2, Plus, Paperclip, Link2, ExternalLink, Calendar as CalendarIcon, ChevronDown, ChevronRight } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusPill } from "./ui/StatusPill";
@@ -15,6 +15,7 @@ import type { Task, Person, SubItem, TaskComment, ActivityLogEntry } from "./typ
 import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
+import LoopSpinner from "@/components/LoopSpinner";
 
 type Tab = "details" | "subitems" | "comments" | "activity";
 
@@ -689,7 +690,7 @@ export function TaskDetailSlideOver({ task, internalUsers, clientName, onClose, 
               className="px-4 py-2 rounded text-white text-sm font-medium disabled:opacity-60"
               style={{ background: COLOR.blue }}
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin inline" /> : "Salvar"}
+              {saving ? <LoopSpinner className="w-4 h-4 inline" /> :"Salvar"}
             </button>
           </div>
         </div>

@@ -2,8 +2,9 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { detectMediaSource } from "@/lib/media";
-import { Loader2, Plus, Trash2, Upload, Link2, X } from "lucide-react";
+import { Plus, Trash2, Upload, Link2, X } from "lucide-react";
 import { showToast } from "@/lib/toast";
+import LoopSpinner from "@/components/LoopSpinner";
 
 const ALL_NETWORKS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "Twitter/X"];
 
@@ -195,7 +196,7 @@ export default function ContentForm({ clients, onSuccess }: Props) {
                   ) : (
                     <button type="button" onClick={() => fileRefs.current[i]?.click()} disabled={entry.uploading}
                       className="w-full border-2 border-dashed border-slate-200 rounded-lg py-4 text-sm text-slate-500 hover:border-[#e67efa] hover:text-[#e67efa] transition-colors flex items-center justify-center gap-2">
-                      {entry.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</> : <><Upload className="w-4 h-4" /> Clique para selecionar <span className="text-xs font-normal text-slate-400 ml-1">máx. 200MB</span></>}
+                      {entry.uploading ? <><LoopSpinner className="w-4 h-4" /> Enviando...</> : <><Upload className="w-4 h-4" /> Clique para selecionar <span className="text-xs font-normal text-slate-400 ml-1">máx. 200MB</span></>}
                     </button>
                   )}
                 </div>
@@ -232,7 +233,7 @@ export default function ContentForm({ clients, onSuccess }: Props) {
       <button type="submit" disabled={loading || form.networks.length === 0}
         className="flex items-center gap-2 font-bold px-6 py-2.5 rounded-lg transition-opacity disabled:opacity-50"
         style={{ background: "#e67efa", color: "#1a0d2c" }}>
-        {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+        {loading && <LoopSpinner className="w-4 h-4" />}
         {loading ? "Criando..." : "Criar Conteúdo"}
       </button>
     </form>

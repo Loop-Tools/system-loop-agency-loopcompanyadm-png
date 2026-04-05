@@ -7,6 +7,7 @@ import {
   Bell, CheckCheck, XCircle, RefreshCw, Clock, AtSign, ChevronDown,
   MessageCircle, Send, Loader2, ExternalLink, X,
 } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Notification {
   id: string; type: string; title: string; message: string;
@@ -378,7 +379,7 @@ function ReplyBox({
       <div className="px-4 pt-3 max-h-[200px] overflow-y-auto">
         {loadingComments ? (
           <div className="flex items-center gap-2 py-2">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
+            <LoopSpinner className="w-3.5 h-3.5 text-slate-400" />
             <span className="text-xs text-slate-400">Carregando comentários...</span>
           </div>
         ) : recentComments.length > 0 ? (
@@ -449,7 +450,7 @@ function ReplyBox({
             className="p-2 rounded-lg text-white disabled:opacity-40 transition-opacity flex-shrink-0"
             style={{ background: "#1a0d2c" }}
           >
-            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            {sending ? <LoopSpinner className="w-4 h-4" /> : <Send className="w-4 h-4" />}
           </button>
 
           <button

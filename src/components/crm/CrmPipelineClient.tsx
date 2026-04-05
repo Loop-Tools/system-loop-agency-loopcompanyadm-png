@@ -16,6 +16,7 @@ import {
 } from "@dnd-kit/core";
 import { useSortable, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import LoopSpinner from "@/components/LoopSpinner";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -457,7 +458,7 @@ export default function CrmPipelineClient() {
 
   if (loading) return (
     <div className="flex items-center justify-center py-20">
-      <Loader2 className="w-6 h-6 animate-spin text-[#e67efa]" />
+      <LoopSpinner className="w-6 h-6 text-[#e67efa]" />
     </div>
   );
 
@@ -680,7 +681,7 @@ export default function CrmPipelineClient() {
                   <button type="submit" disabled={formLoading}
                     className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50"
                     style={{ background: "#e67efa", color: "#1a0d2c" }}>
-                    {formLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {formLoading && <LoopSpinner className="w-4 h-4" />}
                     Criar
                   </button>
                 </div>
@@ -833,7 +834,7 @@ export default function CrmPipelineClient() {
 
             {detailLoading ? (
               <div className="flex items-center justify-center py-20">
-                <Loader2 className="w-6 h-6 animate-spin text-[#e67efa]" />
+                <LoopSpinner className="w-6 h-6 text-[#e67efa]" />
               </div>
             ) : detailData && (
               <div className="p-6 space-y-6">
@@ -878,7 +879,7 @@ export default function CrmPipelineClient() {
                     <p className="text-xs text-green-600 mb-3">Converte este contacto em cliente no sistema.</p>
                     <button onClick={handleConvert} disabled={convertLoading}
                       className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-green-600 text-white hover:bg-green-700 disabled:opacity-50">
-                      {convertLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <User className="w-4 h-4" />}
+                      {convertLoading ? <LoopSpinner className="w-4 h-4" /> : <User className="w-4 h-4" />}
                       Converter em Cliente
                     </button>
                   </div>

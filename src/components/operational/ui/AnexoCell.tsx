@@ -1,7 +1,8 @@
 "use client";
 import { useState, useRef } from "react";
-import { Paperclip, X, Loader2, FileText, FileSpreadsheet, Presentation, File, ImageIcon } from "lucide-react";
+import { Paperclip, X, FileText, FileSpreadsheet, Presentation, File, ImageIcon } from "lucide-react";
 import { COLOR } from "../constants";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface AnexoCellProps {
   value?: string | null;
@@ -85,7 +86,7 @@ export function AnexoCell({ value, onChange }: AnexoCellProps) {
   return (
     <div className="flex items-center justify-center w-full h-full">
       {uploading ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: COLOR.secondaryText }} />
+        <LoopSpinner className="w-3.5 h-3.5" style={{ color: COLOR.secondaryText }} />
       ) : (
         <label className="flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer hover:bg-slate-50 transition-colors"
           style={{ color: COLOR.placeholder, fontSize: 12 }}

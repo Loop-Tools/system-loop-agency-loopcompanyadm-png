@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState, useEffect, useCallback } from "react";
-import { Paperclip, Link2, ImagePlus, X, Send, Loader2, Video, AtSign } from "lucide-react";
+import { Paperclip, Link2, ImagePlus, X, Send, Video, AtSign } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 export interface Attachment { url: string; type: "image" | "video" | "link"; }
 export interface MentionUser { id: string; name: string; email: string; }
@@ -204,7 +205,7 @@ export default function CommentInput({ onSend, placeholder = "Adicionar comentá
               disabled={uploading || !!attachment}
               className="p-2 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors disabled:opacity-40"
               title="Anexar">
-              {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
+              {uploading ? <LoopSpinner className="w-4 h-4" /> : <Paperclip className="w-4 h-4" />}
             </button>
             {attachMenu && (
               <div className="absolute bottom-full right-0 mb-1 bg-white rounded-xl shadow-lg border border-slate-100 py-1 w-44 z-50">
@@ -225,7 +226,7 @@ export default function CommentInput({ onSend, placeholder = "Adicionar comentá
             disabled={sending || uploading || (!text.trim() && !attachment)}
             className="p-2 rounded-lg text-white disabled:opacity-40 transition-opacity"
             style={{ background: "#1a0d2c" }}>
-            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            {sending ? <LoopSpinner className="w-4 h-4" /> : <Send className="w-4 h-4" />}
           </button>
         </div>
       </div>

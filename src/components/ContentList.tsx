@@ -13,6 +13,7 @@ import {
   MessageSquare, Calendar, Search, FileText, Image, Video, List,
   ChevronLeft, ChevronRight, MoreHorizontal, CalendarClock, Trash2, X, Loader2,
 } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Content {
   id: string; title: string; date: string; scheduledAt: string | null; type: string | null; networks: string;
@@ -723,7 +724,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
                 className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-50"
                 style={{ background: "#e67efa", color: "#1a0d2c" }}
               >
-                {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CalendarClock className="w-4 h-4" />}
+                {actionLoading ? <LoopSpinner className="w-4 h-4" /> : <CalendarClock className="w-4 h-4" />}
                 Salvar
               </button>
             </div>
@@ -757,7 +758,7 @@ export default function ContentList({ contents, isAdmin, isCollaborator, clients
                 disabled={actionLoading}
                 className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-50 bg-red-500 text-white"
               >
-                {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                {actionLoading ? <LoopSpinner className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
                 Excluir
               </button>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
-import { CheckCircle2, Link2Off, Loader2, ExternalLink } from "lucide-react";
+import { CheckCircle2, Link2Off, ExternalLink } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface BufferProfile {
   id: string;
@@ -96,7 +97,7 @@ export default function IntegrationsClient() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-sky-500" />
+        <LoopSpinner className="w-6 h-6 text-sky-500" />
       </div>
     );
   }

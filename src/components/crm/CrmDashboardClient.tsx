@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Loader2, Users, TrendingUp, DollarSign, Target, ThumbsUp, ThumbsDown, BarChart3, Wallet } from "lucide-react";
+import { Users, TrendingUp, DollarSign, Target, ThumbsUp, ThumbsDown, BarChart3, Wallet } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Metrics {
   totalContacts: number;
@@ -40,7 +41,7 @@ export default function CrmDashboardClient() {
 
   if (loading) return (
     <div className="flex items-center justify-center py-20">
-      <Loader2 className="w-6 h-6 animate-spin text-[#e67efa]" />
+      <LoopSpinner className="w-6 h-6 text-[#e67efa]" />
     </div>
   );
 

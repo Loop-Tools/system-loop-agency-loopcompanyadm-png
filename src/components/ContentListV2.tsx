@@ -13,6 +13,7 @@ import {
   ChevronLeft, ChevronRight, MoreHorizontal, CalendarClock, Trash2, X, Loader2,
   LayoutGrid,
 } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Content {
   id: string; title: string; date: string; scheduledAt: string | null; type: string | null; networks: string;
@@ -735,7 +736,7 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
               <button onClick={submitReschedule} disabled={actionLoading || !rescheduleDate}
                 className="flex-1 px-4 py-2 rounded-xl text-sm font-semibold text-[#1a0d2c] transition-opacity hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2"
                 style={{ background: "#e67efa" }}>
-                {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {actionLoading && <LoopSpinner className="w-4 h-4" />}
                 Salvar
               </button>
             </div>
@@ -764,7 +765,7 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
               </button>
               <button onClick={submitBulkDelete} disabled={actionLoading}
                 className="flex-1 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-                {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {actionLoading && <LoopSpinner className="w-4 h-4" />}
                 Excluir {selectedIds.size}
               </button>
             </div>
@@ -793,7 +794,7 @@ export default function ContentListV2({ contents, isAdmin, isCollaborator, clien
               </button>
               <button onClick={submitDelete} disabled={actionLoading}
                 className="flex-1 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-                {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {actionLoading && <LoopSpinner className="w-4 h-4" />}
                 Excluir
               </button>
             </div>

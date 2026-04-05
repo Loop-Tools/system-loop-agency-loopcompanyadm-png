@@ -2,7 +2,7 @@
 import { useRef, useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Figtree } from "next/font/google";
-import { Loader2, X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown } from "lucide-react";
+import { X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown } from "lucide-react";
 import { PersonCell } from "./operational/ui/PersonCell";
 import { BoardToolbar } from "./operational/ui/BoardToolbar";
 import { BoardView } from "./operational/board/BoardView";
@@ -17,6 +17,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
 import type { Task, TaskGroup, Person, BoardView as BoardViewType, BoardFilters } from "./operational/types";
 import type { MentionUser } from "./CommentInput";
+import LoopSpinner from "@/components/LoopSpinner";
 
 function BulkStatusDropdown({ onSelect }: { onSelect: (s: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -374,7 +375,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
           justifyContent: "center",
         }}
       >
-        <Loader2 className="w-6 h-6 animate-spin" style={{ color: COLOR.blue }} />
+        <LoopSpinner className="w-6 h-6" style={{ color: COLOR.blue }} />
       </div>
     );
   }
@@ -447,7 +448,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
 
           {/* Loading spinner */}
           {(bulkAssigning || bulkLoading) && (
-            <Loader2 className="w-4 h-4 animate-spin text-white/60 flex-shrink-0 ml-1" />
+            <LoopSpinner className="w-4 h-4 text-white/60 flex-shrink-0 ml-1" />
           )}
 
           {/* Limpar seleção */}

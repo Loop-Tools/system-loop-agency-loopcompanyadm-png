@@ -17,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { COLOR } from "../constants";
+import LoopSpinner from "@/components/LoopSpinner";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -124,7 +125,7 @@ function ToolCardView({
         {/* Status indicator */}
         <div className="flex-shrink-0">
           {card.status === "pending" ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
+            <LoopSpinner className="w-3.5 h-3.5 text-slate-400" />
           ) : card.status === "done" ? (
             <Check className="w-3.5 h-3.5 text-green-600" />
           ) : (
@@ -226,7 +227,7 @@ function MessageBubble({
         {/* Streaming indicator when there's no text yet */}
         {message.isStreaming && !message.text && message.toolCards.length === 0 && (
           <div className="flex items-center gap-1.5 px-3 py-2">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+            <LoopSpinner className="w-3.5 h-3.5 text-purple-400" />
             <span className="text-xs text-slate-400">A pensar…</span>
           </div>
         )}
@@ -579,7 +580,7 @@ export function AgentPanel({ clientId, onClose, onTasksChanged }: AgentPanelProp
               }}
             >
               {isLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin text-white" />
+                <LoopSpinner className="w-4 h-4 text-white" />
               ) : (
                 <Send className="w-4 h-4" style={{ color: input.trim() ? "#1a0d2c" : "#9CA3AF" }} />
               )}

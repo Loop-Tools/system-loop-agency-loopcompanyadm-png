@@ -1,8 +1,9 @@
 "use client";
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { Eye, EyeOff, CheckCircle2, AlertCircle } from "lucide-react";
 import Link from "next/link";
+import LoopSpinner from "@/components/LoopSpinner";
 
 function LoopLogoLarge() {
   return (
@@ -116,7 +117,7 @@ function ResetForm() {
       <button type="submit" disabled={loading}
         className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-lg text-sm disabled:opacity-50 transition-opacity"
         style={{ background: "#e67efa", color: "#1a0d2c" }}>
-        {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</> : "Salvar nova senha"}
+        {loading ? <><LoopSpinner className="w-4 h-4" /> Salvando...</> :"Salvar nova senha"}
       </button>
 
       <div className="text-center">

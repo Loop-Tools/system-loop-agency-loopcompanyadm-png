@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, UserCheck, Loader2, X, AlertTriangle, Pencil } from "lucide-react";
+import { Plus, Trash2, UserCheck, X, AlertTriangle, Pencil } from "lucide-react";
 import PhoneInput from "@/components/ui/PhoneInput";
 import { showToast } from "@/lib/toast";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Client { id: string; name: string; }
 interface Collaborator {
@@ -191,7 +192,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
             <div className="md:col-span-2">
               <button type="submit" disabled={loading}
                 className="flex items-center gap-2 bg-[#1a0d2c] hover:opacity-90 text-white font-semibold px-5 py-2 rounded-lg text-sm transition-opacity disabled:opacity-50">
-                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading && <LoopSpinner className="w-4 h-4" />}
                 Criar Membro
               </button>
             </div>
@@ -338,7 +339,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
                 </button>
                 <button type="submit" disabled={editLoading}
                   className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 bg-[#1a0d2c] text-white hover:opacity-90 transition-opacity disabled:opacity-50">
-                  {editLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                  {editLoading ? <LoopSpinner className="w-4 h-4" /> : null}
                   Salvar
                 </button>
               </div>
@@ -378,7 +379,7 @@ export default function CollaboratorsClient({ collaborators: initial, clients }:
                 disabled={deleting}
                 className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-50"
               >
-                {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                {deleting ? <LoopSpinner className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
                 Eliminar
               </button>
             </div>

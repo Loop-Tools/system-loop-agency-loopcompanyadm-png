@@ -1,9 +1,10 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Plus, Zap, Trash2, ToggleLeft, ToggleRight, ChevronRight, Loader2, X } from "lucide-react";
+import { Plus, Zap, Trash2, ToggleLeft, ToggleRight, ChevronRight, X } from "lucide-react";
 import { STATUS_CONFIG, COLOR } from "./constants";
 import type { Person, TaskGroup } from "./types";
 import ConfirmModal from "@/components/ConfirmModal";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Automation {
   id: string;
@@ -248,7 +249,7 @@ export function AutomationView({ clientId, groups, internalUsers }: Props) {
               className="px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40 flex items-center gap-2"
               style={{ background: COLOR.blue }}
             >
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              {saving && <LoopSpinner className="w-4 h-4" />}
               {editId ? "Salvar" : "Criar automação"}
             </button>
             <button
@@ -265,7 +266,7 @@ export function AutomationView({ clientId, groups, internalUsers }: Props) {
       {/* List */}
       {loading ? (
         <div className="flex justify-center py-12">
-          <Loader2 className="w-5 h-5 animate-spin" style={{ color: COLOR.blue }} />
+          <LoopSpinner className="w-5 h-5" style={{ color: COLOR.blue }} />
         </div>
       ) : automations.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-xl border" style={{ borderColor: COLOR.border }}>

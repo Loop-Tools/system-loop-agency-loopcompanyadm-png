@@ -16,6 +16,7 @@ import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/comp
 import ContentStepper from "@/components/ContentStepper";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
 interface Content {
@@ -624,7 +625,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
               }} disabled={loading}
                 className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-sm disabled:opacity-50 transition-colors"
                 style={{ background: "#1a0d2c", color: "#e67efa" }}>
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                {loading ? <LoopSpinner className="w-4 h-4" /> : <RefreshCw className="w-4 h-4" />}
                 Enviar para Aprovação
               </button>
             </div>
@@ -798,7 +799,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                   className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
                   style={{ background: "linear-gradient(135deg, #1a0d2c 0%, #2d1650 100%)", color: "#e67efa", boxShadow: "0 4px 14px rgba(26,13,44,0.25)" }}>
                   {markingRevised
-                    ? <><RefreshCw className="w-4 h-4 animate-spin" /> Notificando...</>
+                    ? <><LoopSpinner className="w-4 h-4" /> Notificando...</>
                     : <><RefreshCw className="w-4 h-4" /> Notificar cliente</>}
                 </button>
               </div>
@@ -820,7 +821,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                   className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
                   style={{ background: "linear-gradient(135deg, #1a0d2c 0%, #2d1650 100%)", color: "#e67efa", boxShadow: "0 4px 14px rgba(26,13,44,0.25)" }}>
                   {markingRevised
-                    ? <><RefreshCw className="w-4 h-4 animate-spin" /> Notificando...</>
+                    ? <><LoopSpinner className="w-4 h-4" /> Notificando...</>
                     : <><RefreshCw className="w-4 h-4" /> Notificar cliente</>}
                 </button>
               </div>
@@ -948,7 +949,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                       ) : (
                         <button type="button" onClick={() => fileRefs.current[i]?.click()} disabled={entry.uploading}
                           className="w-full border-2 border-dashed border-slate-200 rounded-lg py-4 text-sm text-slate-500 hover:border-[#e67efa] hover:text-[#e67efa] transition-colors flex items-center justify-center gap-2">
-                          {entry.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</> : <><Upload className="w-4 h-4" /> Clique para selecionar</>}
+                          {entry.uploading ? <><LoopSpinner className="w-4 h-4" /> Enviando...</> : <><Upload className="w-4 h-4" /> Clique para selecionar</>}
                         </button>
                       )}
                     </div>
@@ -967,7 +968,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
               <button onClick={handleSaveMedia} disabled={savingMedia}
                 className="flex-1 flex items-center justify-center gap-2 font-bold py-2.5 rounded-lg disabled:opacity-50"
                 style={{ background: "#e67efa", color: "#1a0d2c" }}>
-                {savingMedia ? <><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</> : <><Save className="w-4 h-4" /> Salvar mídia</>}
+                {savingMedia ? <><LoopSpinner className="w-4 h-4" /> Salvando...</> : <><Save className="w-4 h-4" /> Salvar mídia</>}
               </button>
               <button onClick={() => setEditMediaMode(false)} className="flex-1 py-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">
                 Cancelar

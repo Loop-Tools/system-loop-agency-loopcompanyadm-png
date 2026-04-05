@@ -12,6 +12,7 @@ import Link from "next/link";
 import { StatusPill } from "@/components/operational/ui/StatusPill";
 import { TaskDetailSlideOver } from "@/components/operational/TaskDetailSlideOver";
 import type { Task as OpTask, Person, TaskComment } from "@/components/operational/types";
+import LoopSpinner from "@/components/LoopSpinner";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Task {
@@ -445,7 +446,7 @@ export default function CollaboratorTaskView() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-[#e67efa]" />
+        <LoopSpinner className="w-6 h-6 text-[#e67efa]" />
       </div>
     );
   }
@@ -490,7 +491,7 @@ export default function CollaboratorTaskView() {
       {/* Loading detail overlay */}
       {loadingDetail && (
         <div className="fixed inset-0 z-[290] flex items-center justify-center bg-black/20">
-          <Loader2 className="w-8 h-8 animate-spin text-[#e67efa]" />
+          <LoopSpinner className="w-8 h-8 text-[#e67efa]" />
         </div>
       )}
 

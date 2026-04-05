@@ -1,5 +1,6 @@
 "use client";
-import { Loader2, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 interface Props {
   title: string;
@@ -50,7 +51,7 @@ export default function ConfirmModal({
                 : "bg-[#1a0d2c] hover:opacity-90 text-white"
             }`}
           >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+            {loading && <LoopSpinner className="w-4 h-4" />}
             {confirmLabel}
           </button>
         </div>

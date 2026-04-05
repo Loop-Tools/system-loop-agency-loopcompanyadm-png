@@ -1,7 +1,8 @@
 "use client";
 import { useState, useRef } from "react";
 import { detectMediaSource, toEmbedUrl, isImageUrl } from "@/lib/media";
-import { ExternalLink, Loader2, ChevronLeft, ChevronRight, Youtube, Film, RefreshCw } from "lucide-react";
+import { ExternalLink, ChevronLeft, ChevronRight, Youtube, Film, RefreshCw } from "lucide-react";
+import LoopSpinner from "@/components/LoopSpinner";
 
 export interface MediaFile {
   url: string;
@@ -44,7 +45,7 @@ function DriveEmbed({ url, embedUrl, label }: { url: string; embedUrl: string; l
         style={{ aspectRatio: "9/16", maxHeight: 580 }}>
         {!loaded && (
           <div className="absolute inset-0 flex items-center justify-center z-10">
-            <Loader2 className="w-6 h-6 animate-spin text-[#e67efa]" />
+            <LoopSpinner className="w-6 h-6 text-[#e67efa]" />
           </div>
         )}
         <iframe
@@ -116,7 +117,7 @@ function SingleMedia({ url, label }: { url: string; label?: string }) {
           style={{ aspectRatio: "16/9", maxHeight: 580 }}>
           {!loaded && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin text-[#e67efa]" />
+              <LoopSpinner className="w-6 h-6 text-[#e67efa]" />
             </div>
           )}
           <iframe
