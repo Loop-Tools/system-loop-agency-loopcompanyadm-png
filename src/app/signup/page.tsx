@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Mail, CheckCircle2 } from "lucide-react";
 import Logo from "@/components/Logo";
 
 export default function SignupPage() {
@@ -10,6 +10,7 @@ export default function SignupPage() {
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [created, setCreated] = useState(false);
   const router = useRouter();
 
   function setField(f: string, v: string) {
@@ -28,7 +29,7 @@ export default function SignupPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao criar conta.");
-      router.push("/login?registered=1");
+      setCreated(true);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -59,6 +60,27 @@ export default function SignupPage() {
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex justify-center mb-8"><Logo className="h-14 w-auto" /></div>
 
+          {created ? (
+            <div className="text-center py-4">
+              <Mail className="w-14 h-14 mx-auto mb-4" style={{ color: "#e67efa" }} />
+              <h2 className="text-xl font-bold mb-2" style={{ color: "#1a0d2c" }}>Verifique o seu email</h2>
+              <p className="text-sm text-slate-500 mb-2">
+                Enviámos um link de verificação para:
+              </p>
+              <p className="text-sm font-semibold mb-6" style={{ color: "#1a0d2c" }}>{form.email}</p>
+              <p className="text-sm text-slate-500 mb-6">
+                Clique no link no email para ativar a sua conta. O link é válido por 24 horas.
+              </p>
+              <Link
+                href="/login"
+                className="inline-block font-bold py-3 px-8 rounded-lg text-sm transition-opacity hover:opacity-90"
+                style={{ background: "#e67efa", color: "#1a0d2c" }}
+              >
+                Ir para Login
+              </Link>
+            </div>
+          ) : (
+          <>
           <h2 className="text-2xl font-bold mb-1" style={{ color: "#1a0d2c" }}>Criar conta</h2>
           <p className="text-sm mb-8" style={{ color: "#94a3b8" }}>14 dias grátis · Sem cartão de crédito</p>
 
@@ -126,6 +148,8 @@ export default function SignupPage() {
               Entrar
             </Link>
           </p>
+          </>
+          )}
         </div>
       </div>
     </div>

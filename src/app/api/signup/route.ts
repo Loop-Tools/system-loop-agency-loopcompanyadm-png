@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { rateLimit } from "@/lib/rateLimit";
 import { generateUniqueSlug } from "@/lib/slug";
+import { sendVerificationEmail } from "@/lib/email";
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for") ?? "unknown";
@@ -32,6 +34,11 @@ export async function POST(req: NextRequest) {
   const slug = await generateUniqueSlug(companyName);
   const hashed = await bcrypt.hash(password, 10);
 
+  // Generate verification token
+  const verifyToken = crypto.randomBytes(32).toString("hex");
+  const hashedVerifyToken = crypto.createHash("sha256").update(verifyToken).digest("hex");
+  const verifyExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
   // Create Tenant + Admin User atomically
   const result = await prisma.$transaction(async (tx) => {
     const tenant = await tx.tenant.create({
@@ -53,11 +60,23 @@ export async function POST(req: NextRequest) {
         password: hashed,
         role: "ADMIN",
         tenantId: tenant.id,
+        emailVerified: false,
+        verificationToken: hashedVerifyToken,
+        verificationTokenExpiry: verifyExpiry,
       },
     });
 
     return { tenant, user };
   });
+
+  // Send verification email (non-blocking)
+  const appUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
+  const verifyLink = `${appUrl}/verify-email?token=${verifyToken}`;
+  sendVerificationEmail({
+    name: name.trim(),
+    email: email.trim().toLowerCase(),
+    verifyLink,
+  }).catch(err => console.error("Failed to send verification email:", err));
 
   return NextResponse.json({
     ok: true,

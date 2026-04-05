@@ -54,6 +54,43 @@ function baseLayout(body: string) {
 </html>`;
 }
 
+// ─── Verificação de email ─────────────────────────────────────────────────────
+
+export async function sendVerificationEmail(params: {
+  name: string;
+  email: string;
+  verifyLink: string;
+}) {
+  if (!process.env.SMTP_HOST) return;
+
+  const html = baseLayout(`
+    <h2 style="margin:0 0 8px;color:#1a0d2c;font-size:20px;">Verifique o seu email</h2>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:15px;">
+      Olá, <strong>${params.name}</strong>! Obrigado por criar a sua conta no Loop.
+    </p>
+    <p style="margin:0 0 24px;color:#6b7280;font-size:15px;">
+      Clique no botão abaixo para confirmar o seu email e ativar a sua conta. Este link é válido por <strong>24 horas</strong>.
+    </p>
+
+    <div style="text-align:center;margin:28px 0;">
+      <a href="${params.verifyLink}" style="display:inline-block;background:#e67efa;color:#1a0d2c;font-weight:700;font-size:15px;padding:14px 32px;border-radius:8px;text-decoration:none;">
+        Verificar Email
+      </a>
+    </div>
+
+    <p style="margin:0;color:#94a3b8;font-size:12px;">
+      Se não criou esta conta, pode ignorar este email.
+    </p>
+  `);
+
+  await createTransporter().sendMail({
+    from: FROM,
+    to: params.email,
+    subject: "Loop — Verifique o seu email",
+    html,
+  });
+}
+
 // ─── 0. Email de boas-vindas com credenciais de acesso ────────────────────────
 
 export async function sendWelcomeEmail(params: {

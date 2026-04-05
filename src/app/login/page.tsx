@@ -2,7 +2,7 @@
 import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, X, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, X, CheckCircle2, Mail } from "lucide-react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
 
@@ -32,12 +32,35 @@ export default function LoginPage() {
   const [forgotDone, setForgotDone] = useState(false);
   const [forgotError, setForgotError] = useState("");
 
+  const [showVerification, setShowVerification] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendDone, setResendDone] = useState(false);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
     const result = await signIn("credentials", { email, password, redirect: false });
-    if (result?.error) { setError("Email ou senha incorretos"); setLoading(false); }
-    else router.push("/dashboard");
+    if (result?.error) {
+      if (result.error.includes("EMAIL_NOT_VERIFIED")) {
+        setShowVerification(true);
+      } else {
+        setError("Email ou senha incorretos");
+      }
+      setLoading(false);
+    } else {
+      router.push("/dashboard");
+    }
+  }
+
+  async function handleResendVerification() {
+    setResendLoading(true);
+    await fetch("/api/auth/resend-verification", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    setResendLoading(false);
+    setResendDone(true);
   }
 
   async function handleForgot(e: React.FormEvent) {
@@ -83,6 +106,35 @@ export default function LoginPage() {
           <h2 className="text-2xl font-bold mb-1" style={{ color: "#1a0d2c" }}>Bem-vindo</h2>
           <p className="text-sm mb-8" style={{ color: "#94a3b8" }}>Faça login para acessar o painel</p>
 
+          {showVerification ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 text-center">
+              <Mail className="w-10 h-10 mx-auto mb-3 text-amber-500" />
+              <h3 className="font-bold text-[#1a0d2c] mb-1">Verifique o seu email</h3>
+              <p className="text-sm text-slate-600 mb-4">
+                Enviámos um link de verificação para <strong>{email}</strong>. Verifique a sua caixa de entrada para ativar a conta.
+              </p>
+              {resendDone ? (
+                <p className="text-sm text-green-600 font-medium flex items-center justify-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" /> Email reenviado!
+                </p>
+              ) : (
+                <button
+                  onClick={handleResendVerification}
+                  disabled={resendLoading}
+                  className="text-sm font-medium transition-opacity hover:opacity-70 disabled:opacity-50"
+                  style={{ color: "#e67efa" }}
+                >
+                  {resendLoading ? "Enviando..." : "Reenviar email de verificação"}
+                </button>
+              )}
+              <button
+                onClick={() => { setShowVerification(false); setResendDone(false); }}
+                className="block mx-auto mt-3 text-xs text-slate-400 hover:text-slate-600 transition-colors"
+              >
+                Voltar ao login
+              </button>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <Suspense>
               <RegistrationSuccess />
@@ -125,6 +177,7 @@ export default function LoginPage() {
               {loading ? "Entrando..." : "Entrar"}
             </button>
           </form>
+          )}
 
           <p className="mt-6 text-center text-sm" style={{ color: "#94a3b8" }}>
             Não tem conta?{" "}
