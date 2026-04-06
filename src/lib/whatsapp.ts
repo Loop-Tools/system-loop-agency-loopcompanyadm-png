@@ -29,7 +29,6 @@ function sanitizeParam(text: string): string {
 
 async function sendTemplate(to: string, templateName: string, params: string[]): Promise<boolean> {
   const config = getConfig();
-  console.log(`[WhatsApp:sendTemplate] configured=${config.configured} phoneNumberId=${config.phoneNumberId} to=${to} template=${templateName} paramsCount=${params.length}`);
   if (!config.configured) {
     console.warn(`[WhatsApp] Não configurado — PHONE_NUMBER_ID: ${!!config.phoneNumberId}, ACCESS_TOKEN: ${!!config.accessToken}`);
     return false;
