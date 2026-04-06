@@ -297,10 +297,11 @@ export async function notifyClientBatch(params: {
   // Single WhatsApp
   try {
     const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
+    console.log(`[notifyClientBatch] client=${params.client.id} phone=${user?.phone || "NONE"}`);
     if (user?.phone) {
       const first = params.contents[0];
       const pubDate = first.scheduledAt || first.date;
-      await whatsappClientBatch({
+      const result = await whatsappClientBatch({
         clientPhone: user.phone,
         clientName: params.client.name,
         count,
@@ -309,6 +310,9 @@ export async function notifyClientBatch(params: {
         scheduledDate: pubDate ? new Date(pubDate).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric" }) : null,
         scheduledTime: first.scheduledAt ? new Date(first.scheduledAt).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : null,
       });
+      console.log(`[notifyClientBatch] WhatsApp result=${result}`);
+    } else {
+      console.log(`[notifyClientBatch] No phone found, skipping WhatsApp`);
     }
   } catch (e) { console.error("batch WhatsApp error:", e); }
 }

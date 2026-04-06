@@ -107,7 +107,7 @@ export async function whatsappClientBatch(params: {
     : `${APP_URL}/dashboard/content`;
 
   // Use the approved template directly
-  await sendTemplate(params.clientPhone, "notificacao_conteudo", [
+  return sendTemplate(params.clientPhone, "notificacao_conteudo", [
     params.clientName,
     title,
     contentLink,
