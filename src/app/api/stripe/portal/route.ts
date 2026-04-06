@@ -1,6 +1,6 @@
 // Creates a Stripe Customer Portal session for managing subscriptions
 import { NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe";
+import { getStripe } from "@/lib/stripe";
 import { getTenantContext } from "@/lib/tenant";
 import { prisma } from "@/lib/db";
 
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
 
     const appUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
 
-    const session = await stripe.billingPortal.sessions.create({
+    const session = await getStripe().billingPortal.sessions.create({
       customer: tenant.stripeCustomerId,
       return_url: `${appUrl}/dashboard`,
     });

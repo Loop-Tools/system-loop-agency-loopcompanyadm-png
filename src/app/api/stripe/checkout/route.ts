@@ -1,6 +1,6 @@
 // Creates a Stripe Checkout Session with 14-day trial
 import { NextRequest, NextResponse } from "next/server";
-import { stripe, getPriceId, type PlanKey, type BillingInterval } from "@/lib/stripe";
+import { getStripe, getPriceId, type PlanKey, type BillingInterval } from "@/lib/stripe";
 import { getTenantContext } from "@/lib/tenant";
 import { prisma } from "@/lib/db";
 
@@ -25,6 +25,8 @@ export async function POST(req: NextRequest) {
     if (!tenant) {
       return NextResponse.json({ error: "Tenant não encontrado" }, { status: 404 });
     }
+
+    const stripe = getStripe();
 
     // Reuse or create Stripe customer
     let customerId = tenant.stripeCustomerId;
@@ -58,8 +60,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ url: session.url });
-  } catch (e) {
+  } catch (e: any) {
     console.error("Stripe checkout error:", e);
-    return NextResponse.json({ error: "Erro ao criar sessão de pagamento" }, { status: 500 });
+    return NextResponse.json({ error: e.message || "Erro ao criar sessão de pagamento" }, { status: 500 });
   }
 }

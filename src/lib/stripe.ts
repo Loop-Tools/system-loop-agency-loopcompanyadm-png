@@ -1,63 +1,49 @@
 import Stripe from "stripe";
 
-function getStripe() {
-  if (!process.env.STRIPE_SECRET_KEY) {
-    throw new Error("STRIPE_SECRET_KEY is not set");
+let _stripe: Stripe | null = null;
+
+export function getStripe(): Stripe {
+  if (!_stripe) {
+    if (!process.env.STRIPE_SECRET_KEY) {
+      throw new Error("STRIPE_SECRET_KEY is not set");
+    }
+    _stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+      apiVersion: "2026-03-25.dahlia",
+    });
   }
-  return new Stripe(process.env.STRIPE_SECRET_KEY, {
-    apiVersion: "2026-03-25.dahlia",
-  });
+  return _stripe;
 }
 
-// Lazy initialization — only throws when actually used
-export const stripe = new Proxy({} as Stripe, {
-  get(_, prop) {
-    return (getStripe() as any)[prop];
-  },
-});
+// Keep backward compat — but use getStripe() directly in new code
+export const stripe = { get instance() { return getStripe(); } };
 
-// Price IDs — create these in Stripe Dashboard and add to .env
-export const PLANS = {
-  STARTER: {
-    monthly: process.env.STRIPE_PRICE_STARTER_MONTHLY!,
-    annual: process.env.STRIPE_PRICE_STARTER_ANNUAL!,
-    name: "Starter",
-    maxClients: 3,
-    maxUsers: 50,
-    maxContents: 100,
-    maxStorageMb: 500,
-  },
-  AGENCIA: {
-    monthly: process.env.STRIPE_PRICE_AGENCIA_MONTHLY!,
-    annual: process.env.STRIPE_PRICE_AGENCIA_ANNUAL!,
-    name: "Agência",
-    maxClients: 10,
-    maxUsers: 100,
-    maxContents: 500,
-    maxStorageMb: 2000,
-  },
-  SCALE: {
-    monthly: process.env.STRIPE_PRICE_SCALE_MONTHLY!,
-    annual: process.env.STRIPE_PRICE_SCALE_ANNUAL!,
-    name: "Scale",
-    maxClients: 9999,
-    maxUsers: 9999,
-    maxContents: 9999,
-    maxStorageMb: 10000,
-  },
+export const PLAN_CONFIG = {
+  STARTER: { name: "Starter", maxClients: 3, maxUsers: 50, maxContents: 100, maxStorageMb: 500 },
+  AGENCIA: { name: "Agência", maxClients: 10, maxUsers: 100, maxContents: 500, maxStorageMb: 2000 },
+  SCALE: { name: "Scale", maxClients: 9999, maxUsers: 9999, maxContents: 9999, maxStorageMb: 10000 },
 } as const;
 
-export type PlanKey = keyof typeof PLANS;
+export type PlanKey = keyof typeof PLAN_CONFIG;
 export type BillingInterval = "monthly" | "annual";
 
 export function getPriceId(plan: PlanKey, interval: BillingInterval): string {
-  return PLANS[plan][interval];
+  const prices: Record<string, Record<string, string>> = {
+    STARTER: { monthly: process.env.STRIPE_PRICE_STARTER_MONTHLY!, annual: process.env.STRIPE_PRICE_STARTER_ANNUAL! },
+    AGENCIA: { monthly: process.env.STRIPE_PRICE_AGENCIA_MONTHLY!, annual: process.env.STRIPE_PRICE_AGENCIA_ANNUAL! },
+    SCALE: { monthly: process.env.STRIPE_PRICE_SCALE_MONTHLY!, annual: process.env.STRIPE_PRICE_SCALE_ANNUAL! },
+  };
+  return prices[plan]?.[interval] || "";
 }
 
 export function getPlanFromPriceId(priceId: string): { plan: PlanKey; interval: BillingInterval } | null {
-  for (const [key, config] of Object.entries(PLANS)) {
-    if (config.monthly === priceId) return { plan: key as PlanKey, interval: "monthly" };
-    if (config.annual === priceId) return { plan: key as PlanKey, interval: "annual" };
+  const prices = [
+    { plan: "STARTER" as PlanKey, monthly: process.env.STRIPE_PRICE_STARTER_MONTHLY, annual: process.env.STRIPE_PRICE_STARTER_ANNUAL },
+    { plan: "AGENCIA" as PlanKey, monthly: process.env.STRIPE_PRICE_AGENCIA_MONTHLY, annual: process.env.STRIPE_PRICE_AGENCIA_ANNUAL },
+    { plan: "SCALE" as PlanKey, monthly: process.env.STRIPE_PRICE_SCALE_MONTHLY, annual: process.env.STRIPE_PRICE_SCALE_ANNUAL },
+  ];
+  for (const p of prices) {
+    if (p.monthly === priceId) return { plan: p.plan, interval: "monthly" };
+    if (p.annual === priceId) return { plan: p.plan, interval: "annual" };
   }
   return null;
 }

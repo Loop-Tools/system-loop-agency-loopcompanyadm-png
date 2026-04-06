@@ -1,6 +1,6 @@
 // Stripe Webhook handler — processes subscription lifecycle events
 import { NextRequest, NextResponse } from "next/server";
-import { stripe, getPlanFromPriceId, PLANS } from "@/lib/stripe";
+import { getStripe, getPlanFromPriceId, PLAN_CONFIG } from "@/lib/stripe";
 import { prisma } from "@/lib/db";
 import Stripe from "stripe";
 
@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+    event = getStripe().webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET);
   } catch (e: any) {
     console.error("Webhook signature verification failed:", e.message);
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
         const planInfo = priceId ? getPlanFromPriceId(priceId) : null;
 
         if (subscription.status === "active" || subscription.status === "trialing") {
-          const planConfig = planInfo ? PLANS[planInfo.plan] : null;
+          const planConfig = planInfo ? PLAN_CONFIG[planInfo.plan] : null;
           const periodEnd = firstItem?.current_period_end;
           await prisma.tenant.update({
             where: { id: tenantId },
