@@ -292,7 +292,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
             <SectionLabel label="Gestão" sectionKey="management" icon={Settings2} />
             {(collapsed || isSectionOpen("management")) && (
               <>
-                <SubNavItem href="/dashboard/admin" label="Workflow" icon={Users} />
+                <SubNavItem href="/dashboard/admin" label="Clientes" icon={Users} />
                 <SubNavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
                 <SubNavItem href="/dashboard/admin/calculadora" label="Calculadora" icon={Calculator} />
               </>
