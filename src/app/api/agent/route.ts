@@ -12,6 +12,11 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: "object", properties: {}, required: [] },
   },
   {
+    name: "list_collaborators",
+    description: "Lista todos os colaboradores e membros internos da equipa disponíveis para atribuir tarefas",
+    input_schema: { type: "object", properties: {}, required: [] },
+  },
+  {
     name: "list_tasks",
     description: "Lista as tarefas existentes, opcionalmente filtradas por grupo",
     input_schema: {
@@ -25,12 +30,13 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "create_task",
     description:
-      "Cria uma nova tarefa num grupo. Para criar múltiplas tarefas, chame esta ferramenta várias vezes.",
+      "Cria uma nova tarefa num grupo. Para criar múltiplas tarefas, chame esta ferramenta várias vezes. Pode atribuir a um colaborador usando o collaboratorId.",
     input_schema: {
       type: "object",
       properties: {
         title: { type: "string", description: "Título da tarefa" },
         groupId: { type: "string", description: "ID do grupo onde criar a tarefa" },
+        collaboratorId: { type: "string", description: "ID do colaborador responsável (opcional). Use list_collaborators para obter os IDs." },
         status: {
           type: "string",
           enum: [
@@ -55,13 +61,14 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "update_task",
-    description: "Atualiza o título, status ou data de entrega de uma tarefa existente",
+    description: "Atualiza título, status, data de entrega ou colaborador de uma tarefa existente",
     input_schema: {
       type: "object",
       properties: {
         taskId: { type: "string", description: "ID da tarefa" },
         title: { type: "string", description: "Novo título (opcional)" },
         status: { type: "string", description: "Novo status (opcional)" },
+        collaboratorId: { type: "string", description: "ID do colaborador para atribuir (opcional)" },
         endDate: { type: "string", description: "Nova data de entrega YYYY-MM-DD (opcional)" },
       },
       required: ["taskId"],
@@ -98,6 +105,16 @@ async function executeTool(
       return groups.map((g: any) => `• ${g.name} (ID: ${g.id})`).join("\n");
     }
 
+    case "list_collaborators": {
+      const users = await db.user.findMany({
+        where: { role: { in: ["ADMIN", "DIRECTOR", "COLLABORATOR"] } },
+        select: { id: true, name: true, role: true },
+        orderBy: { name: "asc" },
+      });
+      if (users.length === 0) return "Nenhum colaborador encontrado.";
+      return users.map((u: any) => `• ${u.name} — ${u.role} (ID: ${u.id})`).join("\n");
+    }
+
     case "list_tasks": {
       const tasks = await db.task.findMany({
         where: {
@@ -125,26 +142,30 @@ async function executeTool(
           title: input.title as string,
           status: (input.status as string) || "PENDING",
           type: "OUTRO",
+          collaboratorId: (input.collaboratorId as string) || null,
           sortOrder: (last?.sortOrder ?? -1) + 1,
           endDate: input.endDate ? new Date(input.endDate as string) : null,
           tenantId,
         },
-        select: { id: true, title: true },
+        select: { id: true, title: true, collaborator: { select: { name: true } } },
       });
-      return `Criado: "${task.title}" (ID: ${task.id})`;
+      const assignedTo = task.collaborator?.name ? ` → atribuída a ${task.collaborator.name}` : "";
+      return `Criado: "${task.title}"${assignedTo} (ID: ${task.id})`;
     }
 
     case "update_task": {
       const data: Record<string, unknown> = {};
       if (input.title) data.title = input.title;
       if (input.status) data.status = input.status;
+      if (input.collaboratorId) data.collaboratorId = input.collaboratorId;
       if (input.endDate) data.endDate = new Date(input.endDate as string);
       const task = await db.task.update({
         where: { id: input.taskId as string, clientId },
         data,
-        select: { id: true, title: true, status: true },
+        select: { id: true, title: true, status: true, collaborator: { select: { name: true } } },
       });
-      return `Atualizado: "${task.title}" — ${task.status}`;
+      const assignedTo = task.collaborator?.name ? ` → ${task.collaborator.name}` : "";
+      return `Atualizado: "${task.title}" — ${task.status}${assignedTo}`;
     }
 
     case "delete_task": {
@@ -189,7 +210,8 @@ Regras:
 - Responda sempre em português, de forma concisa e direta
 - Para criar múltiplas tarefas, chame create_task uma vez por tarefa
 - Antes de criar tarefas num grupo, use list_groups para obter os IDs corretos se não souber
-- Seja proativo: se o utilizador pedir "cria 5 tarefas de vídeo", crie-as sem pedir confirmação
+- Se o utilizador pedir para atribuir a alguém, use list_collaborators para encontrar o ID e passe collaboratorId ao criar/atualizar
+- Seja proativo: se o utilizador pedir "cria 5 tarefas de vídeo para o João", liste os colaboradores, encontre o João, e crie as tarefas atribuídas a ele
 - Confirme o que foi feito no final de forma resumida
 
 O clientId atual é: ${clientId}`;
