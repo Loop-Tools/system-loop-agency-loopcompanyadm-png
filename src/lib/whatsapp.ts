@@ -124,7 +124,14 @@ export async function whatsappClientBatch(params: {
     ? `${appUrl}/dashboard/content/${params.firstContentId}`
     : `${appUrl}/dashboard/content`;
 
-  // Use the approved template directly
+  // Use group template for batch, single template for individual
+  if (params.count > 1) {
+    return sendTemplate(params.clientPhone, "notificacao_conteudo_grupo", [
+      params.clientName,
+      title,
+      contentLink,
+    ]);
+  }
   return sendTemplate(params.clientPhone, "notificacao_conteudo", [
     params.clientName,
     title,
