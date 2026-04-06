@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { UserPlus, Users, FileText, Edit2, X, Save, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight } from "lucide-react";
+import { UserPlus, Users, FileText, Edit2, X, Save, Trash2, Eye, EyeOff, FolderPlus, Folder, ChevronDown, ChevronRight, Send, KeyRound } from "lucide-react";
 import PhoneInput from "@/components/ui/PhoneInput";
 import ConfirmModal from "@/components/ConfirmModal";
 import Link from "next/link";
@@ -95,6 +95,11 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
 
+  // Resend credentials
+  const [resending, setResending] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState("");
+  const [resendResetPwd, setResendResetPwd] = useState(false);
+
   // Delete confirm
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -149,8 +154,34 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
     setEditPassword("");
     setEditError("");
     setShowEditPwd(false);
+    setResendSuccess("");
+    setResendResetPwd(false);
     const currentFolder = folders.find((f) => f.clients.some((c) => c.id === client.id));
     setEditClientFolderId(currentFolder?.id ?? null);
+  }
+
+  async function handleResendCredentials() {
+    if (!editClient) return;
+    setResending(true); setEditError(""); setResendSuccess("");
+    try {
+      const res = await fetch(`/api/admin/users/${editClient.id}/resend-credentials`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: editEmail, resetPassword: resendResetPwd }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      // Update local state if email changed
+      if (data.email !== editClient.email) {
+        setClients((prev) => prev.map((c) => c.id === editClient.id ? { ...c, email: data.email } : c));
+        setEditClient({ ...editClient, email: data.email });
+      }
+      setResendSuccess(
+        data.passwordReset
+          ? "Dados de acesso reenviados com nova senha!"
+          : "Dados de acesso reenviados para o email!"
+      );
+    } catch (e: any) { setEditError(e.message); }
+    finally { setResending(false); }
   }
 
   async function createFolder(e: React.FormEvent) {
@@ -463,6 +494,28 @@ export default function AdminClient({ clients: initialClients }: { clients: Clie
                     <option key={f.id} value={f.id}>{f.name}</option>
                   ))}
                 </select>
+              </div>
+
+              {/* Resend credentials */}
+              <div className="border border-slate-200 rounded-lg p-3.5 space-y-3">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-slate-500" />
+                  <span className="text-sm font-semibold text-[#1a0d2c]">Reenviar dados de acesso</span>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={resendResetPwd} onChange={(e) => setResendResetPwd(e.target.checked)}
+                    className="rounded border-slate-300 text-[#e67efa] focus:ring-[#e67efa]" />
+                  <span className="text-xs text-slate-600">Gerar nova senha automaticamente</span>
+                </label>
+                {resendSuccess && (
+                  <div className="bg-green-50 border border-green-200 text-green-700 px-3 py-2 rounded-lg text-xs">{resendSuccess}</div>
+                )}
+                <button onClick={handleResendCredentials} disabled={resending}
+                  className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold border border-slate-200 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+                  style={{ color: "#1a0d2c" }}>
+                  {resending ? <LoopSpinner className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+                  {resending ? "Enviando..." : "Enviar email com dados de acesso"}
+                </button>
               </div>
 
               <div className="flex gap-2 pt-2">
