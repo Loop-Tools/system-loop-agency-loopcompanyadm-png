@@ -207,9 +207,12 @@ export default function OperationalView({ client, internalUsers, allClients = []
     setGroups([]);
     loadData().finally(() => setLoading(false));
 
-    // Real-time polling every 15s
-    const interval = setInterval(loadData, 15000);
-    return () => clearInterval(interval);
+    // Poll every 5s, pause when tab hidden, instant refresh on focus
+    function poll() { if (!document.hidden) loadData(); }
+    function onFocus() { if (!document.hidden) loadData(); }
+    const interval = setInterval(poll, 5000);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onFocus); };
   }, [client.id]);
 
   useEffect(() => {

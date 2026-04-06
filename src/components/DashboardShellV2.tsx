@@ -231,17 +231,21 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
   const pathname = usePathname();
   const { theme, toggle: toggleTheme } = useTheme();
 
-  // Poll unread count every 10 seconds + refresh when navigating to notifications
+  // Poll unread count — pause when tab is hidden, fetch immediately on focus
   useEffect(() => {
+    let intervalId: ReturnType<typeof setInterval>;
     function fetchUnread() {
+      if (document.hidden) return;
       fetch("/api/notifications/unread-count").then(r => r.ok ? r.json() : null).then(d => {
         if (d && typeof d.count === "number") setUnreadCount(d.count);
         if (d && typeof d.mentionCount === "number") setMentionCount(d.mentionCount);
       }).catch(() => {});
     }
+    function onVisibility() { if (!document.hidden) fetchUnread(); }
     fetchUnread();
-    const i = setInterval(fetchUnread, 10000);
-    return () => clearInterval(i);
+    intervalId = setInterval(fetchUnread, 8000);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { clearInterval(intervalId); document.removeEventListener("visibilitychange", onVisibility); };
   }, [pathname]);
 
   useEffect(() => {

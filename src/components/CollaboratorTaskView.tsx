@@ -382,10 +382,13 @@ export default function CollaboratorTaskView() {
     }).catch(() => {});
   }, []);
 
-  // Real-time polling every 15s
+  // Poll every 5s, pause when tab hidden
   useEffect(() => {
-    const interval = setInterval(loadTasks, 15000);
-    return () => clearInterval(interval);
+    function poll() { if (!document.hidden) loadTasks(); }
+    function onFocus() { if (!document.hidden) loadTasks(); }
+    const interval = setInterval(poll, 5000);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onFocus); };
   }, []);
 
   async function openDetail(task: Task) {

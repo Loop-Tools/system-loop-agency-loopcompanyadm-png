@@ -59,6 +59,19 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     }).catch(() => {});
   }, []);
 
+  // Poll for new comments every 5s (real-time collaboration)
+  useEffect(() => {
+    function pollComments() {
+      if (document.hidden) return;
+      fetch(`/api/content/${content.id}/comment`).then(r => r.ok ? r.json() : null).then(data => {
+        if (Array.isArray(data) && data.length !== comments.length) setComments(data);
+      }).catch(() => {});
+    }
+    const interval = setInterval(pollComments, 5000);
+    document.addEventListener("visibilitychange", pollComments);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", pollComments); };
+  }, [content.id, comments.length]);
+
   // Delete
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -191,12 +204,31 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   }
 
   async function handleAddCommentWithAttachment(text: string, attachment: Attachment | null) {
-    const res = await fetch(`/api/content/${content.id}/comment`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, attachmentUrl: attachment?.url || null, attachmentType: attachment?.type || null }),
-    });
-    const addedComment = await res.json();
-    setComments((p) => [...p, addedComment]);
+    // Optimistic: show comment immediately
+    const optimisticId = `temp-${Date.now()}`;
+    const optimistic: Comment = {
+      id: optimisticId,
+      text,
+      createdAt: new Date().toISOString(),
+      user: { id: currentUser.id, name: currentUser.name },
+      attachmentUrl: attachment?.url || null,
+      attachmentType: attachment?.type || null,
+    };
+    setComments((p) => [...p, optimistic]);
+
+    try {
+      const res = await fetch(`/api/content/${content.id}/comment`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, attachmentUrl: attachment?.url || null, attachmentType: attachment?.type || null }),
+      });
+      const addedComment = await res.json();
+      // Replace optimistic with real
+      setComments((p) => p.map(c => c.id === optimisticId ? addedComment : c));
+    } catch {
+      // Remove optimistic on error
+      setComments((p) => p.filter(c => c.id !== optimisticId));
+      showToast("Erro ao enviar comentário.", "error");
+    }
   }
 
   async function handleMarkRevised() {

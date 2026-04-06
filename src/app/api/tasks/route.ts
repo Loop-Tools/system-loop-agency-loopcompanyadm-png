@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
-import { taskInclude } from "@/lib/taskInclude";
+import { taskInclude, taskIncludeLight } from "@/lib/taskInclude";
 import { isAdminLevel } from "@/lib/roles";
 
 export async function GET(req: NextRequest) {
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     if (isAdminLevel(role) && !mine) {
       tasks = await db.task.findMany({
         where: clientId ? { clientId } : undefined,
-        include: taskInclude,
+        include: taskIncludeLight,
         orderBy: [{ groupId: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
       });
     } else if (role === "COLLABORATOR" || (isAdminLevel(role) && mine)) {
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
           ],
           ...(clientId ? { clientId } : {}),
         },
-        include: taskInclude,
+        include: taskIncludeLight,
         orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
       });
     } else {

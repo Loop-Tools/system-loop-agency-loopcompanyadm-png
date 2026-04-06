@@ -208,6 +208,9 @@ model Content {
   updatedAt DateTime @updatedAt
 
   @@index([tenantId])
+  @@index([userId, status])
+  @@index([collaboratorId])
+  @@index([status])
 }
 
 model Comment {
@@ -225,6 +228,7 @@ model Comment {
   user    User    @relation(fields: [userId],    references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([contentId])
 }
 
 model Notification {
@@ -246,6 +250,8 @@ model Notification {
   task    Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
+  @@index([userId, read])
+  @@index([userId, createdAt])
 }
 
 model BufferIntegration {
@@ -305,6 +311,9 @@ model Task {
   assignees       TaskAssignee[]
 
   @@index([tenantId])
+  @@index([clientId, status])
+  @@index([collaboratorId])
+  @@index([groupId])
 }
 
 model TaskGroup {
@@ -339,6 +348,7 @@ model TaskComment {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([taskId])
 }
 
 model SubItem {
@@ -360,6 +370,7 @@ model SubItem {
   reviewer User?  @relation("SubItemReviewer", fields: [reviewerId], references: [id])
 
   @@index([tenantId])
+  @@index([taskId])
 }
 
 model TaskStatusConfig {
@@ -416,6 +427,7 @@ model TaskActivityLog {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([taskId])
 }
 
 // ─── CRM ──────────────────────────────────────────────────────────────────────
@@ -450,6 +462,8 @@ model CrmContact {
   updatedAt       DateTime  @updatedAt
 
   @@index([tenantId])
+  @@index([ownerId])
+  @@index([stage])
 }
 
 model CrmInteraction {
@@ -468,4 +482,5 @@ model CrmInteraction {
   createdAt DateTime @default(now())
 
   @@index([tenantId])
+  @@index([contactId])
 }
