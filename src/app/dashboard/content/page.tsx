@@ -12,7 +12,7 @@ export default async function ContentPage({ searchParams }: { searchParams: { pa
   if (!ctx) redirect("/login");
 
   const role = ctx.role;
-  if (role === "COLLABORATOR") redirect("/dashboard");
+  if (role === "COLLABORATOR" || role === "COMERCIAL") redirect("/dashboard");
   const isAdmin = role === "ADMIN" || role === "DIRECTOR";
   const isInternal = isAdmin;
 

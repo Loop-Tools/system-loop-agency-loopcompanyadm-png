@@ -274,7 +274,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         )}
 
         {/* ── Conteúdo ── */}
-        {!isCollaborator && (
+        {!isCollaborator && !isComercial && (
           <>
             <SectionLabel label="Conteúdo" sectionKey="content" icon={PenSquare} />
             {(collapsed || isSectionOpen("content")) && (
