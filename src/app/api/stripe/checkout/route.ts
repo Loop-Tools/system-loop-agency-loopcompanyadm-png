@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     const appUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
 
     const session = await stripePost("checkout/sessions", {
-      customer: customerId!,
+      customer: customerId as string,
       mode: "subscription",
       "payment_method_types[0]": "card",
       "line_items[0][price]": priceId,
@@ -74,6 +74,10 @@ export async function POST(req: NextRequest) {
       "metadata[plan]": plan,
       "metadata[interval]": interval,
     });
+
+    if (!session.url) {
+      return NextResponse.json({ error: "Stripe não retornou URL", debug: { id: session.id, url: session.url } }, { status: 500 });
+    }
 
     return NextResponse.json({ url: session.url });
   } catch (e: any) {
