@@ -1,11 +1,16 @@
-const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID;
-const ACCESS_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN;
-const API_URL = `https://graph.facebook.com/v22.0/${PHONE_NUMBER_ID}/messages`;
-const APP_URL = process.env.NEXTAUTH_URL || "http://localhost:3000";
 const LANG_CODE = "pt_BR";
 
-function isConfigured(): boolean {
-  return !!(PHONE_NUMBER_ID && ACCESS_TOKEN);
+function getConfig() {
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+  const appUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
+  return {
+    phoneNumberId,
+    accessToken,
+    apiUrl: `https://graph.facebook.com/v22.0/${phoneNumberId}/messages`,
+    appUrl,
+    configured: !!(phoneNumberId && accessToken),
+  };
 }
 
 function formatPhone(phone: string): string {
@@ -15,8 +20,9 @@ function formatPhone(phone: string): string {
 }
 
 async function sendTemplate(to: string, templateName: string, params: string[]): Promise<boolean> {
-  if (!isConfigured()) {
-    console.warn(`[WhatsApp] Não configurado — PHONE_NUMBER_ID: ${!!PHONE_NUMBER_ID}, ACCESS_TOKEN: ${!!ACCESS_TOKEN}`);
+  const config = getConfig();
+  if (!config.configured) {
+    console.warn(`[WhatsApp] Não configurado — PHONE_NUMBER_ID: ${!!config.phoneNumberId}, ACCESS_TOKEN: ${!!config.accessToken}`);
     return false;
   }
 
@@ -29,10 +35,10 @@ async function sendTemplate(to: string, templateName: string, params: string[]):
   console.log(`[WhatsApp] Enviando template "${templateName}" para ${phone}`);
 
   try {
-    const res = await fetch(API_URL, {
+    const res = await fetch(config.apiUrl, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${ACCESS_TOKEN}`,
+        "Authorization": `Bearer ${config.accessToken}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -77,7 +83,7 @@ export async function whatsappClientReview(params: {
   scheduledTime?: string | null;
 }) {
   if (!params.clientPhone) return;
-  const link = `${APP_URL}/dashboard/content/${params.contentId}`;
+  const link = `${getConfig().appUrl}/dashboard/content/${params.contentId}`;
   const date = params.scheduledDate || "a definir";
   const time = params.scheduledTime || "a definir";
   await sendTemplate(params.clientPhone, "notificacao_conteudo", [
@@ -102,9 +108,10 @@ export async function whatsappClientBatch(params: {
   const title = params.count === 1
     ? params.firstContentTitle
     : `${params.count} conteúdos para aprovar`;
+  const { appUrl } = getConfig();
   const contentLink = params.firstContentId
-    ? `${APP_URL}/dashboard/content/${params.firstContentId}`
-    : `${APP_URL}/dashboard/content`;
+    ? `${appUrl}/dashboard/content/${params.firstContentId}`
+    : `${appUrl}/dashboard/content`;
 
   // Use the approved template directly
   return sendTemplate(params.clientPhone, "notificacao_conteudo", [
@@ -124,7 +131,7 @@ export async function whatsappContentResubmitted(params: {
   clientName: string;
 }) {
   if (!params.clientPhone) return;
-  const link = `${APP_URL}/dashboard/content/${params.contentId}`;
+  const link = `${getConfig().appUrl}/dashboard/content/${params.contentId}`;
   await sendTemplate(params.clientPhone, "content_resubmitted", [
     params.clientName,
     params.contentTitle,
