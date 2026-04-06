@@ -372,9 +372,9 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
 
               {notifOpen && (
                 <div
-                  className="absolute right-0 top-full mt-2 rounded-xl border shadow-2xl overflow-hidden flex flex-col"
+                  className="fixed sm:absolute inset-x-2 sm:inset-x-auto sm:right-0 top-14 sm:top-full sm:mt-2 rounded-xl border shadow-2xl overflow-hidden flex flex-col"
                   style={{
-                    width: 440,
+                    maxWidth: 440,
                     maxHeight: "80vh",
                     background: theme === "dark" ? "#1a1425" : "#ffffff",
                     borderColor: theme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)",

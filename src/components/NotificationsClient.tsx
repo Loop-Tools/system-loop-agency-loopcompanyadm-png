@@ -111,17 +111,17 @@ export default function NotificationsClient({ notifications: initial, filter: in
               {(n.task || n.content) && (
                 <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                   {n.task && (
-                    <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium truncate max-w-[250px]">
+                    <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium truncate max-w-[180px] sm:max-w-[250px]">
                       📋 {n.task.title}
                     </span>
                   )}
                   {!n.task && n.content && (
-                    <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium truncate max-w-[250px]">
+                    <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium truncate max-w-[180px] sm:max-w-[250px]">
                       📄 {n.content.title}
                     </span>
                   )}
                   {(n.task?.client?.name || n.content?.user?.name) && (
-                    <span className="text-xs bg-[#e67efa]/10 text-[#1a0d2c] px-2 py-0.5 rounded-md font-medium truncate max-w-[200px]">
+                    <span className="text-xs bg-[#e67efa]/10 text-[#1a0d2c] px-2 py-0.5 rounded-md font-medium truncate max-w-[140px] sm:max-w-[200px]">
                       👤 {n.task?.client?.name || n.content?.user?.name}
                     </span>
                   )}
@@ -202,7 +202,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
   return (
     <div>
       {/* Tabs */}
-      <div className="flex items-center gap-1 bg-slate-100 rounded-xl p-1 mb-5 w-fit">
+      <div className="flex items-center gap-1 bg-slate-100 rounded-xl p-1 mb-5 w-full sm:w-fit overflow-x-auto">
         {tabs.map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${tab === t.key ? "bg-white shadow-sm text-[#1a0d2c]" : "text-slate-500 hover:text-slate-700"}`}>

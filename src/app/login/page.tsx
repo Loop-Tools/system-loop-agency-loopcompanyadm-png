@@ -111,7 +111,7 @@ export default function LoginPage() {
       </div>
 
       {/* Right panel */}
-      <div className="flex-1 flex items-center justify-center p-6">
+      <div className="flex-1 flex items-center justify-center px-4 py-6 sm:p-6">
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex justify-center mb-8"><Logo className="h-14 w-auto" /></div>
 

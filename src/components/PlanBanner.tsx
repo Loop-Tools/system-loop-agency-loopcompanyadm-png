@@ -215,7 +215,7 @@ export default function PlanBanner({ plan, hasSubscription, planExpiresAt }: Pro
                 <button
                   onClick={() => handleChoosePlan(p.key)}
                   disabled={loading !== null}
-                  className="w-full py-2.5 rounded-lg text-sm font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full py-3 sm:py-2.5 rounded-lg text-sm font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   style={{
                     background: p.popular ? "#b870fc" : "transparent",
                     color: p.popular ? "#fff" : "#b870fc",

@@ -121,8 +121,8 @@ export default function SupportChat() {
       {/* Chat window */}
       {open && (
         <div
-          className="fixed bottom-20 sm:bottom-6 right-4 sm:right-20 z-40 w-[340px] sm:w-[380px] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
-          style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)", maxHeight: "min(520px, 70vh)" }}
+          className="fixed bottom-[72px] sm:bottom-6 left-2 right-2 sm:left-auto sm:right-20 z-40 sm:w-[380px] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+          style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)", maxHeight: "min(520px, 65vh)" }}
         >
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ background: "#1a0d2c" }}>

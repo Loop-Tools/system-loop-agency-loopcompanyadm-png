@@ -597,7 +597,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-4 lg:order-2 order-1">
+        <div className="space-y-4 lg:order-2 order-2">
           {/* Approval — admin only */}
           {canEdit && (status === "PENDING" || status === "REJECTED") && isAdmin && (
             <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
