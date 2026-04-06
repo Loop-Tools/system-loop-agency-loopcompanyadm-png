@@ -1,23 +1,7 @@
-// Creates a Stripe Checkout Session with 14-day trial — uses REST API directly
 import { NextRequest, NextResponse } from "next/server";
 import { getPriceId, type PlanKey, type BillingInterval } from "@/lib/stripe";
 import { getTenantContext } from "@/lib/tenant";
 import { prisma } from "@/lib/db";
-
-async function stripePost(endpoint: string, params: Record<string, string>) {
-  const res = await fetch(`https://api.stripe.com/v1/${endpoint}`, {
-    method: "POST",
-    cache: "no-store",
-    headers: {
-      "Authorization": `Bearer ${process.env.STRIPE_SECRET_KEY}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams(params).toString(),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.error?.message || "Stripe error");
-  return data;
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,7 +17,12 @@ export async function POST(req: NextRequest) {
 
     const priceId = getPriceId(plan, interval);
     if (!priceId) {
-      return NextResponse.json({ error: "Plano inválido" }, { status: 400 });
+      return NextResponse.json({ error: "Plano inválido — priceId não encontrado" }, { status: 400 });
+    }
+
+    const secretKey = process.env.STRIPE_SECRET_KEY;
+    if (!secretKey) {
+      return NextResponse.json({ error: "STRIPE_SECRET_KEY não configurada" }, { status: 500 });
     }
 
     const tenant = await prisma.tenant.findUnique({ where: { id: ctx.tenantId } });
@@ -41,24 +30,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Tenant não encontrado" }, { status: 404 });
     }
 
-    // Reuse or create Stripe customer
+    const appUrl = process.env.NEXTAUTH_URL || "https://www.looptools.io";
+
+    // Step 1: Get or create Stripe customer
     let customerId = tenant.stripeCustomerId;
     if (!customerId) {
-      const customer = await stripePost("customers", {
-        email: ctx.session.user.email!,
-        name: tenant.name,
-        "metadata[tenantId]": tenant.id,
+      const custRes = await fetch("https://api.stripe.com/v1/customers", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${secretKey}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          email: ctx.session.user.email!,
+          name: tenant.name,
+          "metadata[tenantId]": tenant.id,
+        }).toString(),
       });
-      customerId = customer.id;
+      const custData = await custRes.json();
+      if (!custRes.ok) {
+        return NextResponse.json({ error: custData?.error?.message || "Erro ao criar cliente Stripe" }, { status: 500 });
+      }
+      customerId = custData.id;
       await prisma.tenant.update({
         where: { id: tenant.id },
         data: { stripeCustomerId: customerId },
       });
     }
 
-    const appUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
-
-    const session = await stripePost("checkout/sessions", {
+    // Step 2: Create checkout session
+    const params = new URLSearchParams({
       customer: customerId as string,
       mode: "subscription",
       "payment_method_types[0]": "card",
@@ -70,18 +71,29 @@ export async function POST(req: NextRequest) {
       "subscription_data[metadata][interval]": interval,
       success_url: `${appUrl}/dashboard?checkout=success`,
       cancel_url: `${appUrl}/dashboard?checkout=cancelled`,
-      "metadata[tenantId]": tenant.id,
-      "metadata[plan]": plan,
-      "metadata[interval]": interval,
     });
 
-    if (!session.url) {
-      return NextResponse.json({ error: "Stripe não retornou URL", debug: { id: session.id, url: session.url } }, { status: 500 });
+    const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params.toString(),
+    });
+
+    const sessionData = await sessionRes.json();
+
+    if (!sessionRes.ok) {
+      return NextResponse.json({ error: sessionData?.error?.message || "Erro Stripe" }, { status: 500 });
     }
 
-    return NextResponse.json({ url: session.url });
+    if (!sessionData.url) {
+      return NextResponse.json({ error: "Stripe não retornou URL de checkout" }, { status: 500 });
+    }
+
+    return NextResponse.json({ url: sessionData.url });
   } catch (e: any) {
-    console.error("Stripe checkout error:", e);
-    return NextResponse.json({ error: e.message || "Erro ao criar sessão de pagamento" }, { status: 500 });
+    return NextResponse.json({ error: e.message || "Erro interno" }, { status: 500 });
   }
 }
