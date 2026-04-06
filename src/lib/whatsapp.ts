@@ -19,6 +19,10 @@ function formatPhone(phone: string): string {
   return digits;
 }
 
+function sanitizeParam(text: string): string {
+  return text.replace(/[\n\r\t]/g, " ").replace(/\s{4,}/g, "   ").trim();
+}
+
 async function sendTemplate(to: string, templateName: string, params: string[]): Promise<boolean> {
   const config = getConfig();
   console.log(`[WhatsApp:sendTemplate] configured=${config.configured} phoneNumberId=${config.phoneNumberId} to=${to} template=${templateName} paramsCount=${params.length}`);
@@ -53,7 +57,7 @@ async function sendTemplate(to: string, templateName: string, params: string[]):
           components: [
             {
               type: "body",
-              parameters: params.map(text => ({ type: "text", text })),
+              parameters: params.map(text => ({ type: "text", text: sanitizeParam(text) })),
             },
           ],
         },
