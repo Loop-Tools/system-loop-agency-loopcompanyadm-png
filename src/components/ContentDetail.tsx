@@ -18,6 +18,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
 import { useSSE } from "@/hooks/useSSE";
+import SocialPublishPanel from "@/components/SocialPublishPanel";
 
 interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
 interface Content {
@@ -918,6 +919,16 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
               {bufferId && <p className="text-sm text-green-600">Enviado ao Buffer e programado.</p>}
               {content.scheduledAt && <p className="text-sm text-green-600 mt-1">Publicação: {format(new Date(content.scheduledAt), "dd/MM/yyyy 'às' HH:mm")}</p>}
             </div>
+          )}
+
+          {/* Social Media Publish & Insights */}
+          {canSeeInternal && (
+            <SocialPublishPanel
+              contentId={content.id}
+              clientId={content.user.id}
+              contentStatus={status}
+              isAdmin={isAdmin}
+            />
           )}
 
           {/* Info */}
