@@ -299,12 +299,16 @@ export async function notifyClientBatch(params: {
     const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
     if (user?.phone) {
       const { whatsappClientBatch } = await import("@/lib/whatsapp");
+      const first = params.contents[0];
+      const pubDate = first.scheduledAt || first.date;
       await whatsappClientBatch({
         clientPhone: user.phone,
         clientName: params.client.name,
         count,
-        firstContentTitle: params.contents[0].title,
-        firstContentId: params.contents[0].id,
+        firstContentTitle: first.title,
+        firstContentId: first.id,
+        scheduledDate: pubDate ? new Date(pubDate).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric" }) : null,
+        scheduledTime: first.scheduledAt ? new Date(first.scheduledAt).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : null,
       });
     }
   } catch (e) { console.error("batch WhatsApp error:", e); }

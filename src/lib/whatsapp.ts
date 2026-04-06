@@ -96,6 +96,8 @@ export async function whatsappClientBatch(params: {
   count: number;
   firstContentTitle: string;
   firstContentId?: string;
+  scheduledDate?: string | null;
+  scheduledTime?: string | null;
 }) {
   const title = params.count === 1
     ? params.firstContentTitle
@@ -117,8 +119,8 @@ export async function whatsappClientBatch(params: {
       params.clientName,
       title,
       contentLink,
-      "a definir",
-      "a definir",
+      params.scheduledDate || "a definir",
+      params.scheduledTime || "a definir",
     ]);
   }
 }
