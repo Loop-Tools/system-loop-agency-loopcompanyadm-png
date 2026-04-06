@@ -244,7 +244,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
     }
     function onVisibility() { if (!document.hidden) fetchUnread(); }
     fetchUnread();
-    intervalId = setInterval(fetchUnread, 8000);
+    intervalId = setInterval(fetchUnread, 30000);
     document.addEventListener("visibilitychange", onVisibility);
     return () => { clearInterval(intervalId); document.removeEventListener("visibilitychange", onVisibility); };
   }, [pathname]);
@@ -374,7 +374,8 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
                 <div
                   className="fixed sm:absolute inset-x-2 sm:inset-x-auto sm:right-0 top-14 sm:top-full sm:mt-2 rounded-xl border shadow-2xl overflow-hidden flex flex-col"
                   style={{
-                    maxWidth: 440,
+                    width: 440,
+                    maxWidth: "calc(100vw - 16px)",
                     maxHeight: "80vh",
                     background: theme === "dark" ? "#1a1425" : "#ffffff",
                     borderColor: theme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)",

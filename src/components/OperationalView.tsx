@@ -186,13 +186,14 @@ export default function OperationalView({ client, internalUsers, allClients = []
   const bulkDateRef = useRef<HTMLInputElement>(null);
   const [agentOpen, setAgentOpen] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (isBackground = false) => {
     const [tasksRes, groupsRes] = await Promise.all([
-      fetch(`/api/tasks?clientId=${client.id}`).then(r => r.json()).catch(() => []),
-      fetch(`/api/task-groups?clientId=${client.id}`).then(r => r.json()).catch(() => []),
+      fetch(`/api/tasks?clientId=${client.id}`).then(r => r.json()).catch(() => null),
+      fetch(`/api/task-groups?clientId=${client.id}`).then(r => r.json()).catch(() => null),
     ]);
-    setTasks(Array.isArray(tasksRes) ? tasksRes : []);
-    setGroups(Array.isArray(groupsRes) ? groupsRes : []);
+    // Only update state if we got valid data (avoid clearing on network errors)
+    if (Array.isArray(tasksRes)) setTasks(tasksRes);
+    if (Array.isArray(groupsRes)) setGroups(groupsRes);
 
     // Load statuses separately so failures don't block tasks/groups
     try {
@@ -203,14 +204,12 @@ export default function OperationalView({ client, internalUsers, allClients = []
 
   useEffect(() => {
     setLoading(true);
-    setTasks([]);
-    setGroups([]);
     loadData().finally(() => setLoading(false));
 
-    // Poll every 5s, pause when tab hidden, instant refresh on focus
-    function poll() { if (!document.hidden) loadData(); }
-    function onFocus() { if (!document.hidden) loadData(); }
-    const interval = setInterval(poll, 5000);
+    // Poll every 15s, pause when tab hidden, instant refresh on focus
+    function poll() { if (!document.hidden) loadData(true); }
+    function onFocus() { if (!document.hidden) loadData(true); }
+    const interval = setInterval(poll, 15000);
     document.addEventListener("visibilitychange", onFocus);
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onFocus); };
   }, [client.id]);
