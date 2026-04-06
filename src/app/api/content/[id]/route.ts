@@ -3,6 +3,7 @@ import { getTenantContext } from "@/lib/tenant";
 import { scheduleBufferPost } from "@/lib/buffer";
 import { notifyRejection } from "@/lib/notify";
 import { emitSSE } from "@/lib/sse";
+import { getProvider, type Platform } from "@/lib/social";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -70,7 +71,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       };
     }
 
-    // Schedule on Buffer if approving
+    // Schedule on Buffer if approving (legacy)
     let bufferId = content.bufferId;
     let newStatus = body.status || content.status;
 
@@ -95,6 +96,66 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         }
       } catch (error) {
         console.error("Buffer scheduling error:", error);
+      }
+
+      // Publish to connected social accounts
+      try {
+        const socialAccounts = await ctx.db.socialAccount.findMany({
+          where: { clientId: content.userId, active: true },
+        });
+        if (socialAccounts.length > 0) {
+          const captionText = body.caption ?? content.caption ?? content.title;
+          let mediaUrls: string[] = [];
+          try {
+            const files = JSON.parse(content.mediaFiles || "[]");
+            mediaUrls = files.map((f: any) => f.url || f).filter(Boolean);
+          } catch {}
+          if (content.mediaUrl && mediaUrls.length === 0) mediaUrls = [content.mediaUrl];
+
+          for (const account of socialAccounts) {
+            try {
+              const provider = getProvider(account.platform as Platform);
+              const isVideo = mediaUrls.some(u => /\.(mp4|mov|avi|webm)$/i.test(u));
+              const isCarousel = mediaUrls.length > 1 && !isVideo;
+              const mediaType = isVideo ? "REEL" as const : (isCarousel ? "CAROUSEL" as const : "IMAGE" as const);
+
+              const result = await provider.publish({
+                accessToken: account.accessToken,
+                platformPageId: account.platformPageId || undefined,
+                caption: captionText,
+                mediaUrls,
+                mediaType,
+                scheduledAt: content.scheduledAt || undefined,
+              });
+
+              await ctx.db.socialPost.create({
+                data: {
+                  tenantId: ctx.tenantId,
+                  contentId: params.id,
+                  socialAccountId: account.id,
+                  platformPostId: result.platformPostId,
+                  status: result.scheduledAt ? "SCHEDULED" : "PUBLISHED",
+                  publishedAt: result.publishedAt || null,
+                  scheduledAt: result.scheduledAt || null,
+                },
+              });
+              newStatus = "SCHEDULED";
+            } catch (err) {
+              console.error(`Social publish error (${account.platform}):`, err);
+              await ctx.db.socialPost.create({
+                data: {
+                  tenantId: ctx.tenantId,
+                  contentId: params.id,
+                  socialAccountId: account.id,
+                  status: "FAILED",
+                  errorMessage: (err as Error).message,
+                },
+              });
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Social publish error:", error);
       }
     }
 

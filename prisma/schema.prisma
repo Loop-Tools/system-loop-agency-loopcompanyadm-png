@@ -57,6 +57,8 @@ model Tenant {
   comments           Comment[]
   notifications      Notification[]
   bufferIntegrations BufferIntegration[]
+  socialAccounts     SocialAccount[]
+  socialPosts        SocialPost[]
   tasks              Task[]
   taskGroups         TaskGroup[]
   taskComments       TaskComment[]
@@ -111,6 +113,7 @@ model User {
   contents          Content[]            @relation("ContentOwner")
   comments          Comment[]
   bufferIntegration BufferIntegration?
+  socialAccounts    SocialAccount[]      @relation("SocialAccountClient")
   assignedContents  Content[]            @relation("ContentCollaborator")
   notifications     Notification[]
 
@@ -203,6 +206,7 @@ model Content {
   comments      Comment[]
   notifications Notification[]
   tasks         Task[]
+  socialPosts   SocialPost[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -267,6 +271,68 @@ model BufferIntegration {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+}
+
+// ─── Social Media Integration ────────────────────────────────────────────────
+
+model SocialAccount {
+  id             String    @id @default(cuid())
+  tenantId       String
+  clientId       String    // The CLIENT user this account belongs to
+  platform       String    // INSTAGRAM | TIKTOK | YOUTUBE | LINKEDIN
+  platformUserId String    // User/channel ID on the platform
+  platformPageId String?   // Page/business ID (e.g., Instagram Business Account ID)
+  accountName    String    // Display name (@username or channel name)
+  accountAvatar  String?   // Profile picture URL
+  accessToken    String    // Encrypted
+  refreshToken   String?   // For token refresh flows
+  tokenExpiresAt DateTime? // When the access token expires
+  scopes         String    @default("[]") // JSON array of granted scopes
+  metadata       String    @default("{}") // JSON for platform-specific data
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  client User   @relation("SocialAccountClient", fields: [clientId], references: [id], onDelete: Cascade)
+  posts  SocialPost[]
+
+  @@unique([tenantId, platform, platformUserId])
+  @@index([tenantId])
+  @@index([clientId])
+}
+
+model SocialPost {
+  id              String    @id @default(cuid())
+  tenantId        String
+  contentId       String
+  socialAccountId String
+  platformPostId  String?   // Post ID on the platform after publishing
+  status          String    @default("PENDING") // PENDING | SCHEDULED | PUBLISHED | FAILED
+  publishedAt     DateTime?
+  scheduledAt     DateTime?
+  errorMessage    String?
+  // Insights (updated periodically)
+  impressions     Int       @default(0)
+  reach           Int       @default(0)
+  likes           Int       @default(0)
+  comments        Int       @default(0)
+  shares          Int       @default(0)
+  saves           Int       @default(0)
+  views           Int       @default(0)
+  engagementRate  Float     @default(0)
+  insightsRaw     String    @default("{}") // Full JSON from platform API
+  insightsUpdatedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  content       Content       @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([contentId])
+  @@index([socialAccountId])
 }
 
 // ─── Operational / Task Management ────────────────────────────────────────────
