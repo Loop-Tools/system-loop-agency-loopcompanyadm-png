@@ -48,7 +48,7 @@ function getBottomNav(role: string) {
     { href: "/dashboard",               icon: LayoutDashboard, label: "Home" },
     { href: "/dashboard/my-tasks",      icon: ListTodo,         label: "Tarefas" },
     { href: "/dashboard/operational",   icon: Kanban,           label: "Operacional" },
-    { href: "/dashboard/admin",         icon: Users,            label: "Clientes" },
+    { href: "/dashboard/admin",         icon: Users,            label: "Workflow" },
     { href: "/dashboard/notifications", icon: Bell,             label: "Alertas",   badge: true },
   ];
 }

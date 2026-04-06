@@ -292,7 +292,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
             <SectionLabel label="Gestão" sectionKey="management" icon={Settings2} />
             {(collapsed || isSectionOpen("management")) && (
               <>
-                <SubNavItem href="/dashboard/admin" label="Clientes" icon={Users} />
+                <SubNavItem href="/dashboard/admin" label="Workflow" icon={Users} />
                 <SubNavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
                 <SubNavItem href="/dashboard/admin/calculadora" label="Calculadora" icon={Calculator} />
               </>
@@ -348,7 +348,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                 }
               >
                 <Users className="w-[15px] h-[15px] flex-shrink-0" strokeWidth={isOnOperational ? 2 : 1.5} />
-                <span className="flex-1 text-left">Clientes</span>
+                <span className="flex-1 text-left">Workflow</span>
                 <ChevronDown className={cn("w-3 h-3 flex-shrink-0 transition-transform duration-200", operationalOpen && "rotate-180")} />
               </button>
             )}

@@ -25,9 +25,11 @@ interface Client { id: string; name: string; }
 interface Props { contents: Content[]; isAdmin: boolean; isCollaborator?: boolean; clients: Client[]; page: number; totalPages: number; total: number; }
 
 const STATUS_OPTS_INTERNAL = [
-  { value: "ALL", label: "Todos" }, { value: "PENDING", label: "Em análise" },
-  { value: "APPROVED", label: "Aprovados" }, { value: "SCHEDULED", label: "Programados" },
-  { value: "PUBLISHED", label: "Publicados" }, { value: "REJECTED", label: "Reprovados" },
+  { value: "ALL", label: "Todos" }, { value: "PENDING", label: "Pendentes" },
+  { value: "ADMIN_REVIEW", label: "Revisão interna" }, { value: "ADMIN_REVIEW_REJECTED", label: "Devolvidos" },
+  { value: "AWAITING_DATE", label: "Aguarda data" }, { value: "CLIENT_REVIEW", label: "Aprovação cliente" },
+  { value: "CLIENT_APPROVED", label: "Aprovados" }, { value: "SCHEDULED", label: "Programados" },
+  { value: "PUBLISHED", label: "Publicados" }, { value: "CLIENT_REJECTED", label: "Não aprovados" },
 ];
 
 const STATUS_OPTS_CLIENT = [
@@ -37,20 +39,24 @@ const STATUS_OPTS_CLIENT = [
 ];
 
 const STATUS_V2: Record<string, { bg: string; color: string; label: string }> = {
-  PENDING:         { bg: "rgba(245,158,11,0.12)",  color: "#92400e", label: "Em análise" },
-  APPROVED:        { bg: "rgba(16,185,129,0.12)",  color: "#065f46", label: "Aprovado" },
-  REJECTED:        { bg: "rgba(239,68,68,0.12)",   color: "#991b1b", label: "Reprovado" },
-  SCHEDULED:       { bg: "rgba(6,182,212,0.12)",   color: "#164e63", label: "Programado" },
-  PUBLISHED:       { bg: "rgba(59,130,246,0.12)",  color: "#1e3a8a", label: "Publicado" },
-  CLIENT_REVIEW:   { bg: "rgba(139,92,246,0.12)",  color: "#4c1d95", label: "Em análise" },
-  CLIENT_APPROVED: { bg: "rgba(16,185,129,0.12)",  color: "#065f46", label: "Aprovado" },
-  CLIENT_REJECTED: { bg: "rgba(239,68,68,0.12)",   color: "#991b1b", label: "Não aprovado" },
+  PENDING:                { bg: "rgba(245,158,11,0.15)",  color: "#f59e0b", label: "Pendente" },
+  ADMIN_REVIEW:           { bg: "rgba(59,130,246,0.15)",  color: "#60a5fa", label: "Revisão interna" },
+  ADMIN_REVIEW_REJECTED:  { bg: "rgba(249,115,22,0.15)",  color: "#fb923c", label: "Devolvido" },
+  AWAITING_DATE:          { bg: "rgba(168,85,247,0.15)",  color: "#c084fc", label: "Aguarda data" },
+  APPROVED:               { bg: "rgba(16,185,129,0.15)",  color: "#34d399", label: "Aprovado" },
+  REJECTED:               { bg: "rgba(239,68,68,0.15)",   color: "#f87171", label: "Reprovado" },
+  SCHEDULED:              { bg: "rgba(6,182,212,0.15)",   color: "#22d3ee", label: "Programado" },
+  PUBLISHED:              { bg: "rgba(139,92,246,0.15)",  color: "#a78bfa", label: "Publicado" },
+  CLIENT_REVIEW:          { bg: "rgba(230,127,250,0.15)", color: "#e67efa", label: "Aprovação cliente" },
+  CLIENT_APPROVED:        { bg: "rgba(16,185,129,0.15)",  color: "#34d399", label: "Aprovado" },
+  CLIENT_REJECTED:        { bg: "rgba(239,68,68,0.15)",   color: "#f87171", label: "Não aprovado" },
 };
 
 const STATUS_DOT: Record<string, string> = {
-  PENDING: "#f59e0b", APPROVED: "#10b981", SCHEDULED: "#3b82f6",
-  PUBLISHED: "#8b5cf6", REJECTED: "#ef4444",
-  CLIENT_REVIEW: "#8b5cf6", CLIENT_APPROVED: "#10b981", CLIENT_REJECTED: "#ef4444",
+  PENDING: "#f59e0b", ADMIN_REVIEW: "#60a5fa", ADMIN_REVIEW_REJECTED: "#fb923c",
+  AWAITING_DATE: "#c084fc", APPROVED: "#34d399", SCHEDULED: "#22d3ee",
+  PUBLISHED: "#a78bfa", REJECTED: "#f87171",
+  CLIENT_REVIEW: "#e67efa", CLIENT_APPROVED: "#34d399", CLIENT_REJECTED: "#f87171",
 };
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
