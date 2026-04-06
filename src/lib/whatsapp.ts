@@ -20,6 +20,10 @@ function formatPhone(phone: string): string {
 }
 
 function sanitizeParam(text: string): string {
+  // If it looks like a URL, remove all whitespace
+  if (text.startsWith("http://") || text.startsWith("https://")) {
+    return text.replace(/\s+/g, "").trim();
+  }
   return text.replace(/[\n\r\t]/g, " ").replace(/\s{4,}/g, "   ").trim();
 }
 
