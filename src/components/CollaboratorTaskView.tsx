@@ -13,6 +13,7 @@ import { StatusPill } from "@/components/operational/ui/StatusPill";
 import { TaskDetailSlideOver } from "@/components/operational/TaskDetailSlideOver";
 import type { Task as OpTask, Person, TaskComment } from "@/components/operational/types";
 import LoopSpinner from "@/components/LoopSpinner";
+import { useSSE } from "@/hooks/useSSE";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Task {
@@ -382,14 +383,20 @@ export default function CollaboratorTaskView() {
     }).catch(() => {});
   }, []);
 
-  // Poll every 15s, pause when tab hidden
+  // Fallback poll every 30s, pause when tab hidden
   useEffect(() => {
     function poll() { if (!document.hidden) loadTasks(); }
     function onFocus() { if (!document.hidden) loadTasks(); }
-    const interval = setInterval(poll, 15000);
+    const interval = setInterval(poll, 30000);
     document.addEventListener("visibilitychange", onFocus);
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onFocus); };
   }, []);
+
+  // Real-time updates via SSE
+  useSSE({
+    "task-updated": () => loadTasks(),
+    "task-deleted": (data) => setTasks(ts => ts.filter(t => t.id !== data.taskId)),
+  });
 
   async function openDetail(task: Task) {
     setLoadingDetail(true);

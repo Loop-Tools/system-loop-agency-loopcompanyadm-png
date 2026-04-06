@@ -13,6 +13,7 @@ import { AutomationView } from "./operational/AutomationView";
 import { StatusManagerView } from "./operational/StatusManagerView";
 import { TaskDetailSlideOver } from "./operational/TaskDetailSlideOver";
 import { AgentPanel } from "./operational/ui/AgentPanel";
+import { useSSE } from "@/hooks/useSSE";
 import { COLOR, FALLBACK_STATUSES } from "./operational/constants";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
@@ -206,13 +207,26 @@ export default function OperationalView({ client, internalUsers, allClients = []
     setLoading(true);
     loadData().finally(() => setLoading(false));
 
-    // Poll every 15s, pause when tab hidden, instant refresh on focus
+    // Poll every 30s as fallback, pause when tab hidden, instant refresh on focus
     function poll() { if (!document.hidden) loadData(true); }
     function onFocus() { if (!document.hidden) loadData(true); }
-    const interval = setInterval(poll, 15000);
+    const interval = setInterval(poll, 30000);
     document.addEventListener("visibilitychange", onFocus);
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onFocus); };
   }, [client.id]);
+
+  // Real-time updates via SSE — replaces aggressive polling
+  useSSE({
+    "task-updated": (data) => {
+      if (!data.clientId || data.clientId === client.id) loadData(true);
+    },
+    "task-deleted": (data) => {
+      if (!data.clientId || data.clientId === client.id) {
+        setTasks(ts => ts.filter(t => t.id !== data.taskId));
+      }
+    },
+    "content-updated": () => loadData(true),
+  });
 
   useEffect(() => {
     fetch("/api/users/mentionable").then(r => r.json()).then(data => {

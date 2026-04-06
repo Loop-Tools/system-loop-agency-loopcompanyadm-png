@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
 import { notifyCollaboratorRejection } from "@/lib/notify";
 import { validateOrigin } from "@/lib/csrf";
+import { emitSSE } from "@/lib/sse";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         data: { status: newStatus, adminFeedback: null },
       });
 
-      // Client notification is now manual — admin sends via "Notificar cliente"
+      emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: newStatus });
 
       return NextResponse.json(updated);
     }
@@ -64,6 +65,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         });
       }
     } catch (e) { console.error("notify collaborator rejection error:", e); }
+
+    emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: "ADMIN_REVIEW_REJECTED" });
 
     return NextResponse.json(updated);
   } catch (e) {

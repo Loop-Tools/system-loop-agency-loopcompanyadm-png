@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
 import { taskInclude } from "@/lib/taskInclude";
+import { emitSSE } from "@/lib/sse";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -62,6 +63,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
           },
         });
       }
+      emitSSE(ctx.tenantId, "task-updated", { taskId: params.id, status: updated.status, clientId: task.clientId });
       return NextResponse.json(updated);
     }
 
@@ -147,6 +149,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       }
     }
 
+    emitSSE(ctx.tenantId, "task-updated", { taskId: params.id, status: updated.status, clientId: task.clientId });
+
     if (automationFired) {
       const final = await db.task.findUnique({ where: { id: params.id }, include: taskInclude });
       return NextResponse.json(final);
@@ -165,7 +169,9 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     if (!ctx || (ctx.role !== "ADMIN" && ctx.role !== "DIRECTOR")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const task = await ctx.db.task.findUnique({ where: { id: params.id }, select: { clientId: true } });
     await ctx.db.task.delete({ where: { id: params.id } });
+    if (task) emitSSE(ctx.tenantId, "task-deleted", { taskId: params.id, clientId: task.clientId });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

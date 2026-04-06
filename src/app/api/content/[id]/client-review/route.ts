@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
 import { notifyClientApproval, notifyClientRejectionUrgent } from "@/lib/notify";
 import { validateOrigin } from "@/lib/csrf";
+import { emitSSE } from "@/lib/sse";
 
 function calcUrgency(scheduledAt: Date | null): "LOW" | "MEDIUM" | "HIGH" {
   if (!scheduledAt) return "LOW";
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         });
       } catch (e) { console.error("notify client approval error:", e); }
 
+      emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: "CLIENT_APPROVED" });
       return NextResponse.json(updated);
     }
 
@@ -130,6 +132,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
             tenantId: ctx.tenantId,
           },
         });
+        emitSSE(ctx.tenantId, "notification", { userId: collaborator.id });
 
         // Email to collaborator
         const { sendCollaboratorRejectionEmail } = await import("@/lib/email");
@@ -141,6 +144,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         });
       }
     } catch (e) { console.error("notify collaborator rejection error:", e); }
+
+    emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: "CLIENT_REJECTED" });
+    emitSSE(ctx.tenantId, "task-updated", { contentId: params.id });
 
     return NextResponse.json({ ...updated, urgency, deadline });
   } catch (e) {

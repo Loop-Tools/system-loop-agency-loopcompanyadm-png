@@ -12,6 +12,7 @@ import { MessageCircle } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import LoopSpinner from "./LoopSpinner";
+import { useSSE } from "@/hooks/useSSE";
 
 interface Props {
   user: { name?: string; email?: string; role: string; avatar?: string | null };
@@ -248,6 +249,22 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
     document.addEventListener("visibilitychange", onVisibility);
     return () => { clearInterval(intervalId); document.removeEventListener("visibilitychange", onVisibility); };
   }, [pathname]);
+
+  // Real-time: refresh notification count instantly via SSE
+  useSSE({
+    "notification": () => {
+      fetch("/api/notifications/unread-count").then(r => r.ok ? r.json() : null).then(d => {
+        if (d && typeof d.count === "number") setUnreadCount(d.count);
+        if (d && typeof d.mentionCount === "number") setMentionCount(d.mentionCount);
+      }).catch(() => {});
+    },
+    "content-updated": () => {
+      fetch("/api/notifications/unread-count").then(r => r.ok ? r.json() : null).then(d => {
+        if (d && typeof d.count === "number") setUnreadCount(d.count);
+        if (d && typeof d.mentionCount === "number") setMentionCount(d.mentionCount);
+      }).catch(() => {});
+    },
+  });
 
   useEffect(() => {
     setSidebarOpen(false);

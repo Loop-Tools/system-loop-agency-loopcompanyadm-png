@@ -17,6 +17,7 @@ import ContentStepper from "@/components/ContentStepper";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
+import { useSSE } from "@/hooks/useSSE";
 
 interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
 interface Content {
@@ -59,7 +60,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     }).catch(() => {});
   }, []);
 
-  // Poll for new comments every 5s (real-time collaboration)
+  // Fallback poll for comments every 30s
   useEffect(() => {
     function pollComments() {
       if (document.hidden) return;
@@ -67,10 +68,26 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
         if (Array.isArray(data) && data.length !== comments.length) setComments(data);
       }).catch(() => {});
     }
-    const interval = setInterval(pollComments, 5000);
+    const interval = setInterval(pollComments, 30000);
     document.addEventListener("visibilitychange", pollComments);
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", pollComments); };
   }, [content.id, comments.length]);
+
+  // Real-time: reload comments & status instantly via SSE
+  useSSE({
+    "content-comment": (data) => {
+      if (data.contentId === content.id) {
+        fetch(`/api/content/${content.id}/comment`).then(r => r.ok ? r.json() : null).then(data => {
+          if (Array.isArray(data)) setComments(data);
+        }).catch(() => {});
+      }
+    },
+    "content-updated": (data) => {
+      if (data.contentId === content.id && data.status) {
+        setStatus(data.status as string);
+      }
+    },
+  });
 
   // Delete
   const [confirmDelete, setConfirmDelete] = useState(false);

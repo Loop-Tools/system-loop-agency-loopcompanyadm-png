@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
 import { notifyAdminReview } from "@/lib/notify";
+import { emitSSE } from "@/lib/sse";
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -83,6 +84,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
     // Don't await — let side-effects run in the background
     sideEffects();
+
+    emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: newStatus });
+    emitSSE(ctx.tenantId, "task-updated", { contentId: params.id });
 
     return NextResponse.json(updated);
   } catch (e) {

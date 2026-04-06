@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
 import { processMentions } from "@/lib/mentions";
+import { emitSSE } from "@/lib/sse";
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   const ctx = await getTenantContext();
@@ -64,6 +65,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       tenantId: ctx.tenantId,
     }).catch(() => {});
   }
+
+  emitSSE(ctx.tenantId, "task-comment", { taskId: params.id });
 
   return NextResponse.json(comment, { status: 201 });
 }

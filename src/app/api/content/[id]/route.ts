@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
 import { scheduleBufferPost } from "@/lib/buffer";
 import { notifyRejection } from "@/lib/notify";
+import { emitSSE } from "@/lib/sse";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -154,6 +155,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         },
       },
     });
+
+    emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: updated.status });
 
     return NextResponse.json(updated);
   } catch (e) {
