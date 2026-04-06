@@ -7,6 +7,7 @@ import SidebarV2 from "./SidebarV2";
 import Link from "next/link";
 import Logo from "./Logo";
 import ToastContainerV2 from "./ToastContainerV2";
+import SupportChat from "./SupportChat";
 import { MessageCircle } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -543,19 +544,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
       </div>
 
       <ToastContainerV2 />
-
-      {/* Support button — hidden on mobile to leave room for bottom nav */}
-      <a
-        href={`https://wa.me/${process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "351926214798"}?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20no%20Loop!`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hidden sm:flex fixed bottom-6 right-6 z-30 items-center gap-2 px-4 py-3 rounded-full shadow-lg font-semibold text-sm transition-all hover:opacity-90 active:scale-95"
-        style={{ background: "#25D366", color: "#ffffff" }}
-        title="Falar com suporte"
-      >
-        <MessageCircle className="w-4 h-4" />
-        <span>Suporte</span>
-      </a>
+      <SupportChat />
 
       {/* Mobile bottom navigation */}
       <nav
