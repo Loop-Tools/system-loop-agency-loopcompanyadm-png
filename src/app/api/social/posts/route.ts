@@ -9,15 +9,19 @@ export async function GET(req: NextRequest) {
   const contentId = req.nextUrl.searchParams.get("contentId");
   if (!contentId) return NextResponse.json({ error: "contentId required" }, { status: 400 });
 
-  const posts = await ctx.db.socialPost.findMany({
-    where: { contentId },
-    include: {
-      socialAccount: {
-        select: { platform: true, accountName: true },
+  try {
+    const posts = await ctx.db.socialPost.findMany({
+      where: { contentId },
+      include: {
+        socialAccount: {
+          select: { platform: true, accountName: true },
+        },
       },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  return NextResponse.json(posts);
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json(posts);
+  } catch {
+    // Table may not exist yet (pre-migration)
+    return NextResponse.json([]);
+  }
 }

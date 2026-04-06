@@ -8,24 +8,28 @@ export async function GET(req: NextRequest) {
 
   const clientId = req.nextUrl.searchParams.get("clientId");
 
-  const accounts = await ctx.db.socialAccount.findMany({
-    where: {
-      ...(clientId && { clientId }),
-      active: true,
-    },
-    select: {
-      id: true,
-      platform: true,
-      accountName: true,
-      accountAvatar: true,
-      platformUserId: true,
-      tokenExpiresAt: true,
-      active: true,
-      createdAt: true,
-      client: { select: { id: true, name: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  return NextResponse.json(accounts);
+  try {
+    const accounts = await ctx.db.socialAccount.findMany({
+      where: {
+        ...(clientId && { clientId }),
+        active: true,
+      },
+      select: {
+        id: true,
+        platform: true,
+        accountName: true,
+        accountAvatar: true,
+        platformUserId: true,
+        tokenExpiresAt: true,
+        active: true,
+        createdAt: true,
+        client: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json(accounts);
+  } catch {
+    // Table may not exist yet (pre-migration)
+    return NextResponse.json([]);
+  }
 }
