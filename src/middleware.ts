@@ -16,7 +16,9 @@ export function middleware(req: NextRequest) {
 
     try {
       const originHost = new URL(origin).host;
-      if (originHost !== host && !originHost.endsWith("." + host)) {
+      const hostClean = host.replace(/^www\./, "");
+      const originClean = originHost.replace(/^www\./, "");
+      if (originClean !== hostClean && !originClean.endsWith("." + hostClean)) {
         return NextResponse.json({ error: "Origem inválida" }, { status: 403 });
       }
     } catch {
