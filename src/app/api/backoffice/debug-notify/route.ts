@@ -2,31 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { whatsappClientBatch } from "@/lib/whatsapp";
 
-// Inline copy of sendTemplate for comparison
-async function sendTemplateDirect(to: string, templateName: string, params: string[]) {
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
-  const phone = to.replace(/\D/g, "");
-  const apiUrl = `https://graph.facebook.com/v22.0/${phoneNumberId}/messages`;
-
-  const res = await fetch(apiUrl, {
-    method: "POST",
-    headers: { "Authorization": `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: phone,
-      type: "template",
-      template: {
-        name: templateName,
-        language: { code: "pt_BR" },
-        components: [{ type: "body", parameters: params.map(text => ({ type: "text", text })) }],
-      },
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  return { status: res.status, ok: res.ok, error: data?.error, msgId: data?.messages?.[0]?.id };
-}
-
 export async function POST(req: NextRequest) {
   const { secret, userId } = await req.json();
   if (secret !== process.env.CRON_SECRET) {
@@ -36,26 +11,34 @@ export async function POST(req: NextRequest) {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, phone: true } });
   if (!user?.phone) return NextResponse.json({ error: "No phone" });
 
-  const params = [user.name, "Debug", "https://www.looptools.io", "10/04/2026", "14:00"];
+  // Capture console output
+  const logs: string[] = [];
+  const origLog = console.log;
+  const origWarn = console.warn;
+  const origError = console.error;
+  console.log = (...args: any[]) => { logs.push(`LOG: ${args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ')}`); origLog(...args); };
+  console.warn = (...args: any[]) => { logs.push(`WARN: ${args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ')}`); origWarn(...args); };
+  console.error = (...args: any[]) => { logs.push(`ERROR: ${args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ')}`); origError(...args); };
 
-  // Test 1: Direct inline call
-  const direct = await sendTemplateDirect(user.phone, "notificacao_conteudo", params);
-
-  // Test 2: Via imported module
   let moduleResult: any;
   try {
     moduleResult = await whatsappClientBatch({
       clientPhone: user.phone,
       clientName: user.name,
       count: 1,
-      firstContentTitle: "Via module",
-      firstContentId: "test",
+      firstContentTitle: "Debug Module Test",
+      firstContentId: "test123",
       scheduledDate: "10/04/2026",
       scheduledTime: "14:00",
     });
   } catch (e: any) {
-    moduleResult = { error: e.message, stack: e.stack?.slice(0, 300) };
+    moduleResult = { error: e.message };
   }
 
-  return NextResponse.json({ direct, moduleResult, phone: user.phone });
+  // Restore console
+  console.log = origLog;
+  console.warn = origWarn;
+  console.error = origError;
+
+  return NextResponse.json({ moduleResult, logs, phone: user.phone });
 }

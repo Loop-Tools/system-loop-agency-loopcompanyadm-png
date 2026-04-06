@@ -21,6 +21,7 @@ function formatPhone(phone: string): string {
 
 async function sendTemplate(to: string, templateName: string, params: string[]): Promise<boolean> {
   const config = getConfig();
+  console.log(`[WhatsApp:sendTemplate] configured=${config.configured} phoneNumberId=${config.phoneNumberId} to=${to} template=${templateName} paramsCount=${params.length}`);
   if (!config.configured) {
     console.warn(`[WhatsApp] Não configurado — PHONE_NUMBER_ID: ${!!config.phoneNumberId}, ACCESS_TOKEN: ${!!config.accessToken}`);
     return false;
@@ -59,7 +60,9 @@ async function sendTemplate(to: string, templateName: string, params: string[]):
       }),
     });
 
-    const data = await res.json().catch(() => ({}));
+    const text = await res.text();
+    let data: any = {};
+    try { data = JSON.parse(text); } catch { data = { raw: text }; }
 
     if (!res.ok) {
       console.error(`[WhatsApp] Erro ${res.status} no template "${templateName}":`, JSON.stringify(data));
@@ -68,8 +71,8 @@ async function sendTemplate(to: string, templateName: string, params: string[]):
 
     console.log(`[WhatsApp] ✓ Template "${templateName}" enviado para ${phone}:`, data?.messages?.[0]?.id);
     return true;
-  } catch (e) {
-    console.error(`[WhatsApp] Falha ao enviar template "${templateName}":`, e);
+  } catch (e: any) {
+    console.error(`[WhatsApp] Falha ao enviar template "${templateName}":`, e?.message, e?.cause);
     return false;
   }
 }
