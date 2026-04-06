@@ -101,28 +101,19 @@ export async function whatsappClientBatch(params: {
 }) {
   const title = params.count === 1
     ? params.firstContentTitle
-    : `${params.count} conteúdos`;
+    : `${params.count} conteúdos para aprovar`;
+  const contentLink = params.firstContentId
+    ? `${APP_URL}/dashboard/content/${params.firstContentId}`
+    : `${APP_URL}/dashboard/content`;
 
-  // Try batch template first, fallback to single content template
-  const batchSent = await sendTemplate(params.clientPhone, "notificacao_conteudo_lote", [
+  // Use the approved template directly
+  await sendTemplate(params.clientPhone, "notificacao_conteudo", [
     params.clientName,
     title,
-    `${APP_URL}/dashboard/content`,
+    contentLink,
+    params.scheduledDate || "a definir",
+    params.scheduledTime || "a definir",
   ]);
-
-  if (!batchSent) {
-    // Fallback: use existing approved template
-    const contentLink = params.firstContentId
-      ? `${APP_URL}/dashboard/content/${params.firstContentId}`
-      : `${APP_URL}/dashboard/content`;
-    await sendTemplate(params.clientPhone, "notificacao_conteudo", [
-      params.clientName,
-      title,
-      contentLink,
-      params.scheduledDate || "a definir",
-      params.scheduledTime || "a definir",
-    ]);
-  }
 }
 
 // ─── Notification: content resubmitted after client rejection ────────────────
