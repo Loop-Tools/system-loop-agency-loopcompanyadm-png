@@ -1,8 +1,23 @@
-// Creates a Stripe Checkout Session with 14-day trial
+// Creates a Stripe Checkout Session with 14-day trial — uses REST API directly
 import { NextRequest, NextResponse } from "next/server";
-import { getStripe, getPriceId, type PlanKey, type BillingInterval } from "@/lib/stripe";
+import { getPriceId, type PlanKey, type BillingInterval } from "@/lib/stripe";
 import { getTenantContext } from "@/lib/tenant";
 import { prisma } from "@/lib/db";
+
+async function stripePost(endpoint: string, params: Record<string, string>) {
+  const res = await fetch(`https://api.stripe.com/v1/${endpoint}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Authorization": `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams(params).toString(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error?.message || "Stripe error");
+  return data;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,15 +41,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Tenant não encontrado" }, { status: 404 });
     }
 
-    const stripe = getStripe();
-
     // Reuse or create Stripe customer
     let customerId = tenant.stripeCustomerId;
     if (!customerId) {
-      const customer = await stripe.customers.create({
+      const customer = await stripePost("customers", {
         email: ctx.session.user.email!,
         name: tenant.name,
-        metadata: { tenantId: tenant.id },
+        "metadata[tenantId]": tenant.id,
       });
       customerId = customer.id;
       await prisma.tenant.update({
@@ -45,18 +58,21 @@ export async function POST(req: NextRequest) {
 
     const appUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
 
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
+    const session = await stripePost("checkout/sessions", {
+      customer: customerId!,
       mode: "subscription",
-      payment_method_types: ["card"],
-      line_items: [{ price: priceId, quantity: 1 }],
-      subscription_data: {
-        trial_period_days: 14,
-        metadata: { tenantId: tenant.id, plan, interval },
-      },
+      "payment_method_types[0]": "card",
+      "line_items[0][price]": priceId,
+      "line_items[0][quantity]": "1",
+      "subscription_data[trial_period_days]": "14",
+      "subscription_data[metadata][tenantId]": tenant.id,
+      "subscription_data[metadata][plan]": plan,
+      "subscription_data[metadata][interval]": interval,
       success_url: `${appUrl}/dashboard?checkout=success`,
       cancel_url: `${appUrl}/dashboard?checkout=cancelled`,
-      metadata: { tenantId: tenant.id, plan, interval },
+      "metadata[tenantId]": tenant.id,
+      "metadata[plan]": plan,
+      "metadata[interval]": interval,
     });
 
     return NextResponse.json({ url: session.url });
