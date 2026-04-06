@@ -3,8 +3,9 @@ import {
   sendRejectionEmail, sendReminderEmail, sendRevisedEmail,
   sendAdminReviewEmail, sendClientReviewEmail, sendCollaboratorRejectionEmail,
   sendClientApprovalEmail, sendClientRejectionUrgentEmail,
+  sendClientBatchEmail,
 } from "@/lib/email";
-import { whatsappClientReview, whatsappContentResubmitted } from "@/lib/whatsapp";
+import { whatsappClientReview, whatsappContentResubmitted, whatsappClientBatch } from "@/lib/whatsapp";
 
 // ─── Rejection ────────────────────────────────────────────────────────────────
 export async function notifyRejection(params: {
@@ -283,7 +284,6 @@ export async function notifyClientBatch(params: {
 
   // Single email
   try {
-    const { sendClientBatchEmail } = await import("@/lib/email");
     await sendClientBatchEmail({
       clientName: params.client.name,
       clientEmail: params.client.email,
@@ -298,7 +298,6 @@ export async function notifyClientBatch(params: {
   try {
     const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
     if (user?.phone) {
-      const { whatsappClientBatch } = await import("@/lib/whatsapp");
       const first = params.contents[0];
       const pubDate = first.scheduledAt || first.date;
       await whatsappClientBatch({
