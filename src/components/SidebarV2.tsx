@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Users, LogOut, UserCheck, X, BarChart2,
   ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, FolderPlus, Check, Loader2,
-  Target, TrendingUp, Handshake, Settings2, PenSquare, Calculator, ListChecks,
+  Target, TrendingUp, Handshake, Settings2, PenSquare, Calculator, ListChecks, Share2, Link2,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
@@ -282,6 +282,16 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                 <SubNavItem href="/dashboard/content" label="Conteúdos" icon={FileText} />
                 <SubNavItem href="/dashboard/insights" label="Insights" icon={BarChart2} />
               </>
+            )}
+          </>
+        )}
+
+        {/* ── Redes Sociais (admin) ── */}
+        {isAdmin && (
+          <>
+            <SectionLabel label="Redes Sociais" sectionKey="social" icon={Share2} />
+            {(collapsed || isSectionOpen("social")) && (
+              <SubNavItem href="/dashboard/integrations" label="Integrações" icon={Link2} />
             )}
           </>
         )}
