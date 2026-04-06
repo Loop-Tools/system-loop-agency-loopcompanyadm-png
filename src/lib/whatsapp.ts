@@ -37,6 +37,7 @@ async function sendTemplate(to: string, templateName: string, params: string[]):
   try {
     const res = await fetch(config.apiUrl, {
       method: "POST",
+      cache: "no-store",
       headers: {
         "Authorization": `Bearer ${config.accessToken}`,
         "Content-Type": "application/json",
