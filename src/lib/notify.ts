@@ -304,6 +304,7 @@ export async function notifyClientBatch(params: {
         clientName: params.client.name,
         count,
         firstContentTitle: params.contents[0].title,
+        firstContentId: params.contents[0].id,
       });
     }
   } catch (e) { console.error("batch WhatsApp error:", e); }
