@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { format, differenceInHours, startOfMonth, endOfMonth, eachDayOfInterval,
   addMonths, subMonths, isSameDay, parseISO, startOfDay, endOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -69,11 +69,12 @@ function TaskRow({ task, onUpdate, onOpenDetail }: { task: Task; onUpdate: (t: T
   const isDone = task.status === "DONE" || task.status === "FINALIZADO";
 
   async function handleStatusChange(newStatus: string) {
+    onUpdate({ ...task, status: newStatus });
     const res = await fetch(`/api/tasks/${task.id}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: newStatus }),
     });
-    if (res.ok) onUpdate({ ...task, status: newStatus });
+    if (!res.ok) onUpdate(task);
   }
 
   return (
@@ -161,11 +162,12 @@ function KanbanCard({ task, onUpdate, onOpenDetail }: { task: Task; onUpdate: (t
   const isDone = task.status === "DONE" || task.status === "FINALIZADO";
 
   async function handleStatusChange(newStatus: string) {
+    onUpdate({ ...task, status: newStatus });
     const res = await fetch(`/api/tasks/${task.id}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: newStatus }),
     });
-    if (res.ok) onUpdate({ ...task, status: newStatus });
+    if (!res.ok) onUpdate(task);
   }
 
   return (
@@ -368,6 +370,7 @@ export default function CollaboratorTaskView() {
   const [selectedTask, setSelectedTask] = useState<OpTask | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [mentionUsers, setMentionUsers] = useState<{ id: string; name: string; email: string }[]>([]);
+  const recentLocalUpdates = useRef(new Set<string>());
 
   async function loadTasks() {
     const res = await fetch("/api/tasks?mine=true");
@@ -392,10 +395,20 @@ export default function CollaboratorTaskView() {
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onFocus); };
   }, []);
 
-  // Real-time updates via SSE
+  // Real-time updates via SSE — fetch only the changed task
   useSSE({
-    "task-updated": () => loadTasks(),
-    "task-deleted": (data) => setTasks(ts => ts.filter(t => t.id !== data.taskId)),
+    "task-updated": (data) => {
+      const taskId = data.taskId as string | undefined;
+      if (taskId && recentLocalUpdates.current.has(taskId)) return;
+      if (taskId) {
+        fetch(`/api/tasks/${taskId}`).then(r => r.ok ? r.json() : null).then(task => {
+          if (task) setTasks(ts => ts.map(t => t.id === task.id ? { ...t, ...task } : t));
+        }).catch(() => {});
+      } else {
+        loadTasks();
+      }
+    },
+    "task-deleted": (data) => setTasks(ts => ts.filter(t => t.id !== (data.taskId as string))),
   });
 
   async function openDetail(task: Task) {
@@ -406,7 +419,15 @@ export default function CollaboratorTaskView() {
     } finally { setLoadingDetail(false); }
   }
 
+  function handleLocalUpdate(task: Task) {
+    recentLocalUpdates.current.add(task.id);
+    setTimeout(() => recentLocalUpdates.current.delete(task.id), 3000);
+    setTasks(all => all.map(t => t.id === task.id ? task : t));
+  }
+
   function handleUpdate(updated: OpTask) {
+    recentLocalUpdates.current.add(updated.id);
+    setTimeout(() => recentLocalUpdates.current.delete(updated.id), 3000);
     setTasks(all => all.map(t => t.id === updated.id ? { ...t, ...updated } as any : t));
     setSelectedTask(updated);
   }
@@ -532,11 +553,11 @@ export default function CollaboratorTaskView() {
           {view === "list" && (
             <div>
               {Array.from(clientMap.entries()).map(([clientId, { name, tasks: clientTasks }]: [string, { name: string; tasks: Task[] }]) => (
-                <ClientGroup key={clientId} clientName={name} tasks={clientTasks} onUpdate={t => setTasks(all => all.map(x => x.id === t.id ? t : x))} onOpenDetail={openDetail} />
+                <ClientGroup key={clientId} clientName={name} tasks={clientTasks} onUpdate={handleLocalUpdate} onOpenDetail={openDetail} />
               ))}
             </div>
           )}
-          {view === "kanban" && <KanbanView tasks={filteredTasks} onUpdate={t => setTasks(all => all.map(x => x.id === t.id ? t : x))} onOpenDetail={openDetail} />}
+          {view === "kanban" && <KanbanView tasks={filteredTasks} onUpdate={handleLocalUpdate} onOpenDetail={openDetail} />}
           {view === "calendar" && <CalendarView tasks={filteredTasks} onOpenDetail={openDetail} />}
           {view === "timeline" && <TimelineView tasks={filteredTasks} onOpenDetail={openDetail} />}
         </>
