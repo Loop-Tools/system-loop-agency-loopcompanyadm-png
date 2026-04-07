@@ -84,8 +84,9 @@ export default function PlanBanner({ plan, hasSubscription, planExpiresAt }: Pro
   const [loading, setLoading] = useState<string | null>(null);
   const [billing, setBilling] = useState<Billing>("monthly");
   const [error, setError] = useState("");
+  const [dismissed, setDismissed] = useState(false);
 
-  if (plan !== "TRIAL" || hasSubscription) return null;
+  if (plan !== "TRIAL" || hasSubscription || dismissed) return null;
 
   async function handleChoosePlan(planKey: string) {
     setLoading(planKey);
@@ -111,7 +112,17 @@ export default function PlanBanner({ plan, hasSubscription, planExpiresAt }: Pro
 
   return (
     <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm overflow-y-auto">
-      <div className="rounded-2xl p-6 sm:p-8 w-full max-w-5xl shadow-2xl my-4" style={{ background: "#1a0d2c" }}>
+      <div className="rounded-2xl p-6 sm:p-8 w-full max-w-5xl shadow-2xl my-4 relative" style={{ background: "#1a0d2c" }}>
+        {/* Close button */}
+        <button
+          onClick={() => setDismissed(true)}
+          className="absolute top-4 right-4 p-2 rounded-lg transition-colors hover:bg-white/10"
+          style={{ color: "rgba(255,255,255,0.4)" }}
+          title="Fechar e continuar no plano Trial"
+        >
+          <XIcon className="w-5 h-5" />
+        </button>
+
         {/* Header */}
         <div className="text-center mb-6">
           <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: "rgba(184,112,252,0.15)" }}>
