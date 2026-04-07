@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Users, LogOut, UserCheck, X, BarChart2,
   ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, FolderPlus, Check, Loader2,
-  Target, TrendingUp, Handshake, Settings2, PenSquare, Calculator, ListChecks, Share2, Link2,
+  Target, TrendingUp, Handshake, Settings, Settings2, PenSquare, Calculator, ListChecks, Share2, Link2,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
@@ -490,20 +490,19 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
 
       {/* Settings + User footer */}
       <div
-        className={cn("py-4", collapsed ? "px-2" : "px-3")}
+        className={cn("py-3", collapsed ? "px-2" : "px-3")}
         style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
       >
         {/* Settings link */}
-        <NavItem href="/dashboard/settings" label="Configurações" icon={Settings2} />
+        <NavItem href="/dashboard/settings" label="Configurações" icon={Settings} />
 
-        <div className={cn("mt-2", collapsed ? "" : "")} style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }} />
-
+        {/* User info */}
         {!collapsed && (
-          <div className="flex items-center gap-2 mt-2">
+          <div className="mt-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
             <Link
               href="/dashboard/settings"
-              onClick={onClose}
-              className="flex-1 flex items-center gap-3 rounded-xl px-2 py-2 transition-all hover:bg-white/[0.06] group min-w-0"
+              onClick={(e) => { if (onClose) onClose(); }}
+              className="flex items-center gap-3 rounded-xl px-2 py-2 transition-all hover:bg-white/[0.06] group"
             >
               {user.avatar ? (
                 <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
@@ -519,20 +518,12 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                 <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.45)" }}>{user.email}</p>
               </div>
             </Link>
-            <button
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); signOut({ callbackUrl: "/login" }); }}
-              title="Sair"
-              className="flex items-center justify-center p-2 rounded-lg transition-all hover:bg-white/[0.06] active:bg-white/10 flex-shrink-0"
-              style={{ color: "rgba(255,255,255,0.45)" }}
-            >
-              <LogOut className="w-4 h-4" strokeWidth={1.5} />
-            </button>
           </div>
         )}
         {collapsed && (
-          <>
-            <Link href="/dashboard/settings" onClick={onClose}
-              className="flex justify-center mb-2 p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors" title="Configurações">
+          <div className="mt-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+            <Link href="/dashboard/settings" onClick={() => { if (onClose) onClose(); }}
+              className="flex justify-center p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors" title="Meu perfil">
               {user.avatar ? (
                 <img src={user.avatar} alt={user.name} className="w-7 h-7 rounded-full object-cover" />
               ) : (
@@ -542,16 +533,25 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                 </div>
               )}
             </Link>
-            <button
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); signOut({ callbackUrl: "/login" }); }}
-              title="Sair"
-              className="flex items-center justify-center w-full p-2.5 rounded-lg transition-all hover:bg-white/[0.06] active:bg-white/10"
-              style={{ color: "rgba(255,255,255,0.45)" }}
-            >
-              <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
-            </button>
-          </>
+          </div>
         )}
+
+        {/* Logout - separate block */}
+        <div className={cn("mt-2", collapsed ? "" : "")}>
+          <button
+            type="button"
+            onClick={() => signOut({ callbackUrl: "/login" })}
+            title={collapsed ? "Sair" : undefined}
+            className={cn(
+              "flex items-center text-[13px] w-full rounded-lg transition-all hover:bg-red-500/10 active:bg-red-500/20",
+              collapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
+            )}
+            style={{ color: "rgba(255,255,255,0.45)" }}
+          >
+            <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
+            {!collapsed && "Sair"}
+          </button>
+        </div>
       </div>
     </aside>
   );
