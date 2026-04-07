@@ -220,11 +220,12 @@ export default function OperationalView({ client, internalUsers, allClients = []
   // Real-time updates via SSE — fetch only the changed task instead of everything
   useSSE({
     "task-updated": (data) => {
+      const taskId = data.taskId as string | undefined;
       if (!data.clientId || data.clientId === client.id) {
         // Skip SSE re-fetch for tasks we just updated optimistically (avoids stale overwrite)
-        if (data.taskId && recentLocalUpdates.current.has(data.taskId)) return;
-        if (data.taskId) {
-          fetch(`/api/tasks/${data.taskId}`).then(r => r.ok ? r.json() : null).then(task => {
+        if (taskId && recentLocalUpdates.current.has(taskId)) return;
+        if (taskId) {
+          fetch(`/api/tasks/${taskId}`).then(r => r.ok ? r.json() : null).then(task => {
             if (task) handleTaskUpdateFromSSE(task);
           }).catch(() => {});
         } else {
