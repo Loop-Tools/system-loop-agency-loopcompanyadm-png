@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, ChevronRight, ChevronDown, Trash2, MessageSquare } from "lucide-react";
@@ -41,6 +41,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
   const hasSubItems = task.subItems && task.subItems.length > 0;
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
+  const patchVersion = useRef(0);
 
   async function doDelete() {
     const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
@@ -50,6 +51,7 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
   }
 
   async function patch(data: Partial<Task>) {
+    const version = ++patchVersion.current;
     // Optimistic update: show change immediately
     onUpdate({ ...task, ...data } as Task);
     const res = await fetch(`/api/tasks/${task.id}`, {
@@ -57,10 +59,11 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
+    // Ignore stale responses if a newer patch was fired
+    if (version !== patchVersion.current) return;
     if (res.ok) {
       onUpdate(await res.json());
     } else {
-      // Revert on failure
       onUpdate(task);
     }
   }

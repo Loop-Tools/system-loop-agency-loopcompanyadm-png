@@ -186,6 +186,8 @@ export default function OperationalView({ client, internalUsers, allClients = []
   const [pendingReviewerId, setPendingReviewerId] = useState<string | null | undefined>(undefined);
   const bulkDateRef = useRef<HTMLInputElement>(null);
   const [agentOpen, setAgentOpen] = useState(false);
+  // Guard: suppress SSE re-fetches for tasks updated optimistically in-flight
+  const recentLocalUpdates = useRef(new Set<string>());
 
   const loadData = useCallback(async (isBackground = false) => {
     const [tasksRes, groupsRes] = await Promise.all([
@@ -219,9 +221,11 @@ export default function OperationalView({ client, internalUsers, allClients = []
   useSSE({
     "task-updated": (data) => {
       if (!data.clientId || data.clientId === client.id) {
+        // Skip SSE re-fetch for tasks we just updated optimistically (avoids stale overwrite)
+        if (data.taskId && recentLocalUpdates.current.has(data.taskId)) return;
         if (data.taskId) {
           fetch(`/api/tasks/${data.taskId}`).then(r => r.ok ? r.json() : null).then(task => {
-            if (task) handleTaskUpdate(task);
+            if (task) handleTaskUpdateFromSSE(task);
           }).catch(() => {});
         } else {
           loadData(true);
@@ -272,6 +276,14 @@ export default function OperationalView({ client, internalUsers, allClients = []
   }, [tasks, filters]);
 
   function handleTaskUpdate(updated: Task) {
+    // Mark as locally updated; suppress SSE overwrite for 3s to avoid stale data flickering
+    recentLocalUpdates.current.add(updated.id);
+    setTimeout(() => recentLocalUpdates.current.delete(updated.id), 3000);
+    setTasks(ts => ts.map(t => t.id === updated.id ? updated : t));
+    if (selectedTask?.id === updated.id) setSelectedTask(updated);
+  }
+
+  function handleTaskUpdateFromSSE(updated: Task) {
     setTasks(ts => ts.map(t => t.id === updated.id ? updated : t));
     if (selectedTask?.id === updated.id) setSelectedTask(updated);
   }
