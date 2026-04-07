@@ -50,12 +50,19 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
   }
 
   async function patch(data: Partial<Task>) {
+    // Optimistic update: show change immediately
+    onUpdate({ ...task, ...data } as Task);
     const res = await fetch(`/api/tasks/${task.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-    if (res.ok) onUpdate(await res.json());
+    if (res.ok) {
+      onUpdate(await res.json());
+    } else {
+      // Revert on failure
+      onUpdate(task);
+    }
   }
 
   async function handleUpload(file: File) {

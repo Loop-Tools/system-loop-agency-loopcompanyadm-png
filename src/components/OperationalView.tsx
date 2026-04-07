@@ -215,10 +215,18 @@ export default function OperationalView({ client, internalUsers, allClients = []
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onFocus); };
   }, [client.id]);
 
-  // Real-time updates via SSE — replaces aggressive polling
+  // Real-time updates via SSE — fetch only the changed task instead of everything
   useSSE({
     "task-updated": (data) => {
-      if (!data.clientId || data.clientId === client.id) loadData(true);
+      if (!data.clientId || data.clientId === client.id) {
+        if (data.taskId) {
+          fetch(`/api/tasks/${data.taskId}`).then(r => r.ok ? r.json() : null).then(task => {
+            if (task) handleTaskUpdate(task);
+          }).catch(() => {});
+        } else {
+          loadData(true);
+        }
+      }
     },
     "task-deleted": (data) => {
       if (!data.clientId || data.clientId === client.id) {

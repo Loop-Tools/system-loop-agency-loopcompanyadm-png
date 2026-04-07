@@ -142,11 +142,17 @@ export function KanbanView({ tasks, statuses, internalUsers, onTaskUpdate, onTas
 
     const targetStatus = list.find(s => s.value === String(over.id));
     if (targetStatus && task.status !== targetStatus.value) {
+      // Optimistic update: move card immediately
+      onTaskUpdate({ ...task, status: targetStatus.value } as Task);
       fetch(`/api/tasks/${task.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: targetStatus.value }),
-      }).then(r => r.json()).then(onTaskUpdate);
+      }).then(r => {
+        if (r.ok) return r.json().then(onTaskUpdate);
+        // Revert on failure
+        onTaskUpdate(task);
+      });
     }
   }
 
