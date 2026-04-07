@@ -290,14 +290,12 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Status</label>
-                  <div className="border rounded-lg px-3 py-2.5" style={{ borderColor: COLOR.border }}>
-                    <StatusPill status={draft.status} onChange={s => setDraft(d => ({ ...d, status: s }))} statuses={statuses} />
-                  </div>
+                  <StatusPill status={draft.status} onChange={s => setDraft(d => ({ ...d, status: s }))} statuses={statuses} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Pessoa / Revisor</label>
-                  <div className="border rounded-lg px-3 py-1.5 space-y-1" style={{ borderColor: COLOR.border }}>
-                    <div className="flex items-center gap-2">
+                  <div className="border rounded-lg divide-y divide-slate-200" style={{ borderColor: COLOR.border }}>
+                    <div className="flex items-center gap-2 px-3 py-2">
                       <PersonCell
                         value={draft.collaborator}
                         options={internalUsers}
@@ -306,14 +304,13 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                           collaboratorId: id as string | null,
                           collaborator: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
                         }))}
-                        size={20}
+                        size={22}
                       />
-                      <span className="text-xs truncate" style={{ color: draft.collaborator ? COLOR.primaryText : COLOR.placeholder }}>
-                        {draft.collaborator?.name ?? "Atribuir pessoa"}
+                      <span className="text-[13px] truncate" style={{ color: draft.collaborator ? COLOR.primaryText : COLOR.placeholder }}>
+                        {draft.collaborator?.name ?? "Pessoa"}
                       </span>
                     </div>
-                    <div className="border-t" style={{ borderColor: COLOR.border }} />
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 px-3 py-2">
                       <PersonCell
                         value={draft.reviewer}
                         options={internalUsers}
@@ -322,11 +319,11 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                           reviewerId: id as string | null,
                           reviewer: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
                         }))}
-                        size={20}
+                        size={22}
                         placeholder="Revisor"
                       />
-                      <span className="text-xs truncate" style={{ color: draft.reviewer ? COLOR.primaryText : COLOR.placeholder }}>
-                        {draft.reviewer?.name ?? "Atribuir revisor"}
+                      <span className="text-[13px] truncate" style={{ color: draft.reviewer ? COLOR.primaryText : COLOR.placeholder }}>
+                        {draft.reviewer?.name ?? "Revisor"}
                       </span>
                     </div>
                   </div>
@@ -337,15 +334,11 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Data início</label>
-                  <div className="border rounded-lg px-3 py-2.5" style={{ borderColor: COLOR.border }}>
-                    <DateBadge value={draft.startDate} onChange={v => setDraft(d => ({ ...d, startDate: v }))} />
-                  </div>
+                  <DateBadge value={draft.startDate} onChange={v => setDraft(d => ({ ...d, startDate: v }))} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Data fim</label>
-                  <div className="border rounded-lg px-3 py-2.5" style={{ borderColor: COLOR.border }}>
-                    <DateBadge value={draft.endDate} taskStatus={draft.status} onChange={v => setDraft(d => ({ ...d, endDate: v }))} />
-                  </div>
+                  <DateBadge value={draft.endDate} taskStatus={draft.status} onChange={v => setDraft(d => ({ ...d, endDate: v }))} />
                 </div>
               </div>
 

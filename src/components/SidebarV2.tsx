@@ -35,13 +35,27 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
   const navRef = useRef<HTMLElement>(null);
 
   // Persist nav scroll position across navigations
+  // Save on every scroll event so we always have the latest position
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    function onScroll() {
+      sessionStorage.setItem("loop-sidebar-scroll", String(el!.scrollTop));
+    }
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Restore scroll position after render (use layoutEffect-like timing)
   useEffect(() => {
     const el = navRef.current;
     if (!el) return;
     const saved = sessionStorage.getItem("loop-sidebar-scroll");
-    if (saved) el.scrollTop = parseInt(saved, 10);
-    return () => { if (el) sessionStorage.setItem("loop-sidebar-scroll", String(el.scrollTop)); };
-  }, [pathname]);
+    if (saved) {
+      // Use requestAnimationFrame to ensure DOM has updated
+      requestAnimationFrame(() => { el.scrollTop = parseInt(saved, 10); });
+    }
+  }, [pathname, searchParams]);
   const isAdmin = user.role === "ADMIN" || user.role === "DIRECTOR";
   const isCollaborator = user.role === "COLLABORATOR";
   const isComercial = user.role === "COMERCIAL";
@@ -110,7 +124,14 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         }
       })
       .catch(() => {})
-      .finally(() => setClientsLoading(false));
+      .finally(() => {
+        setClientsLoading(false);
+        // Restore scroll after client list renders
+        requestAnimationFrame(() => {
+          const saved = sessionStorage.getItem("loop-sidebar-scroll");
+          if (saved && navRef.current) navRef.current.scrollTop = parseInt(saved, 10);
+        });
+      });
   }, [isAdmin, operationalOpen, activeClientId]);
 
   const ROLE_LABEL: Record<string, string> = {
