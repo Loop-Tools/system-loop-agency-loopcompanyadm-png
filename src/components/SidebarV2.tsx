@@ -107,7 +107,6 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
 
   useEffect(() => {
     if (!isAdmin || !operationalOpen) return;
-    setFolders([]);
     setClientsLoading(true);
     Promise.all([
       fetch("/api/client-folders").then((r) => r.json()),
@@ -118,16 +117,20 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         setFolders(folderList);
         const filedIds = new Set(folderList.flatMap((f) => f.clients.map((c) => c.id)));
         setUnfiledClients((Array.isArray(allClients) ? allClients : []).filter((c: Client) => !filedIds.has(c.id)));
-        if (activeClientId) {
-          const active = folderList.find((f) => f.clients.some((c) => c.id === activeClientId));
-          if (active) setOpenFolders(new Set([active.id]));
-        }
       })
       .catch(() => {})
       .finally(() => {
         setClientsLoading(false);
       });
-  }, [isAdmin, operationalOpen, activeClientId]);
+  }, [isAdmin, operationalOpen]);
+
+  useEffect(() => {
+    if (!activeClientId || folders.length === 0) return;
+    const active = folders.find(f =>
+      f.clients.some(c => c.id === activeClientId)
+    );
+    if (active) setOpenFolders(new Set([active.id]));
+  }, [activeClientId, folders]);
 
   // Restore scroll after client list is rendered in the DOM
   useEffect(() => {
