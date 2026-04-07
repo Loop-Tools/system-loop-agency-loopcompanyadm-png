@@ -225,7 +225,10 @@ const NOTIF_ICON: Record<string, React.ReactNode> = {
 
 export default function DashboardShellV2({ user, unreadCount: initialUnread, children }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try { return localStorage.getItem("loop-sidebar-collapsed") === "true"; } catch { return false; }
+  });
   const [unreadCount, setUnreadCount] = useState(initialUnread);
   const [mentionCount, setMentionCount] = useState(0);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -331,7 +334,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((v) => !v)}
+        onToggleCollapse={() => setCollapsed((v) => { const next = !v; try { localStorage.setItem("loop-sidebar-collapsed", String(next)); } catch {} return next; })}
       />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">

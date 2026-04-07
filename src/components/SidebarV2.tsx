@@ -2,7 +2,7 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import {
@@ -32,6 +32,16 @@ function LoopLogo({ collapsed }: { collapsed: boolean }) {
 export default function SidebarV2({ user, isOpen = false, onClose, collapsed = false, onToggleCollapse }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const navRef = useRef<HTMLElement>(null);
+
+  // Persist nav scroll position across navigations
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const saved = sessionStorage.getItem("loop-sidebar-scroll");
+    if (saved) el.scrollTop = parseInt(saved, 10);
+    return () => { if (el) sessionStorage.setItem("loop-sidebar-scroll", String(el.scrollTop)); };
+  }, [pathname]);
   const isAdmin = user.role === "ADMIN" || user.role === "DIRECTOR";
   const isCollaborator = user.role === "COLLABORATOR";
   const isComercial = user.role === "COMERCIAL";
@@ -284,7 +294,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
       )}
 
       {/* Navigation */}
-      <nav className={cn("flex-1 py-3 overflow-y-auto scrollbar-hidden", collapsed ? "px-2 space-y-0.5" : "px-3 space-y-0.5")}>
+      <nav ref={navRef} className={cn("flex-1 py-3 overflow-y-auto scrollbar-hidden", collapsed ? "px-2 space-y-0.5" : "px-3 space-y-0.5")}>
 
         {/* ── Geral ── */}
         <NavItem href="/dashboard" label="Dashboard" icon={LayoutDashboard} />
