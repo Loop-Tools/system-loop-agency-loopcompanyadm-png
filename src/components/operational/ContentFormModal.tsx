@@ -127,10 +127,10 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
   return (
     <>
       {/* Backdrop */}
-      <div className="fixed inset-0 z-[400] liq-backdrop" style={{ background: "rgba(0,0,0,0.35)" }} onClick={onClose} />
+      <div className="fixed inset-0 z-[10000] liq-backdrop" style={{ background: "rgba(0,0,0,0.35)" }} onClick={onClose} />
 
       {/* Modal */}
-      <div className="fixed inset-0 z-[410] flex items-start justify-center overflow-y-auto py-8 px-4">
+      <div className="fixed inset-0 z-[10001] flex items-start justify-center overflow-y-auto py-8 px-4">
         <div className="liq-modal relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl">
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: COLOR.border }}>
