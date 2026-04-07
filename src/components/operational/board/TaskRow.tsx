@@ -42,6 +42,8 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const patchVersion = useRef(0);
+  const latestOptimistic = useRef(task);
+  latestOptimistic.current = task;
 
   async function doDelete() {
     const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
@@ -52,19 +54,22 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
 
   async function patch(data: Partial<Task>) {
     const version = ++patchVersion.current;
-    // Optimistic update: show change immediately
-    onUpdate({ ...task, ...data } as Task);
+    const optimistic = { ...latestOptimistic.current, ...data } as Task;
+    latestOptimistic.current = optimistic;
+    onUpdate(optimistic);
     const res = await fetch(`/api/tasks/${task.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-    // Ignore stale responses if a newer patch was fired
+    // Ignore stale responses — only the last patch in a burst applies server data
     if (version !== patchVersion.current) return;
     if (res.ok) {
-      onUpdate(await res.json());
+      const server = await res.json();
+      onUpdate(server);
     } else {
-      onUpdate(task);
+      // Revert to the latest optimistic value (not stale closure task)
+      onUpdate(latestOptimistic.current);
     }
   }
 
