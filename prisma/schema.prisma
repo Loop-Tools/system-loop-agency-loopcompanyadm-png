@@ -104,6 +104,10 @@ model User {
   verificationTokenExpiry DateTime?
   resetToken              String?
   resetTokenExpiry        DateTime?
+
+  // Notification preferences (JSON string)
+  notifPrefs              String?   // e.g. {"approval":true,"rejection":true,"mention":true,"reminder":true,"emailNotifs":true}
+
   createdAt               DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
