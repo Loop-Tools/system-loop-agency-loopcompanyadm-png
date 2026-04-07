@@ -286,59 +286,45 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
           {/* DETAILS */}
           {tab === "details" && (
             <div className="p-6 space-y-5">
+              {/* Status full width */}
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Status</label>
+                <StatusPill status={draft.status} onChange={s => setDraft(d => ({ ...d, status: s }))} statuses={statuses} />
+              </div>
+
+              {/* Pessoa + Revisor compact row */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Status</label>
-                  <StatusPill status={draft.status} onChange={s => setDraft(d => ({ ...d, status: s }))} statuses={statuses} />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Nº de vídeos</label>
-                  <input
-                    type="number"
-                    value={draft.videoCount ?? ""}
-                    min={0}
-                    onChange={e => setDraft(d => ({ ...d, videoCount: e.target.value ? parseInt(e.target.value) : null }))}
-                    className="w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1"
-                    style={{ borderColor: COLOR.border, color: COLOR.primaryText }}
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Pessoa</label>
+                  <PersonCell
+                    value={draft.collaborator}
+                    options={internalUsers}
+                    onChange={id => setDraft(d => ({
+                      ...d,
+                      collaboratorId: id as string | null,
+                      collaborator: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
+                    }))}
+                    size={22}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Pessoa</label>
-                  <div className="flex items-center gap-2 border rounded-lg px-2 py-1" style={{ borderColor: COLOR.border }}>
-                    <PersonCell
-                      value={draft.collaborator}
-                      options={internalUsers}
-                      onChange={id => setDraft(d => ({
-                        ...d,
-                        collaboratorId: id as string | null,
-                        collaborator: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
-                      }))}
-                      size={24}
-                    />
-                    <span style={{ fontSize: 13, color: COLOR.primaryText }}>
-                      {draft.collaborator?.name ?? <span style={{ color: COLOR.placeholder }}>—</span>}
-                    </span>
-                  </div>
-                </div>
-                <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Revisor</label>
-                  <div className="flex items-center gap-2 border rounded-lg px-2 py-1" style={{ borderColor: COLOR.border }}>
-                    <PersonCell
-                      value={draft.reviewer}
-                      options={internalUsers}
-                      onChange={id => setDraft(d => ({
-                        ...d,
-                        reviewerId: id as string | null,
-                        reviewer: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
-                      }))}
-                      size={24}
-                      placeholder="Revisor"
-                    />
-                    <span style={{ fontSize: 13, color: COLOR.primaryText }}>
-                      {draft.reviewer?.name ?? <span style={{ color: COLOR.placeholder }}>—</span>}
-                    </span>
-                  </div>
+                  <PersonCell
+                    value={draft.reviewer}
+                    options={internalUsers}
+                    onChange={id => setDraft(d => ({
+                      ...d,
+                      reviewerId: id as string | null,
+                      reviewer: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
+                    }))}
+                    size={22}
+                    placeholder="Revisor"
+                  />
                 </div>
+              </div>
+
+              {/* Dates */}
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Data início</label>
                   <DateBadge value={draft.startDate} onChange={v => setDraft(d => ({ ...d, startDate: v }))} />
@@ -415,93 +401,93 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                   variant="panel" />
               </div>
 
-              {/* Anexo */}
-              <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Anexo</label>
-                <label className="flex items-center gap-3 border rounded-lg p-3 cursor-pointer hover:bg-slate-50 transition-colors"
-                  style={{ borderColor: draft.briefFile ? COLOR.blue : COLOR.border }}>
-                  {draft.briefFile ? (
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <Paperclip className="w-4 h-4 flex-shrink-0" style={{ color: COLOR.blue }} />
-                      <a href={draft.briefFile} target="_blank" rel="noopener noreferrer"
-                        className="text-sm truncate hover:underline" style={{ color: COLOR.blue }}
-                        onClick={e => e.stopPropagation()}>
-                        {draft.briefFile.split("/").pop()}
+              {/* Anexo + Link side by side */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Anexo</label>
+                  <label className="flex items-center gap-2 border rounded-lg px-3 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors"
+                    style={{ borderColor: draft.briefFile ? COLOR.blue : COLOR.border }}>
+                    {draft.briefFile ? (
+                      <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                        <Paperclip className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLOR.blue }} />
+                        <a href={draft.briefFile} target="_blank" rel="noopener noreferrer"
+                          className="text-xs truncate hover:underline flex-1" style={{ color: COLOR.blue }}
+                          onClick={e => e.stopPropagation()}>
+                          {draft.briefFile.split("/").pop()}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={e => { e.preventDefault(); setDraft(d => ({ ...d, briefFile: null })); }}
+                          className="p-0.5 rounded hover:bg-red-50 flex-shrink-0"
+                          style={{ color: COLOR.danger }}>
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5" style={{ color: COLOR.secondaryText, fontSize: 13 }}>
+                        <Paperclip className="w-3.5 h-3.5" />
+                        <span>Anexar arquivo</span>
+                      </div>
+                    )}
+                    <input type="file" className="hidden"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+                      onChange={async e => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const form = new FormData();
+                        form.append("file", file);
+                        const res = await fetch("/api/upload", { method: "POST", body: form });
+                        if (res.ok) {
+                          const { url } = await res.json();
+                          setDraft(d => ({ ...d, briefFile: url }));
+                        }
+                      }} />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Link</label>
+                  {draft.contentUrl ? (
+                    <div className="flex items-center gap-1.5 border rounded-lg px-3 py-2.5" style={{ borderColor: COLOR.blue }}>
+                      <ExternalLink className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLOR.blue }} />
+                      <a href={draft.contentUrl} target="_blank" rel="noopener noreferrer"
+                        className="text-xs truncate hover:underline flex-1" style={{ color: COLOR.blue }}>
+                        {draft.contentUrl}
                       </a>
-                      <button
-                        type="button"
-                        onClick={e => { e.preventDefault(); setDraft(d => ({ ...d, briefFile: null })); }}
-                        className="ml-auto p-1 rounded hover:bg-red-50 flex-shrink-0"
-                        style={{ color: COLOR.danger }}>
-                        <X className="w-3.5 h-3.5" />
+                      <button type="button" onClick={() => setDraft(d => ({ ...d, contentUrl: null }))}
+                        className="p-0.5 rounded hover:bg-red-50 flex-shrink-0" style={{ color: COLOR.danger }}>
+                        <X className="w-3 h-3" />
                       </button>
                     </div>
+                  ) : !showLinkInput ? (
+                    <button onClick={() => setShowLinkInput(true)}
+                      className="flex items-center gap-1.5 border rounded-lg px-3 py-2.5 w-full hover:bg-slate-50 transition-colors"
+                      style={{ borderColor: COLOR.border, color: COLOR.secondaryText, fontSize: 13 }}>
+                      <Link2 className="w-3.5 h-3.5" />
+                      <span>Anexar link</span>
+                    </button>
                   ) : (
-                    <div className="flex items-center gap-2" style={{ color: COLOR.secondaryText, fontSize: 14 }}>
-                      <Paperclip className="w-4 h-4" />
-                      <span>Anexar documento (PDF, Word, Excel, PPT...)</span>
+                    <div className="border rounded-lg px-3 py-2 space-y-1.5" style={{ borderColor: COLOR.border }}>
+                      <input type="url" value={linkUrl} onChange={e => setLinkUrl(e.target.value)}
+                        placeholder="https://..." autoFocus
+                        className="w-full border rounded px-2 py-1 text-xs focus:outline-none focus:ring-1"
+                        style={{ borderColor: COLOR.border }}
+                        onKeyDown={e => { if (e.key === "Enter" && linkUrl.trim()) { setDraft(d => ({ ...d, contentUrl: linkUrl.trim() })); setLinkUrl(""); setShowLinkInput(false); } if (e.key === "Escape") { setShowLinkInput(false); setLinkUrl(""); } }} />
+                      <div className="flex gap-1.5">
+                        <button onClick={() => { if (linkUrl.trim()) { setDraft(d => ({ ...d, contentUrl: linkUrl.trim() })); setLinkUrl(""); setShowLinkInput(false); } }}
+                          disabled={!linkUrl.trim()}
+                          className="px-2 py-0.5 text-[11px] font-semibold rounded text-white disabled:opacity-50"
+                          style={{ background: COLOR.blue }}>
+                          OK
+                        </button>
+                        <button onClick={() => { setShowLinkInput(false); setLinkUrl(""); }}
+                          className="px-2 py-0.5 text-[11px] rounded border"
+                          style={{ borderColor: COLOR.border, color: COLOR.secondaryText }}>
+                          Cancelar
+                        </button>
+                      </div>
                     </div>
                   )}
-                  <input type="file" className="hidden"
-                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
-                    onChange={async e => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const form = new FormData();
-                      form.append("file", file);
-                      const res = await fetch("/api/upload", { method: "POST", body: form });
-                      if (res.ok) {
-                        const { url } = await res.json();
-                        setDraft(d => ({ ...d, briefFile: url }));
-                      }
-                    }} />
-                </label>
-              </div>
-
-              {/* Link */}
-              <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Link</label>
-                {draft.contentUrl ? (
-                  <div className="flex items-center gap-2 border rounded-lg p-3" style={{ borderColor: COLOR.blue }}>
-                    <ExternalLink className="w-4 h-4 flex-shrink-0" style={{ color: COLOR.blue }} />
-                    <a href={draft.contentUrl} target="_blank" rel="noopener noreferrer"
-                      className="text-sm truncate hover:underline flex-1" style={{ color: COLOR.blue }}>
-                      {draft.contentUrl}
-                    </a>
-                    <button type="button" onClick={() => setDraft(d => ({ ...d, contentUrl: null }))}
-                      className="p-1 rounded hover:bg-red-50 flex-shrink-0" style={{ color: COLOR.danger }}>
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : !showLinkInput ? (
-                  <button onClick={() => setShowLinkInput(true)}
-                    className="flex items-center gap-2 border rounded-lg p-3 w-full hover:bg-slate-50 transition-colors"
-                    style={{ borderColor: COLOR.border, color: COLOR.secondaryText, fontSize: 14 }}>
-                    <Link2 className="w-4 h-4" />
-                    <span>Anexar link</span>
-                  </button>
-                ) : (
-                  <div className="border rounded-lg p-3 space-y-2" style={{ borderColor: COLOR.border }}>
-                    <input type="url" value={linkUrl} onChange={e => setLinkUrl(e.target.value)}
-                      placeholder="https://..." autoFocus
-                      className="w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1"
-                      style={{ borderColor: COLOR.border }}
-                      onKeyDown={e => { if (e.key === "Enter" && linkUrl.trim()) { setDraft(d => ({ ...d, contentUrl: linkUrl.trim() })); setLinkUrl(""); setShowLinkInput(false); } if (e.key === "Escape") { setShowLinkInput(false); setLinkUrl(""); } }} />
-                    <div className="flex gap-2">
-                      <button onClick={() => { if (linkUrl.trim()) { setDraft(d => ({ ...d, contentUrl: linkUrl.trim() })); setLinkUrl(""); setShowLinkInput(false); } }}
-                        disabled={!linkUrl.trim()}
-                        className="px-3 py-1 text-xs font-semibold rounded-lg text-white disabled:opacity-50"
-                        style={{ background: COLOR.blue }}>
-                        Guardar
-                      </button>
-                      <button onClick={() => { setShowLinkInput(false); setLinkUrl(""); }}
-                        className="px-3 py-1 text-xs rounded-lg border"
-                        style={{ borderColor: COLOR.border, color: COLOR.secondaryText }}>
-                        Cancelar
-                      </button>
-                    </div>
-                  </div>
-                )}
+                </div>
               </div>
 
               {/* Google Calendar */}
@@ -535,50 +521,83 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                 </p>
               )}
 
-              <div className="space-y-1">
-                {subitems.map(si => (
-                  <div
-                    key={si.id}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg border group hover:bg-slate-50"
-                    style={{ borderColor: COLOR.border }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={si.status === "DONE" || si.status === "FINALIZADO"}
-                      onChange={e => handleUpdateSubitem(si.id, { status: e.target.checked ? "DONE" : "PENDING" } as any)}
-                      className="rounded"
-                      style={{ accentColor: COLOR.blue }}
-                    />
-                    <input
-                      value={si.name}
-                      onChange={e => handleUpdateSubitem(si.id, { name: e.target.value } as any)}
-                      className="flex-1 bg-transparent focus:outline-none text-sm"
-                      style={{
-                        color: si.status === "DONE" ? COLOR.secondaryText : COLOR.primaryText,
-                        textDecoration: si.status === "DONE" ? "line-through" : "none",
-                      }}
-                    />
-                    <div className="w-28 flex-shrink-0">
-                      <StatusPill
-                        status={si.status}
-                        size="sm"
-                        onChange={s => handleUpdateSubitem(si.id, { status: s } as any)}
-                        statuses={statuses}
-                      />
-                    </div>
-                    <button
-                      onClick={() => handleDeleteSubitem(si.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-50 transition-all"
-                      style={{ color: COLOR.danger }}
+              <div className="space-y-2">
+                {subitems.map(si => {
+                  const isDone = si.status === "DONE" || si.status === "FINALIZADO";
+                  return (
+                    <div
+                      key={si.id}
+                      className="border rounded-xl p-3 group hover:shadow-sm transition-shadow"
+                      style={{ borderColor: COLOR.border, opacity: isDone ? 0.7 : 1 }}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
+                      {/* Row 1: checkbox + name + delete */}
+                      <div className="flex items-center gap-2 mb-2">
+                        <input
+                          type="checkbox"
+                          checked={isDone}
+                          onChange={e => handleUpdateSubitem(si.id, { status: e.target.checked ? "DONE" : "PENDING" } as any)}
+                          className="rounded flex-shrink-0"
+                          style={{ accentColor: COLOR.blue }}
+                        />
+                        <input
+                          value={si.name}
+                          onChange={e => handleUpdateSubitem(si.id, { name: e.target.value } as any)}
+                          className="flex-1 bg-transparent focus:outline-none text-sm font-medium"
+                          style={{
+                            color: isDone ? COLOR.secondaryText : COLOR.primaryText,
+                            textDecoration: isDone ? "line-through" : "none",
+                          }}
+                        />
+                        <button
+                          onClick={() => handleDeleteSubitem(si.id)}
+                          className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-50 transition-all flex-shrink-0"
+                          style={{ color: COLOR.danger }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {/* Row 2: status + assignee + reviewer + date */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <div className="w-24 flex-shrink-0">
+                          <StatusPill
+                            status={si.status}
+                            size="sm"
+                            onChange={s => handleUpdateSubitem(si.id, { status: s } as any)}
+                            statuses={statuses}
+                          />
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0" title="Responsável">
+                          <PersonCell
+                            value={si.assignee}
+                            options={internalUsers}
+                            onChange={id => handleUpdateSubitem(si.id, { assigneeId: id } as any)}
+                            size={20}
+                            placeholder="Pessoa"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0" title="Revisor">
+                          <PersonCell
+                            value={si.reviewer}
+                            options={internalUsers}
+                            onChange={id => handleUpdateSubitem(si.id, { reviewerId: id } as any)}
+                            size={20}
+                            placeholder="Revisor"
+                          />
+                        </div>
+                        <div className="flex-shrink-0 ml-auto">
+                          <DateBadge
+                            value={si.dueDate}
+                            onChange={v => handleUpdateSubitem(si.id, { dueDate: v } as any)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {addingSubitem ? (
-                <div className="flex items-center gap-2 mt-2">
+                <div className="border rounded-xl p-3 mt-2 space-y-2" style={{ borderColor: COLOR.blue }}>
                   <input
                     autoFocus
                     value={newSubitemName}
@@ -588,27 +607,31 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                       if (e.key === "Escape") { setAddingSubitem(false); setNewSubitemName(""); }
                     }}
                     placeholder="Nome do subitem..."
-                    className="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none"
-                    style={{ borderColor: COLOR.blue, fontSize: 14 }}
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1"
+                    style={{ borderColor: COLOR.border, fontSize: 14 }}
                   />
-                  <button
-                    onClick={handleAddSubitem}
-                    className="px-3 py-2 rounded text-white text-sm"
-                    style={{ background: COLOR.blue }}
-                  >
-                    Criar
-                  </button>
-                  <button
-                    onClick={() => { setAddingSubitem(false); setNewSubitemName(""); }}
-                    className="p-2 rounded hover:bg-slate-100"
-                  >
-                    <X className="w-4 h-4" style={{ color: COLOR.secondaryText }} />
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleAddSubitem}
+                      disabled={!newSubitemName.trim()}
+                      className="px-3 py-1.5 rounded-lg text-white text-sm font-medium disabled:opacity-50"
+                      style={{ background: COLOR.blue }}
+                    >
+                      Criar subitem
+                    </button>
+                    <button
+                      onClick={() => { setAddingSubitem(false); setNewSubitemName(""); }}
+                      className="px-3 py-1.5 rounded-lg text-sm border"
+                      style={{ borderColor: COLOR.border, color: COLOR.secondaryText }}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button
                   onClick={() => setAddingSubitem(true)}
-                  className="flex items-center gap-2 mt-3 px-3 py-2 rounded-lg border border-dashed w-full transition-colors hover:bg-slate-50"
+                  className="flex items-center gap-2 mt-3 px-3 py-2.5 rounded-xl border border-dashed w-full transition-colors hover:bg-slate-50"
                   style={{ borderColor: COLOR.border, fontSize: 13, color: COLOR.secondaryText }}
                 >
                   <Plus className="w-4 h-4" /> Adicionar subitem
