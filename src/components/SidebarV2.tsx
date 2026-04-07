@@ -488,21 +488,24 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         )}
       </nav>
 
-      {/* Settings + User footer */}
+      {/* Settings */}
       <div
-        className={cn("py-3", collapsed ? "px-2" : "px-3")}
+        className={cn("pt-3 pb-1", collapsed ? "px-2" : "px-3")}
         style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
       >
-        {/* Settings link */}
         <NavItem href="/dashboard/settings" label="Configurações" icon={Settings} />
+      </div>
 
-        {/* User info */}
-        {!collapsed && (
-          <div className="mt-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-            <Link
+      {/* User footer */}
+      <div
+        className={cn("pb-4 pt-2", collapsed ? "px-2" : "px-3")}
+        style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
+      >
+        {!collapsed ? (
+          <>
+            <a
               href="/dashboard/settings"
-              onClick={(e) => { if (onClose) onClose(); }}
-              className="flex items-center gap-3 rounded-xl px-2 py-2 transition-all hover:bg-white/[0.06] group"
+              className="flex items-center gap-3 rounded-xl px-2 py-2 transition-all hover:bg-white/[0.06] group no-underline"
             >
               {user.avatar ? (
                 <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
@@ -517,13 +520,21 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                 <p className="text-[13px] font-medium text-white/90 truncate group-hover:text-white transition-colors">{user.name}</p>
                 <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.45)" }}>{user.email}</p>
               </div>
-            </Link>
-          </div>
-        )}
-        {collapsed && (
-          <div className="mt-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-            <Link href="/dashboard/settings" onClick={() => { if (onClose) onClose(); }}
-              className="flex justify-center p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors" title="Meu perfil">
+            </a>
+            <button
+              type="button"
+              onClick={() => signOut({ callbackUrl: "/login" })}
+              className="flex items-center gap-2.5 px-3 py-2 mt-1 w-full rounded-lg text-[13px] transition-all hover:bg-red-500/10 active:bg-red-500/20"
+              style={{ color: "rgba(255,100,100,0.7)" }}
+            >
+              <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
+              Sair
+            </button>
+          </>
+        ) : (
+          <>
+            <a href="/dashboard/settings"
+              className="flex justify-center p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors mb-2" title="Meu perfil">
               {user.avatar ? (
                 <img src={user.avatar} alt={user.name} className="w-7 h-7 rounded-full object-cover" />
               ) : (
@@ -532,26 +543,18 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                   {user.name?.charAt(0).toUpperCase()}
                 </div>
               )}
-            </Link>
-          </div>
+            </a>
+            <button
+              type="button"
+              onClick={() => signOut({ callbackUrl: "/login" })}
+              title="Sair"
+              className="flex items-center justify-center w-full p-2.5 rounded-lg transition-all hover:bg-red-500/10 active:bg-red-500/20"
+              style={{ color: "rgba(255,100,100,0.7)" }}
+            >
+              <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
+            </button>
+          </>
         )}
-
-        {/* Logout - separate block */}
-        <div className={cn("mt-2", collapsed ? "" : "")}>
-          <button
-            type="button"
-            onClick={() => signOut({ callbackUrl: "/login" })}
-            title={collapsed ? "Sair" : undefined}
-            className={cn(
-              "flex items-center text-[13px] w-full rounded-lg transition-all hover:bg-red-500/10 active:bg-red-500/20",
-              collapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
-            )}
-            style={{ color: "rgba(255,255,255,0.45)" }}
-          >
-            <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
-            {!collapsed && "Sair"}
-          </button>
-        </div>
       </div>
     </aside>
   );
