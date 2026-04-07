@@ -140,7 +140,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
                     href={taskLink}
                     className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all hover:opacity-80"
                     style={{ background: "#1a0d2c", color: "#e67efa" }}
-                    onClick={e => e.stopPropagation()}
+                    onClick={e => { e.stopPropagation(); if (!n.read) markRead(n.id); }}
                   >
                     <ExternalLink className="w-3 h-3" />
                     Ver tarefa
@@ -153,7 +153,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
                     href={contentLink}
                     className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all hover:opacity-80"
                     style={{ background: "#1a0d2c", color: "#e67efa" }}
-                    onClick={e => e.stopPropagation()}
+                    onClick={e => { e.stopPropagation(); if (!n.read) markRead(n.id); }}
                   >
                     <ExternalLink className="w-3 h-3" />
                     Ver conteúdo
@@ -163,7 +163,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
                 {/* Reply button for mentions */}
                 {isMention && (hasTask || hasContent) && (
                   <button
-                    onClick={(e) => { e.stopPropagation(); setReplyOpen(isReplyOpen ? null : n.id); }}
+                    onClick={(e) => { e.stopPropagation(); if (!n.read) markRead(n.id); setReplyOpen(isReplyOpen ? null : n.id); }}
                     className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all ${isReplyOpen ? "bg-[#e67efa]/20 text-[#1a0d2c]" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
                   >
                     <MessageCircle className="w-3 h-3" />

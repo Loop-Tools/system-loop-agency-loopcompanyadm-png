@@ -18,7 +18,6 @@ import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
 import { useSSE } from "@/hooks/useSSE";
-import SocialPublishPanel from "@/components/SocialPublishPanel";
 
 interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
 interface Content {
@@ -393,9 +392,16 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
 
   return (
     <div className="p-4 sm:p-8 max-w-4xl mx-auto">
-      <Link href="/dashboard/content" className="flex items-center gap-2 text-slate-400 hover:text-[#1a0d2c] mb-6 text-sm transition-colors">
-        <ChevronLeft className="w-4 h-4" /> Voltar para conteúdos
-      </Link>
+      <div className="flex items-center justify-between mb-6">
+        <Link href="/dashboard/content" className="flex items-center gap-2 text-slate-400 hover:text-[#1a0d2c] text-sm transition-colors">
+          <ChevronLeft className="w-4 h-4" /> Voltar para conteúdos
+        </Link>
+        <span className="inline-flex items-center gap-2 text-sm font-semibold px-3 py-1.5 rounded-full"
+          style={{ background: "rgba(230,127,250,0.1)", color: "#1a0d2c", border: "1px solid rgba(230,127,250,0.25)" }}>
+          <span className="w-2 h-2 rounded-full" style={{ background: "#e67efa" }} />
+          {content.user.name}
+        </span>
+      </div>
 
       <div className="mb-6">
         <ContentStepper status={status} />
@@ -919,16 +925,6 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
               {bufferId && <p className="text-sm text-green-600">Enviado ao Buffer e programado.</p>}
               {content.scheduledAt && <p className="text-sm text-green-600 mt-1">Publicação: {format(new Date(content.scheduledAt), "dd/MM/yyyy 'às' HH:mm")}</p>}
             </div>
-          )}
-
-          {/* Social Media Publish & Insights */}
-          {canSeeInternal && (
-            <SocialPublishPanel
-              contentId={content.id}
-              clientId={content.user.id}
-              contentStatus={status}
-              isAdmin={isAdmin}
-            />
           )}
 
           {/* Info */}

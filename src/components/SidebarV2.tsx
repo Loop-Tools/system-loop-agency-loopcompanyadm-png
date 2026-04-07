@@ -488,57 +488,70 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         )}
       </nav>
 
-      {/* User footer */}
+      {/* Settings + User footer */}
       <div
         className={cn("py-4", collapsed ? "px-2" : "px-3")}
         style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
       >
+        {/* Settings link */}
+        <NavItem href="/dashboard/settings" label="Configurações" icon={Settings2} />
+
+        <div className={cn("mt-2", collapsed ? "" : "")} style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }} />
+
         {!collapsed && (
-          <Link
-            href="/dashboard/profile"
-            onClick={onClose}
-            className="flex items-center gap-3 mb-3 rounded-xl px-2 py-2 -mx-1 transition-all hover:bg-white/[0.06] group"
-          >
-            {user.avatar ? (
-              <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                style={{ outline: "2px solid rgba(230,127,250,0.4)", outlineOffset: "1px" }} />
-            ) : (
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
-                style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa", outline: "2px solid rgba(230,127,250,0.3)", outlineOffset: "1px" }}>
-                {user.name?.charAt(0).toUpperCase()}
+          <div className="flex items-center gap-2 mt-2">
+            <Link
+              href="/dashboard/settings"
+              onClick={onClose}
+              className="flex-1 flex items-center gap-3 rounded-xl px-2 py-2 transition-all hover:bg-white/[0.06] group min-w-0"
+            >
+              {user.avatar ? (
+                <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                  style={{ outline: "2px solid rgba(230,127,250,0.4)", outlineOffset: "1px" }} />
+              ) : (
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
+                  style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa", outline: "2px solid rgba(230,127,250,0.3)", outlineOffset: "1px" }}>
+                  {user.name?.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-medium text-white/90 truncate group-hover:text-white transition-colors">{user.name}</p>
+                <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.45)" }}>{user.email}</p>
               </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-medium text-white/90 truncate group-hover:text-white transition-colors">{user.name}</p>
-              <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.45)" }}>{user.email}</p>
-            </div>
-          </Link>
+            </Link>
+            <button
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); signOut({ callbackUrl: "/login" }); }}
+              title="Sair"
+              className="flex items-center justify-center p-2 rounded-lg transition-all hover:bg-white/[0.06] active:bg-white/10 flex-shrink-0"
+              style={{ color: "rgba(255,255,255,0.45)" }}
+            >
+              <LogOut className="w-4 h-4" strokeWidth={1.5} />
+            </button>
+          </div>
         )}
         {collapsed && (
-          <Link href="/dashboard/profile" onClick={onClose}
-            className="flex justify-center mb-2 p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors" title="Meu perfil">
-            {user.avatar ? (
-              <img src={user.avatar} alt={user.name} className="w-7 h-7 rounded-full object-cover" />
-            ) : (
-              <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
-                style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa" }}>
-                {user.name?.charAt(0).toUpperCase()}
-              </div>
-            )}
-          </Link>
+          <>
+            <Link href="/dashboard/settings" onClick={onClose}
+              className="flex justify-center mb-2 p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors" title="Configurações">
+              {user.avatar ? (
+                <img src={user.avatar} alt={user.name} className="w-7 h-7 rounded-full object-cover" />
+              ) : (
+                <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
+                  style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa" }}>
+                  {user.name?.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </Link>
+            <button
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); signOut({ callbackUrl: "/login" }); }}
+              title="Sair"
+              className="flex items-center justify-center w-full p-2.5 rounded-lg transition-all hover:bg-white/[0.06] active:bg-white/10"
+              style={{ color: "rgba(255,255,255,0.45)" }}
+            >
+              <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
+            </button>
+          </>
         )}
-        <button
-          onClick={() => signOut({ callbackUrl: "/login" })}
-          title={collapsed ? "Sair" : undefined}
-          className={cn(
-            "flex items-center text-[13px] w-full rounded-lg transition-all hover:bg-white/[0.06] active:bg-white/10",
-            collapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
-          )}
-          style={{ color: "rgba(255,255,255,0.45)" }}
-        >
-          <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
-          {!collapsed && "Sair"}
-        </button>
       </div>
     </aside>
   );
