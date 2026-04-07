@@ -12,7 +12,7 @@ import { LinkedContentCell } from "./ui/LinkedContentCell";
 import { Avatar } from "./ui/Avatar";
 import { COLOR } from "./constants";
 import type { Task, Person, SubItem, TaskComment, ActivityLogEntry, StatusConfig } from "./types";
-import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
+import CommentInput, { CommentAttachment, Attachment, MentionUser, MentionText } from "@/components/CommentInput";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
@@ -214,7 +214,7 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-[300] transition-all"
+        className="fixed inset-0 z-[9998] transition-all"
         style={{
           opacity: visible ? 1 : 0,
           background: "rgba(0,0,0,0.25)",
@@ -228,7 +228,7 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
 
       {/* Panel */}
       <div
-        className="fixed right-0 top-0 bottom-0 z-[310] flex flex-col bg-white transition-transform"
+        className="fixed right-0 top-0 bottom-0 z-[9999] flex flex-col bg-white transition-transform"
         style={{
           width: "min(580px, 100vw)",
           transform: visible ? "translateX(0)" : "translateX(100%)",
@@ -636,7 +636,7 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                           {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true, locale: ptBR })}
                         </span>
                       </div>
-                      {c.text && <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: COLOR.primaryText }}><Linkify text={c.text} /></p>}
+                      {c.text && <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: COLOR.primaryText }}><MentionText text={c.text} /></p>}
                       {c.attachmentUrl && c.attachmentType && (
                         <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
                       )}

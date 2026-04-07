@@ -19,7 +19,7 @@ interface Notification {
 }
 interface Props { notifications: Notification[]; filter?: "all" | "mentions"; }
 
-interface MentionUser { id: string; name: string; email: string; }
+interface MentionUser { id: string; name: string; email: string; avatar?: string | null; }
 
 const TYPE_ICON: Record<string, React.ReactNode> = {
   REJECTION:     <XCircle className="w-5 h-5 text-red-500" />,
@@ -423,10 +423,14 @@ function ReplyBox({
                     onClick={() => insertMention(user)}
                     className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors ${idx === mentionIndex ? "bg-[#fdf6ff] text-[#1a0d2c]" : "text-slate-600 hover:bg-slate-50"}`}
                   >
-                    <div className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold flex-shrink-0"
-                      style={{ background: "#1a0d2c", color: "#e67efa" }}>
-                      {user.name.charAt(0).toUpperCase()}
-                    </div>
+                    {user.avatar ? (
+                      <img src={user.avatar} alt={user.name} className="w-5 h-5 rounded-full object-cover flex-shrink-0" />
+                    ) : (
+                      <div className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold flex-shrink-0"
+                        style={{ background: "#1a0d2c", color: "#e67efa" }}>
+                        {user.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
                     <span className="font-medium truncate">{user.name}</span>
                   </button>
                 ))}

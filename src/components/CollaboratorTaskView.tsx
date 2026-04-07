@@ -476,7 +476,7 @@ export default function CollaboratorTaskView() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap flex-1">
+        <div className="flex items-center gap-2 flex-nowrap flex-1 overflow-x-auto">
           <Filter className="w-3.5 h-3.5 text-slate-400" />
           {clients.length > 1 && (
             <select value={filterClient} onChange={e => setFilterClient(e.target.value)}

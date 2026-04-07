@@ -8,7 +8,7 @@ export async function GET() {
 
   const users = await ctx.db.user.findMany({
     where: { role: { not: "CLIENT" } },
-    select: { id: true, name: true, email: true },
+    select: { id: true, name: true, email: true, avatar: true },
     orderBy: { name: "asc" },
   });
 

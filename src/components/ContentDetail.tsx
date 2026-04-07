@@ -12,7 +12,7 @@ import {
 import Link from "next/link";
 import MediaPreview, { MediaFile } from "@/components/MediaPreview";
 import { detectMediaSource } from "@/lib/media";
-import CommentInput, { CommentAttachment, Attachment, MentionUser } from "@/components/CommentInput";
+import CommentInput, { CommentAttachment, Attachment, MentionUser, MentionText } from "@/components/CommentInput";
 import ContentStepper from "@/components/ContentStepper";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
@@ -607,7 +607,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                       <span className="text-xs font-semibold text-slate-700">{c.user.name}</span>
                       <span className="text-xs text-slate-400">{format(new Date(c.createdAt), "dd/MM 'às' HH:mm")}</span>
                     </div>
-                    {c.text && <p className="text-sm text-slate-600">{c.text}</p>}
+                    {c.text && <p className="text-sm text-slate-600 whitespace-pre-wrap"><MentionText text={c.text} /></p>}
                     {c.attachmentUrl && c.attachmentType && (
                       <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
                     )}

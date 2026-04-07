@@ -4,7 +4,7 @@ import { Paperclip, Link2, ImagePlus, X, Send, Video, AtSign } from "lucide-reac
 import LoopSpinner from "@/components/LoopSpinner";
 
 export interface Attachment { url: string; type: "image" | "video" | "link"; }
-export interface MentionUser { id: string; name: string; email: string; }
+export interface MentionUser { id: string; name: string; email: string; avatar?: string | null; }
 
 interface Props {
   onSend: (text: string, attachment: Attachment | null) => Promise<void>;
@@ -50,6 +50,16 @@ export default function CommentInput({ onSend, placeholder = "Adicionar comentá
       setMentionDropdown([]);
     }
   }, [mentionUsers]);
+
+  // Auto-grow textarea
+  const autoGrow = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  }, []);
+
+  useEffect(() => { autoGrow(); }, [text, autoGrow]);
 
   function handleTextChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     const val = e.target.value;
@@ -168,9 +178,9 @@ export default function CommentInput({ onSend, placeholder = "Adicionar comentá
             onChange={handleTextChange}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            rows={rows}
+            rows={1}
             disabled={disabled || sending}
-            className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] resize-none"
+            className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#e67efa] resize-none overflow-hidden"
           />
 
           {/* Mention dropdown */}
@@ -182,10 +192,14 @@ export default function CommentInput({ onSend, placeholder = "Adicionar comentá
                   onClick={() => insertMention(user)}
                   className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left transition-colors ${idx === mentionIndex ? "bg-[#fdf6ff] text-[#1a0d2c]" : "text-slate-600 hover:bg-slate-50"}`}
                 >
-                  <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0"
-                    style={{ background: "#1a0d2c", color: "#e67efa" }}>
-                    {user.name.charAt(0).toUpperCase()}
-                  </div>
+                  {user.avatar ? (
+                    <img src={user.avatar} alt={user.name} className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
+                  ) : (
+                    <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0"
+                      style={{ background: "#1a0d2c", color: "#e67efa" }}>
+                      {user.name.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <div className="min-w-0">
                     <div className="font-medium truncate">{user.name}</div>
                     <div className="text-[10px] text-slate-400 truncate">{user.email}</div>
@@ -260,4 +274,43 @@ export function CommentAttachment({ url, type }: { url: string; type: string }) 
       <span className="truncate max-w-[200px]">{url}</span>
     </a>
   );
+}
+
+/** Renders comment text with highlighted @mentions and clickable URLs */
+export function MentionText({ text, className = "" }: { text: string; className?: string }) {
+  // Split by URLs and @mentions
+  const regex = /(https?:\/\/[^\s<]+)|(@[\w\u00C0-\u024F][\w\u00C0-\u024F\s]*?)(?=\s@|\s*$|[.,;!?)}\]"]|\s(?![A-Z\u00C0-\u024F]))/g;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match;
+
+  while ((match = regex.exec(text)) !== null) {
+    // Text before the match
+    if (match.index > lastIndex) {
+      parts.push(<span key={`t${lastIndex}`}>{text.slice(lastIndex, match.index)}</span>);
+    }
+    if (match[1]) {
+      // URL
+      parts.push(
+        <a key={`u${match.index}`} href={match[1]} target="_blank" rel="noopener noreferrer"
+          className="text-[#0073EA] hover:underline break-all" onClick={e => e.stopPropagation()}>
+          {match[1]}
+        </a>
+      );
+    } else if (match[2]) {
+      // @mention
+      parts.push(
+        <span key={`m${match.index}`} className="font-semibold" style={{ color: "#e67efa" }}>
+          {match[2]}
+        </span>
+      );
+    }
+    lastIndex = regex.lastIndex;
+  }
+  // Remaining text
+  if (lastIndex < text.length) {
+    parts.push(<span key={`t${lastIndex}`}>{text.slice(lastIndex)}</span>);
+  }
+
+  return <span className={className}>{parts}</span>;
 }
