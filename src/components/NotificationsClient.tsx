@@ -11,7 +11,7 @@ import LoopSpinner from "@/components/LoopSpinner";
 
 interface Notification {
   id: string; type: string; title: string; message: string;
-  read: boolean; createdAt: string;
+  read: boolean; createdAt: string; link?: string | null;
   content: { id: string; title: string; user?: { id: string; name: string } } | null;
   task: { id: string; title: string; clientId: string; client?: { id: string; name: string } } | null;
   taskId?: string | null;
@@ -76,6 +76,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
 
   function getContentLink(n: Notification) {
     if (n.content) return `/dashboard/content/${n.content.id}`;
+    if (n.link) return n.link;
     return null;
   }
 
@@ -85,7 +86,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
     const isMention = n.type === "MENTION";
     const isReplyOpen = replyOpen === n.id;
     const hasTask = !!n.task || !!n.taskId;
-    const hasContent = !!n.content && !n.taskId;
+    const hasContent = (!!n.content || !!n.link) && !n.taskId;
 
     return (
       <div
@@ -156,7 +157,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
                     onClick={e => { e.stopPropagation(); if (!n.read) markRead(n.id); }}
                   >
                     <ExternalLink className="w-3 h-3" />
-                    Ver conteúdo
+                    {n.content ? "Ver conteúdo" : "Ver conteúdos"}
                   </Link>
                 )}
 

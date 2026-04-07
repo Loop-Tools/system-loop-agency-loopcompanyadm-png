@@ -126,13 +126,24 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
       .catch(() => {})
       .finally(() => {
         setClientsLoading(false);
-        // Restore scroll after client list renders
-        requestAnimationFrame(() => {
-          const saved = sessionStorage.getItem("loop-sidebar-scroll");
-          if (saved && navRef.current) navRef.current.scrollTop = parseInt(saved, 10);
-        });
       });
   }, [isAdmin, operationalOpen, activeClientId]);
+
+  // Restore scroll after client list is rendered in the DOM
+  useEffect(() => {
+    if (clientsLoading) return;
+    if (folders.length === 0 && unfiledClients.length === 0) return;
+    const saved = sessionStorage.getItem("loop-sidebar-scroll");
+    if (!saved || !navRef.current) return;
+    // double rAF ensures React has committed the DOM
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (navRef.current) {
+          navRef.current.scrollTop = parseInt(saved, 10);
+        }
+      });
+    });
+  }, [clientsLoading, folders, unfiledClients]);
 
   const ROLE_LABEL: Record<string, string> = {
     ADMIN: "Admin", DIRECTOR: "Diretor", COLLABORATOR: "Colaborador", COMERCIAL: "Comercial", CLIENT: "Cliente",

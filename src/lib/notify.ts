@@ -271,6 +271,7 @@ export async function notifyClientBatch(params: {
         ? "Tens um novo conteúdo pronto para a tua aprovação."
         : `Tens ${count} conteúdos prontos para a tua aprovação.`,
       contentId: isSingle ? params.contents[0].id : null,
+      link: isSingle ? null : "/dashboard/content",
       tenantId: params.tenantId,
   });
 

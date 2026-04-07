@@ -56,7 +56,7 @@ function getBottomNav(role: string) {
 
 interface NotifItem {
   id: string; type: string; title: string; message: string;
-  read: boolean; createdAt: string;
+  read: boolean; createdAt: string; link?: string | null;
   content: { id: string; title: string; user?: { id: string; name: string } } | null;
   task: { id: string; title: string; clientId: string; client?: { id: string; name: string } } | null;
   taskId?: string | null; clientId?: string | null;
@@ -316,6 +316,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
     if (n.task) return `/dashboard/operational?clientId=${n.task.clientId}&taskId=${n.task.id}`;
     if (n.taskId && n.clientId) return `/dashboard/operational?clientId=${n.clientId}&taskId=${n.taskId}`;
     if (n.content) return `/dashboard/content/${n.content.id}`;
+    if (n.link) return n.link;
     return null;
   }
 
@@ -529,7 +530,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
                                           className="inline-flex items-center gap-1 text-xs font-semibold hover:opacity-70 transition-opacity"
                                           style={{ color: "#e67efa" }}>
                                           <ExternalLink className="w-3 h-3" />
-                                          {n.task ? "Ver tarefa" : "Ver conteúdo"}
+                                          {n.task ? "Ver tarefa" : n.content ? "Ver conteúdo" : "Ver conteúdos"}
                                         </Link>
                                       )}
                                       {canReply && (
