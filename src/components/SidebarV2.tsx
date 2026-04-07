@@ -488,25 +488,16 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         )}
       </nav>
 
-      {/* Settings */}
+      {/* User footer */}
       <div
-        className={cn("pt-3 pb-1", collapsed ? "px-2" : "px-3")}
+        className={cn("py-3", collapsed ? "px-2" : "px-3")}
         style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
       >
         <NavItem href="/dashboard/settings" label="Configurações" icon={Settings} />
-      </div>
 
-      {/* User footer */}
-      <div
-        className={cn("pb-4 pt-2", collapsed ? "px-2" : "px-3")}
-        style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
-      >
         {!collapsed ? (
-          <>
-            <a
-              href="/dashboard/settings"
-              className="flex items-center gap-3 rounded-xl px-2 py-2 transition-all hover:bg-white/[0.06] group no-underline"
-            >
+          <div className="mt-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+            <div className="flex items-center gap-3 px-2 py-2">
               {user.avatar ? (
                 <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
                   style={{ outline: "2px solid rgba(230,127,250,0.4)", outlineOffset: "1px" }} />
@@ -517,10 +508,10 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                 </div>
               )}
               <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-medium text-white/90 truncate group-hover:text-white transition-colors">{user.name}</p>
+                <p className="text-[13px] font-medium text-white/90 truncate">{user.name}</p>
                 <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.45)" }}>{user.email}</p>
               </div>
-            </a>
+            </div>
             <button
               type="button"
               onClick={() => signOut({ callbackUrl: "/login" })}
@@ -530,11 +521,10 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
               <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
               Sair
             </button>
-          </>
+          </div>
         ) : (
-          <>
-            <a href="/dashboard/settings"
-              className="flex justify-center p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors mb-2" title="Meu perfil">
+          <div className="mt-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+            <div className="flex justify-center p-1.5 mb-2">
               {user.avatar ? (
                 <img src={user.avatar} alt={user.name} className="w-7 h-7 rounded-full object-cover" />
               ) : (
@@ -543,7 +533,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
                   {user.name?.charAt(0).toUpperCase()}
                 </div>
               )}
-            </a>
+            </div>
             <button
               type="button"
               onClick={() => signOut({ callbackUrl: "/login" })}
@@ -553,7 +543,7 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
             >
               <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
             </button>
-          </>
+          </div>
         )}
       </div>
     </aside>
