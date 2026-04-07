@@ -247,15 +247,39 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         </button>
       </div>
 
-      {/* Role badge */}
-      {!collapsed && (
-        <div className="px-5 pt-4 pb-1">
-          <span
-            className="inline-flex items-center text-[11px] font-bold px-3 py-1 rounded-full tracking-wide uppercase"
-            style={{ background: "rgba(230,127,250,0.15)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.25)" }}
-          >
-            {ROLE_LABEL[user.role] ?? user.role}
-          </span>
+      {/* User profile + role */}
+      {!collapsed ? (
+        <div className="px-4 pt-4 pb-2 flex items-center gap-3">
+          {user.avatar ? (
+            <img src={user.avatar} alt={user.name} className="w-9 h-9 rounded-full object-cover flex-shrink-0"
+              style={{ outline: "2px solid rgba(230,127,250,0.4)", outlineOffset: "1px" }} />
+          ) : (
+            <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
+              style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa", outline: "2px solid rgba(230,127,250,0.3)", outlineOffset: "1px" }}>
+              {user.name?.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-[13px] font-medium text-white/90 truncate">{user.name}</p>
+            <span
+              className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide uppercase mt-0.5"
+              style={{ background: "rgba(230,127,250,0.15)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.25)" }}
+            >
+              {ROLE_LABEL[user.role] ?? user.role}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="flex justify-center pt-4 pb-2">
+          {user.avatar ? (
+            <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover"
+              style={{ outline: "2px solid rgba(230,127,250,0.4)", outlineOffset: "1px" }} />
+          ) : (
+            <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
+              style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa", outline: "2px solid rgba(230,127,250,0.3)", outlineOffset: "1px" }}>
+              {user.name?.charAt(0).toUpperCase()}
+            </div>
+          )}
         </div>
       )}
 
@@ -488,63 +512,25 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         )}
       </nav>
 
-      {/* User footer */}
+      {/* Footer: Settings + Logout */}
       <div
         className={cn("py-3", collapsed ? "px-2" : "px-3")}
         style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
       >
         <NavItem href="/dashboard/settings" label="Configurações" icon={Settings} />
-
-        {!collapsed ? (
-          <div className="mt-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-            <div className="flex items-center gap-3 px-2 py-2">
-              {user.avatar ? (
-                <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                  style={{ outline: "2px solid rgba(230,127,250,0.4)", outlineOffset: "1px" }} />
-              ) : (
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
-                  style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa", outline: "2px solid rgba(230,127,250,0.3)", outlineOffset: "1px" }}>
-                  {user.name?.charAt(0).toUpperCase()}
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-medium text-white/90 truncate">{user.name}</p>
-                <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.45)" }}>{user.email}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              className="flex items-center gap-2.5 px-3 py-2 mt-1 w-full rounded-lg text-[13px] transition-all hover:bg-red-500/10 active:bg-red-500/20"
-              style={{ color: "rgba(255,100,100,0.7)" }}
-            >
-              <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
-              Sair
-            </button>
-          </div>
-        ) : (
-          <div className="mt-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-            <div className="flex justify-center p-1.5 mb-2">
-              {user.avatar ? (
-                <img src={user.avatar} alt={user.name} className="w-7 h-7 rounded-full object-cover" />
-              ) : (
-                <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
-                  style={{ background: "rgba(230,127,250,0.2)", color: "#e67efa" }}>
-                  {user.name?.charAt(0).toUpperCase()}
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              title="Sair"
-              className="flex items-center justify-center w-full p-2.5 rounded-lg transition-all hover:bg-red-500/10 active:bg-red-500/20"
-              style={{ color: "rgba(255,100,100,0.7)" }}
-            >
-              <LogOut className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
-            </button>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => signOut({ callbackUrl: "/login" })}
+          title={collapsed ? "Sair" : undefined}
+          className={cn(
+            "flex items-center text-[13px] w-full rounded-lg transition-all hover:bg-red-500/10 active:bg-red-500/20 mt-0.5",
+            collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2.5"
+          )}
+          style={{ color: "rgba(255,100,100,0.7)" }}
+        >
+          <LogOut className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={1.5} />
+          {!collapsed && "Sair"}
+        </button>
       </div>
     </aside>
   );
