@@ -43,11 +43,38 @@ function parsePhone(raw: string): { code: string; number: string } {
   return { code: "+351", number: cleaned };
 }
 
-function formatPhoneDisplay(num: string): string {
+const PHONE_FORMATS: Record<string, (d: string) => string> = {
+  "+351": d => { // Portugal: 999 999 999
+    if (d.length <= 3) return d;
+    if (d.length <= 6) return `${d.slice(0, 3)} ${d.slice(3)}`;
+    return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 9)}`;
+  },
+  "+55": d => { // Brasil: (99) 99999-9999
+    if (d.length <= 2) return `(${d}`;
+    if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
+  },
+  "+1": d => { // EUA/Canadá: (999) 999-9999
+    if (d.length <= 3) return `(${d}`;
+    if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+    return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6, 10)}`;
+  },
+  "+44": d => { // UK: 9999 999 9999
+    if (d.length <= 4) return d;
+    if (d.length <= 7) return `${d.slice(0, 4)} ${d.slice(4)}`;
+    return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7, 11)}`;
+  },
+};
+
+function formatPhoneDisplay(num: string, countryCode: string): string {
   const d = num.replace(/\D/g, "");
+  const formatter = PHONE_FORMATS[countryCode];
+  if (formatter) return formatter(d);
+  // Default: groups of 3
   if (d.length <= 3) return d;
   if (d.length <= 6) return `${d.slice(0, 3)} ${d.slice(3)}`;
-  return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 9)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
+  return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 9)} ${d.slice(9)}`;
 }
 
 export default function PhoneInput({ value, onChange, placeholder = "Telefone", className = "" }: PhoneInputProps) {
@@ -100,9 +127,10 @@ export default function PhoneInput({ value, onChange, placeholder = "Telefone", 
           </button>
           <input
             type="tel"
-            value={formatPhoneDisplay(number)}
+            value={formatPhoneDisplay(number, countryCode)}
             onChange={(e) => {
-              const raw = e.target.value.replace(/\D/g, "").slice(0, 15);
+              const maxLen = countryCode === "+55" ? 11 : countryCode === "+1" ? 10 : countryCode === "+44" ? 11 : 15;
+              const raw = e.target.value.replace(/\D/g, "").slice(0, maxLen);
               setNumber(raw);
               emitChange(countryCode, raw);
             }}
