@@ -9,7 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 
   const comments = await ctx.db.taskComment.findMany({
     where: { taskId: params.id },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatar: true } } },
     orderBy: { createdAt: "asc" },
   });
 
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       attachmentUrl: attachmentUrl || null, attachmentType: attachmentType || null,
       tenantId: ctx.tenantId,
     },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatar: true } } },
   });
 
   // FIX 8: Log comment activity

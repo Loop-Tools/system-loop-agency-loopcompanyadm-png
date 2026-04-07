@@ -82,6 +82,16 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
   useEffect(() => {
     setDraft(task);
     setSubitems(task.subItems || []);
+    // If the task came from the light list (no comments/activity), fetch full data
+    if (!task.taskComments) {
+      fetch(`/api/tasks/${task.id}`).then(r => r.ok ? r.json() : null).then(full => {
+        if (full) {
+          setDraft(full);
+          setSubitems(full.subItems || []);
+          onUpdate(full);
+        }
+      }).catch(() => {});
+    }
   }, [task.id]);
 
   function handleClose() {
