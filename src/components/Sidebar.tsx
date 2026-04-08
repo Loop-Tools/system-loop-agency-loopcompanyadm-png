@@ -7,7 +7,7 @@ import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Link2, Users, LogOut, UserCheck, X, BarChart2,
-  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks, FolderPlus, Check,
+  ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, ListChecks, FolderPlus, Check, TrendingUp,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 
@@ -34,7 +34,9 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
   const searchParams = useSearchParams();
   const isAdmin = user.role === "ADMIN" || user.role === "DIRECTOR";
   const isCollaborator = user.role === "COLLABORATOR";
-  const isInternal = isAdmin || isCollaborator;
+  const isComercial = user.role === "COMERCIAL";
+  const canSeeComercial = isAdmin || isComercial;
+  const isInternal = isAdmin || isCollaborator || isComercial;
 
   const isOnOperational = pathname.startsWith("/dashboard/operational");
   const activeClientId = searchParams.get("clientId");
@@ -104,10 +106,13 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
 
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    ...(!isCollaborator ? [{ href: "/dashboard/content", label: "Conteúdos", icon: FileText }] : []),
-    ...(!isCollaborator ? [{ href: "/dashboard/insights", label: "Insights", icon: BarChart2 }] : []),
-    ...(isInternal
+    ...(!isCollaborator && !isComercial ? [{ href: "/dashboard/content", label: "Conteúdos", icon: FileText }] : []),
+    ...(!isCollaborator && !isComercial ? [{ href: "/dashboard/insights", label: "Insights", icon: BarChart2 }] : []),
+    ...(isInternal && !isComercial
       ? [{ href: "/dashboard/my-tasks", label: "Minhas Tarefas", icon: ClipboardList }]
+      : []),
+    ...(canSeeComercial
+      ? [{ href: "/dashboard/crm", label: "Comercial", icon: TrendingUp }]
       : []),
     ...(isAdmin
       ? [
@@ -149,7 +154,7 @@ export default function Sidebar({ user, isOpen = false, onClose, collapsed = fal
         <div className="px-6 pt-4 pb-1">
           <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
             style={{ background: "rgba(230,127,250,0.15)", color: "#e67efa", border: "1px solid rgba(230,127,250,0.3)" }}>
-            {user.role === "ADMIN" ? "Admin" : user.role === "DIRECTOR" ? "Diretor" : isCollaborator ? "Colaborador" : "Cliente"}
+            {user.role === "ADMIN" ? "Admin" : user.role === "DIRECTOR" ? "Diretor" : isCollaborator ? "Colaborador" : isComercial ? "Comercial" : "Cliente"}
           </span>
         </div>
       )}

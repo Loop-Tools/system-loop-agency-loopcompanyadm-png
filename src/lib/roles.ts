@@ -13,10 +13,16 @@ export function isAdminOnly(role: string): boolean {
   return role === "ADMIN";
 }
 
-/** Roles com acesso ao CRM */
+/** Roles com acesso ao CRM / aba Comercial */
 export function hasCrmAccess(role: string): boolean {
   return role === "ADMIN" || role === "DIRECTOR" || role === "COMERCIAL";
 }
+
+/**
+ * Roles que podem ser atribuídas a tarefas (collaborator/reviewer/assignee).
+ * COMERCIAL é colaborador interno mas NÃO entra em pickers de tarefas.
+ */
+export const TASK_ASSIGNABLE_ROLES = ["ADMIN", "DIRECTOR", "COLLABORATOR"] as const;
 
 /** Roles permitidas ao criar um membro de equipa */
 export const INTERNAL_ROLES = ["ADMIN", "DIRECTOR", "COLLABORATOR", "COMERCIAL"] as const;

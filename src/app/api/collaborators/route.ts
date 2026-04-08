@@ -10,7 +10,7 @@ export async function GET() {
   }
 
   const collaborators = await ctx.db.user.findMany({
-    where: { role: { in: ["COLLABORATOR", "DIRECTOR"] } },
+    where: { role: { in: ["COLLABORATOR", "DIRECTOR", "COMERCIAL"] } },
     select: {
       id: true, name: true, email: true, role: true, createdAt: true,
       collaboratorOf: {

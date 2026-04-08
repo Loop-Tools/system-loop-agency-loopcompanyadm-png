@@ -36,6 +36,7 @@ export default async function DashboardPage() {
   if (!ctx) redirect("/login");
 
   const role = ctx.role;
+  if (role === "COMERCIAL") redirect("/dashboard/crm");
   const isAdmin = isAdminLevel(role);
   const isCollaborator = role === "COLLABORATOR";
 

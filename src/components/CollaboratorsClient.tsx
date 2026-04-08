@@ -13,11 +13,12 @@ interface Collaborator {
 }
 interface Props { collaborators: Collaborator[]; clients: Client[]; }
 
-const ROLE_LABELS: Record<string, string> = { ADMIN: "Admin", DIRECTOR: "Diretor", COLLABORATOR: "Colaborador" };
+const ROLE_LABELS: Record<string, string> = { ADMIN: "Admin", DIRECTOR: "Diretor", COLLABORATOR: "Colaborador", COMERCIAL: "Comercial" };
 const ROLE_COLORS: Record<string, string> = {
   ADMIN: "bg-red-100 text-red-700",
   DIRECTOR: "bg-blue-100 text-blue-700",
   COLLABORATOR: "bg-[#1a0d2c]/10 text-[#1a0d2c]",
+  COMERCIAL: "bg-emerald-100 text-emerald-700",
 };
 
 export default function CollaboratorsClient({ collaborators: initial, clients }: Props) {
