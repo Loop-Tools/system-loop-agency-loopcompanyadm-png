@@ -1,6 +1,6 @@
 import { getTenantContext } from "@/lib/tenant";
 import { redirect } from "next/navigation";
-import { isAdminLevel } from "@/lib/roles";
+import { isAdminLevel, TASK_ASSIGNABLE_ROLES } from "@/lib/roles";
 import OperationalCalendar from "@/components/OperationalCalendar";
 
 export default async function OperationalCalendarPage() {
@@ -15,7 +15,7 @@ export default async function OperationalCalendarPage() {
       orderBy: { name: "asc" },
     }),
     ctx.db.user.findMany({
-      where: { role: { in: ["ADMIN", "DIRECTOR", "COLLABORATOR"] } },
+      where: { role: { in: [...TASK_ASSIGNABLE_ROLES] } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),

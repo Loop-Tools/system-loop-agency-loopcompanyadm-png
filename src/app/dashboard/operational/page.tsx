@@ -1,6 +1,6 @@
 import { getTenantContext } from "@/lib/tenant";
 import { redirect } from "next/navigation";
-import { isAdminLevel } from "@/lib/roles";
+import { isAdminLevel, TASK_ASSIGNABLE_ROLES } from "@/lib/roles";
 import OperationalView from "@/components/OperationalView";
 import OperationalClientPicker from "@/components/OperationalClientPicker";
 
@@ -13,7 +13,7 @@ export default async function OperationalPage({ searchParams }: { searchParams: 
 
   const [internalUsers, client, allClients] = await Promise.all([
     ctx.db.user.findMany({
-      where: { role: { in: ["ADMIN", "DIRECTOR", "COLLABORATOR"] } },
+      where: { role: { in: [...TASK_ASSIGNABLE_ROLES] } },
       select: { id: true, name: true, role: true, avatar: true },
       orderBy: { name: "asc" },
     }),

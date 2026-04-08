@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { getTenantContext } from "@/lib/tenant";
-import { isInternalRole } from "@/lib/roles";
+import { isInternalRole, TASK_ASSIGNABLE_ROLES } from "@/lib/roles";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 
@@ -107,7 +107,7 @@ async function executeTool(
 
     case "list_collaborators": {
       const users = await db.user.findMany({
-        where: { role: { in: ["ADMIN", "DIRECTOR", "COLLABORATOR"] } },
+        where: { role: { in: [...TASK_ASSIGNABLE_ROLES] } },
         select: { id: true, name: true, role: true },
         orderBy: { name: "asc" },
       });

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTenantContext } from "@/lib/tenant";
-import { isAdminLevel } from "@/lib/roles";
+import { isAdminLevel, TASK_ASSIGNABLE_ROLES } from "@/lib/roles";
 import TasksOverviewClient from "@/components/TasksOverviewClient";
 
 export default async function TasksPage() {
@@ -26,7 +26,7 @@ export default async function TasksPage() {
       orderBy: { name: "asc" },
     }),
     ctx.db.user.findMany({
-      where: { role: { in: ["COLLABORATOR", "DIRECTOR", "ADMIN"] } },
+      where: { role: { in: [...TASK_ASSIGNABLE_ROLES] } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
