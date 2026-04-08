@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useSession } from "next-auth/react";
 import { X, Trash2, Plus, Paperclip, Link2, ExternalLink, Calendar as CalendarIcon, ChevronDown, ChevronRight } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -63,6 +64,9 @@ function activityLabel(entry: ActivityLogEntry): string {
 }
 
 export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName, onClose, onUpdate, onDelete, mentionUsers = [], readOnly = false }: TaskDetailSlideOverProps) {
+  const { data: session } = useSession();
+  const currentUserId = session?.user?.id ?? null;
+  const canDeleteAnyComment = session?.user?.role === "ADMIN" || session?.user?.role === "DIRECTOR";
   const [tab, setTab] = useState<Tab>("details");
   const [draft, setDraft] = useState(task);
   const [saving, setSaving] = useState(false);
@@ -121,8 +125,11 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
       });
       if (res.ok) {
         const updated = await res.json();
-        onUpdate(updated);
+        // Start the close animation first, then push the update to the parent
+        // AFTER the slide-over has unmounted. This prevents a race where the
+        // parent's state update could re-render the sidebar mid-close.
         handleClose();
+        setTimeout(() => onUpdate(updated), 300);
       }
     } finally { setSaving(false); }
   }
@@ -152,6 +159,22 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
         setComment("");
       }
     } finally { setSendingComment(false); }
+  }
+
+  async function handleDeleteComment(commentId: string) {
+    const previous = draft.taskComments || [];
+    const next = previous.filter(c => c.id !== commentId);
+    const optimistic = { ...draft, taskComments: next };
+    setDraft(optimistic);
+    onUpdate(optimistic);
+    const res = await fetch(`/api/tasks/${task.id}/comment/${commentId}`, { method: "DELETE" });
+    if (!res.ok) {
+      // Roll back on failure
+      const rolledBack = { ...draft, taskComments: previous };
+      setDraft(rolledBack);
+      onUpdate(rolledBack);
+      showToast("Não foi possível eliminar o comentário.", "error");
+    }
   }
 
   async function handleSendCommentWithAttachment(text: string, attachment: Attachment | null) {
@@ -666,23 +689,37 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                     Sem comentários ainda.
                   </p>
                 )}
-                {comments.map((c: TaskComment) => (
-                  <div key={c.id} className="flex gap-3">
-                    <Avatar name={c.user.name} avatar={c.user.avatar} size={32} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-baseline gap-2 mb-1">
-                        <span className="font-semibold" style={{ fontSize: 13, color: COLOR.primaryText }}>{c.user.name}</span>
-                        <span style={{ fontSize: 12, color: COLOR.secondaryText }}>
-                          {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true, locale: ptBR })}
-                        </span>
+                {comments.map((c: TaskComment) => {
+                  const canDelete = canDeleteAnyComment || (currentUserId !== null && c.user.id === currentUserId);
+                  return (
+                    <div key={c.id} className="flex gap-3 group">
+                      <Avatar name={c.user.name} avatar={c.user.avatar} size={32} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline gap-2 mb-1">
+                          <span className="font-semibold" style={{ fontSize: 13, color: COLOR.primaryText }}>{c.user.name}</span>
+                          <span style={{ fontSize: 12, color: COLOR.secondaryText }}>
+                            {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true, locale: ptBR })}
+                          </span>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteComment(c.id)}
+                              className="ml-auto opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-50 transition-all"
+                              style={{ color: COLOR.danger }}
+                              title="Eliminar comentário"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        {c.text && <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: COLOR.primaryText }}><MentionText text={c.text} /></p>}
+                        {c.attachmentUrl && c.attachmentType && (
+                          <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
+                        )}
                       </div>
-                      {c.text && <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: COLOR.primaryText }}><MentionText text={c.text} /></p>}
-                      {c.attachmentUrl && c.attachmentType && (
-                        <CommentAttachment url={c.attachmentUrl} type={c.attachmentType} />
-                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <div className="p-4 border-t" style={{ borderColor: COLOR.border }}>
                 <CommentInput onSend={handleSendCommentWithAttachment} placeholder="Escrever uma atualização..." mentionUsers={mentionUsers} />

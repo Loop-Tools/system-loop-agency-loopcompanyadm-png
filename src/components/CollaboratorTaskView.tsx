@@ -429,7 +429,9 @@ export default function CollaboratorTaskView() {
     recentLocalUpdates.current.add(updated.id);
     setTimeout(() => recentLocalUpdates.current.delete(updated.id), 3000);
     setTasks(all => all.map(t => t.id === updated.id ? { ...t, ...updated } as any : t));
-    setSelectedTask(updated);
+    // Only refresh the slide-over data if it's still showing the same task.
+    // Functional form avoids stale closures and prevents reopening after the user has closed it.
+    setSelectedTask(prev => (prev && prev.id === updated.id ? updated : prev));
   }
 
   function handleDelete(id: string) {
