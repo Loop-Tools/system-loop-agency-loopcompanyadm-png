@@ -689,17 +689,18 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
 
           {/* ADMIN_REVIEW: admin approves for client or rejects back to collaborator */}
           {isAdmin && status === "ADMIN_REVIEW" && (
-            <div className="bg-white rounded-xl border border-blue-200 shadow-sm p-5">
+            <div className="bg-white rounded-xl border border-violet-200 shadow-sm p-5">
               <h3 className="font-semibold text-[#1a0d2c] mb-1">Revisão Interna</h3>
               <p className="text-xs text-slate-500 mb-4">O colaborador submeteu este conteúdo. Aprova para enviar ao cliente ou devolve com feedback.</p>
               {!adminFeedbackMode ? (
                 <div className="space-y-3">
                   <button onClick={handleAdminApproveWithCheck} disabled={loading}
-                    className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg text-white bg-blue-500 hover:bg-blue-600 transition-colors disabled:opacity-50">
+                    className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
+                    style={{ background: "linear-gradient(135deg, #e67efa 0%, #b870fc 100%)", color: "#1a0d2c", boxShadow: "0 4px 14px rgba(230,127,250,0.35)" }}>
                     <CheckCircle2 className="w-5 h-5" /> Aprovar para o cliente
                   </button>
                   <button onClick={() => setAdminFeedbackMode(true)} disabled={loading}
-                    className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-lg border border-orange-200 text-orange-600 bg-orange-50 hover:bg-orange-100">
+                    className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-xl text-sm border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50">
                     <XCircle className="w-5 h-5" /> Devolver ao colaborador
                   </button>
                 </div>
