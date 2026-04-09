@@ -1,10 +1,12 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { detectMediaSource } from "@/lib/media";
-import { Plus, Trash2, Upload, Link2, X } from "lucide-react";
+import { Plus, Trash2, Upload, Link2, X, HardDrive } from "lucide-react";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
+import DrivePickerModal from "@/components/drive/DrivePickerModal";
+import ConnectDrivePrompt from "@/components/drive/ConnectDrivePrompt";
 
 const ALL_NETWORKS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "Twitter/X"];
 
@@ -23,6 +25,39 @@ export default function ContentForm({ clients, onSuccess }: Props) {
   });
   const [mediaEntries, setMediaEntries] = useState<MediaEntry[]>([{ url: "", label: "", inputType: "link" }]);
   const fileRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // Drive picker state
+  const [driveConnected, setDriveConnected] = useState<boolean | null>(null);
+  const [driveCanManage, setDriveCanManage] = useState(false);
+  const [drivePickerForIndex, setDrivePickerForIndex] = useState<number | null>(null);
+  const [showConnectPrompt, setShowConnectPrompt] = useState(false);
+
+  // Check Drive connection status once on mount
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/drive/status")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((data) => {
+        if (cancelled) return;
+        setDriveConnected(!!data.connected);
+        setDriveCanManage(!!data.canManage);
+      })
+      .catch(() => {
+        if (!cancelled) setDriveConnected(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  function handleDriveClick(index: number) {
+    // Ensure the entry is in "link" mode since the Drive URL will populate it.
+    setMedia(index, { inputType: "link" });
+    if (driveConnected === null) return; // still loading
+    if (!driveConnected) {
+      setShowConnectPrompt(true);
+      return;
+    }
+    setDrivePickerForIndex(index);
+  }
 
   function setField(f: string, v: any) { setForm((p) => ({ ...p, [f]: v })); }
   function toggleNet(n: string) {
@@ -173,6 +208,15 @@ export default function ContentForm({ clients, onSuccess }: Props) {
                     <Upload className="w-3 h-3" /> Upload
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleDriveClick(i)}
+                  disabled={driveConnected === null}
+                  title="Escolher do Google Drive"
+                  className="flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 transition-colors disabled:opacity-50"
+                >
+                  <HardDrive className="w-3 h-3" /> Adicionar do Drive
+                </button>
                 {mediaEntries.length > 1 && (
                   <button type="button" onClick={() => removeMedia(i)} className="ml-auto text-slate-400 hover:text-red-500">
                     <Trash2 className="w-4 h-4" />
@@ -236,6 +280,23 @@ export default function ContentForm({ clients, onSuccess }: Props) {
         {loading && <LoopSpinner className="w-4 h-4" />}
         {loading ? "Criando..." : "Criar Conteúdo"}
       </button>
+
+      <DrivePickerModal
+        open={drivePickerForIndex !== null}
+        onClose={() => setDrivePickerForIndex(null)}
+        onSelect={(picked) => {
+          if (drivePickerForIndex !== null) {
+            setMedia(drivePickerForIndex, { url: picked.url, inputType: "link" });
+          }
+          setDrivePickerForIndex(null);
+        }}
+      />
+
+      <ConnectDrivePrompt
+        open={showConnectPrompt}
+        onClose={() => setShowConnectPrompt(false)}
+        isAdmin={driveCanManage}
+      />
     </form>
   );
 }
