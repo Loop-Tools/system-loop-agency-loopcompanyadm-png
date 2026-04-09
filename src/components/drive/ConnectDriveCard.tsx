@@ -5,6 +5,7 @@ import { HardDrive, Lock } from "lucide-react";
 interface Props {
   canConnect: boolean;
   errorParam?: string | null;
+  errorDetail?: string | null;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -15,7 +16,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   auth_failed: "Falha ao autenticar com o Google.",
 };
 
-export default function ConnectDriveCard({ canConnect, errorParam }: Props) {
+export default function ConnectDriveCard({ canConnect, errorParam, errorDetail }: Props) {
   const errorMsg = errorParam ? ERROR_MESSAGES[errorParam] || "Erro na conexão." : null;
 
   return (
@@ -32,7 +33,12 @@ export default function ConnectDriveCard({ canConnect, errorParam }: Props) {
 
       {errorMsg && (
         <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">
-          {errorMsg}
+          <div>{errorMsg}</div>
+          {errorDetail && (
+            <div className="mt-2 font-mono text-[11px] text-rose-600 break-all">
+              {errorDetail}
+            </div>
+          )}
         </div>
       )}
 

@@ -17,9 +17,16 @@ interface Props {
 export default function DriveClient({ role, initialStatus }: Props) {
   const params = useSearchParams();
   const errorParam = params.get("error");
+  const errorDetail = params.get("detail");
 
   if (!initialStatus.connected) {
-    return <ConnectDriveCard canConnect={role === "ADMIN"} errorParam={errorParam} />;
+    return (
+      <ConnectDriveCard
+        canConnect={role === "ADMIN"}
+        errorParam={errorParam}
+        errorDetail={errorDetail}
+      />
+    );
   }
 
   return (
