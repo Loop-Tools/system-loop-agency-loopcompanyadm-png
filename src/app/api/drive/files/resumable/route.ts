@@ -31,11 +31,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Google returns a CORS-enabled upload URL only if the session-creation
+    // request carries the browser's Origin. We trust the request's own Origin
+    // header (the browser always sets it on cross-origin-capable requests).
+    const origin =
+      req.headers.get("origin") ||
+      (req.headers.get("referer")
+        ? new URL(req.headers.get("referer")!).origin
+        : null);
+    if (!origin) {
+      return NextResponse.json(
+        { error: "Origin header ausente — recarregue a página" },
+        { status: 400 }
+      );
+    }
+
     const { uploadUrl } = await createResumableUploadSession(ctx.tenantId, {
       name: body.name,
       mimeType: body.mimeType,
       size: body.size,
       parentId: body.parentId,
+      origin,
     });
 
     return NextResponse.json({ uploadUrl });

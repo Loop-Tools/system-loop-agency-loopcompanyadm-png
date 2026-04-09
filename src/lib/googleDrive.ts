@@ -210,6 +210,10 @@ export async function uploadFile(
  * upload URL. The browser will then PUT the file bytes directly to that URL,
  * bypassing the Vercel 4.5MB function body limit.
  *
+ * IMPORTANT: we forward the browser's Origin to Google so the upload URL
+ * returned is CORS-enabled for that origin. Without this, the browser's PUT
+ * fails the preflight and shows a generic network error.
+ *
  * See: https://developers.google.com/drive/api/guides/manage-uploads#resumable
  */
 export async function createResumableUploadSession(
@@ -219,6 +223,7 @@ export async function createResumableUploadSession(
     mimeType: string;
     size: number;
     parentId?: string;
+    origin: string;
   }
 ): Promise<{ uploadUrl: string }> {
   const { oauth2Client, rootFolderId } = await getDriveClientForTenant(tenantId);
@@ -241,6 +246,10 @@ export async function createResumableUploadSession(
         "Content-Type": "application/json; charset=UTF-8",
         "X-Upload-Content-Type": opts.mimeType,
         "X-Upload-Content-Length": String(opts.size),
+        // Forwarding the browser's origin makes Google return a CORS-enabled
+        // upload URL. Without this, the subsequent PUT from the browser fails
+        // the CORS preflight.
+        Origin: opts.origin,
       },
       body: JSON.stringify(metadata),
     }

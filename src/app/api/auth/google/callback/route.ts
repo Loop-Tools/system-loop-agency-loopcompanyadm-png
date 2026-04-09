@@ -63,8 +63,6 @@ export async function GET(req: NextRequest) {
     return driveRedirect("/dashboard/drive?connected=true");
   } catch (error) {
     console.error("Google Drive callback error:", error);
-    const msg = error instanceof Error ? error.message : String(error);
-    // TODO: remove this detailed error once the Drive integration is verified in prod.
-    return driveRedirect(`/dashboard/drive?error=auth_failed&detail=${encodeURIComponent(msg.slice(0, 200))}`);
+    return driveRedirect("/dashboard/drive?error=auth_failed");
   }
 }
