@@ -31,6 +31,13 @@ model Tenant {
   smtpPass     String?                         // encrypted
   smtpFrom     String?
 
+  // Google Drive integration (per-tenant)
+  googleDriveRefreshToken String?              // encrypted (AES-256-GCM)
+  googleDriveRootFolderId String?              // optional Drive folder ID used as root; null = "My Drive" root
+  googleDriveAccountEmail String?              // display: "Connected as x@company.com"
+  googleDriveConnectedAt  DateTime?
+  googleDriveConnectedBy  String?              // userId of the ADMIN who connected
+
   // Stripe Billing
   stripeCustomerId     String?  @unique
   stripeSubscriptionId String?

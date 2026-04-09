@@ -1,0 +1,481 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Folder, File as FileIcon, Image as ImageIcon, FileText, FileVideo, FileAudio,
+  Upload, FolderPlus, MoreVertical, Download, Pencil, Trash2, Loader2, Home, ChevronRight, LogOut,
+} from "lucide-react";
+
+interface DriveFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  size?: string | null;
+  modifiedTime?: string | null;
+  thumbnailLink?: string | null;
+  webViewLink?: string | null;
+  iconLink?: string | null;
+}
+
+interface BreadcrumbItem {
+  id: string;
+  name: string;
+}
+
+interface Props {
+  role: string;
+  accountEmail: string | null;
+  connectedByName: string | null;
+}
+
+const FOLDER_MIME = "application/vnd.google-apps.folder";
+const MUTATING_ROLES = new Set(["ADMIN", "DIRECTOR", "COLLABORATOR", "COMERCIAL"]);
+
+function getFileIcon(mimeType: string) {
+  if (mimeType === FOLDER_MIME) return Folder;
+  if (mimeType.startsWith("image/")) return ImageIcon;
+  if (mimeType.startsWith("video/")) return FileVideo;
+  if (mimeType.startsWith("audio/")) return FileAudio;
+  if (mimeType.includes("document") || mimeType.includes("text") || mimeType.includes("pdf")) return FileText;
+  return FileIcon;
+}
+
+function formatBytes(size?: string | null) {
+  if (!size) return "—";
+  const n = Number(size);
+  if (Number.isNaN(n)) return "—";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+function formatDate(iso?: string | null) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("pt-PT", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+export default function DriveBrowser({ role, accountEmail, connectedByName }: Props) {
+  const [folderStack, setFolderStack] = useState<BreadcrumbItem[]>([]);
+  const [files, setFiles] = useState<DriveFile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{ name: string; pct: number } | null>(null);
+  const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const canMutate = MUTATING_ROLES.has(role);
+  const isAdmin = role === "ADMIN";
+  const currentFolderId = folderStack[folderStack.length - 1]?.id || null;
+
+  const loadFolder = useCallback(async (folderId: string | null) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const url = folderId ? `/api/drive/files?folderId=${folderId}` : "/api/drive/files";
+      const res = await fetch(url);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || "Erro ao listar");
+      }
+      const data = await res.json();
+      setFiles(data.files || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro desconhecido");
+      setFiles([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFolder(currentFolderId);
+  }, [currentFolderId, loadFolder]);
+
+  // Close action menu on outside click
+  useEffect(() => {
+    if (!menuOpenFor) return;
+    const onClick = () => setMenuOpenFor(null);
+    window.addEventListener("click", onClick);
+    return () => window.removeEventListener("click", onClick);
+  }, [menuOpenFor]);
+
+  const openFolder = (folder: DriveFile) => {
+    setFolderStack((s) => [...s, { id: folder.id, name: folder.name }]);
+  };
+
+  const goToBreadcrumb = (index: number) => {
+    // index -1 = root
+    setFolderStack((s) => s.slice(0, index + 1));
+  };
+
+  const handleUploadClick = () => fileInputRef.current?.click();
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = ""; // allow re-uploading same file
+    await uploadViaResumable(file);
+  };
+
+  /**
+   * Uploads via resumable session — works for any file size and bypasses
+   * the Vercel 4.5MB function body limit by PUTting the bytes straight to
+   * Google after getting the upload URL from our API.
+   */
+  async function uploadViaResumable(file: File) {
+    setUploadProgress({ name: file.name, pct: 0 });
+    try {
+      // 1. Ask our API for an upload session URL
+      const initRes = await fetch("/api/drive/files/resumable", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: file.name,
+          mimeType: file.type || "application/octet-stream",
+          size: file.size,
+          parentId: currentFolderId || undefined,
+        }),
+      });
+      if (!initRes.ok) {
+        const j = await initRes.json().catch(() => ({}));
+        throw new Error(j.error || "Falha ao iniciar upload");
+      }
+      const { uploadUrl } = await initRes.json();
+
+      // 2. PUT file bytes directly to Google
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            setUploadProgress({ name: file.name, pct: Math.round((ev.loaded / ev.total) * 100) });
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(`Upload falhou: ${xhr.status} ${xhr.responseText}`));
+        };
+        xhr.onerror = () => reject(new Error("Erro de rede no upload"));
+        xhr.send(file);
+      });
+
+      await loadFolder(currentFolderId);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Erro no upload");
+    } finally {
+      setUploadProgress(null);
+    }
+  }
+
+  const handleCreateFolder = async () => {
+    if (!newFolderName.trim()) return;
+    const res = await fetch("/api/drive/folders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newFolderName.trim(), parentId: currentFolderId || undefined }),
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      alert(j.error || "Erro ao criar pasta");
+      return;
+    }
+    setCreatingFolder(false);
+    setNewFolderName("");
+    await loadFolder(currentFolderId);
+  };
+
+  const handleDelete = async (file: DriveFile) => {
+    if (!confirm(`Mover "${file.name}" para o lixo?`)) return;
+    const res = await fetch(`/api/drive/files/${file.id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      alert(j.error || "Erro ao deletar");
+      return;
+    }
+    await loadFolder(currentFolderId);
+  };
+
+  const handleRename = async (file: DriveFile, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed || trimmed === file.name) {
+      setRenaming(null);
+      return;
+    }
+    const res = await fetch(`/api/drive/files/${file.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: trimmed }),
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      alert(j.error || "Erro ao renomear");
+    }
+    setRenaming(null);
+    await loadFolder(currentFolderId);
+  };
+
+  const handleDownload = (file: DriveFile) => {
+    window.open(`/api/drive/files/${file.id}/download`, "_blank");
+  };
+
+  const handleDisconnect = async () => {
+    if (!confirm("Desconectar Google Drive? Toda a equipa perderá acesso até reconectar.")) return;
+    const res = await fetch("/api/auth/google/disconnect", { method: "POST" });
+    if (res.ok) window.location.reload();
+    else alert("Erro ao desconectar");
+  };
+
+  // Sort: folders first, then files, both alphabetical
+  const sorted = useMemo(() => {
+    return [...files].sort((a, b) => {
+      const af = a.mimeType === FOLDER_MIME;
+      const bf = b.mimeType === FOLDER_MIME;
+      if (af && !bf) return -1;
+      if (!af && bf) return 1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [files]);
+
+  return (
+    <div className="space-y-4">
+      {/* Header — connection info + actions */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-400 font-medium">Conectado</p>
+            <p className="text-sm text-slate-700">
+              {accountEmail || "—"}
+              {connectedByName && <span className="text-slate-400"> · por {connectedByName}</span>}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {canMutate && (
+              <>
+                <button
+                  onClick={() => setCreatingFolder(true)}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm text-slate-700"
+                >
+                  <FolderPlus className="w-4 h-4" />
+                  Nova pasta
+                </button>
+              </>
+            )}
+            <button
+              onClick={handleUploadClick}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium"
+            >
+              <Upload className="w-4 h-4" />
+              Upload
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              onChange={handleFileSelected}
+            />
+            {isAdmin && (
+              <button
+                onClick={handleDisconnect}
+                title="Desconectar Drive"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-sm text-slate-600 hover:text-rose-600"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-1 mt-3 text-sm">
+          <button
+            onClick={() => goToBreadcrumb(-1)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-slate-100 text-slate-600"
+          >
+            <Home className="w-3.5 h-3.5" />
+            Início
+          </button>
+          {folderStack.map((f, i) => (
+            <div key={f.id} className="flex items-center gap-1">
+              <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
+              <button
+                onClick={() => goToBreadcrumb(i)}
+                className="px-2 py-1 rounded hover:bg-slate-100 text-slate-600 truncate max-w-[200px]"
+              >
+                {f.name}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Upload progress */}
+        {uploadProgress && (
+          <div className="mt-3 p-3 rounded-lg bg-violet-50 border border-violet-100">
+            <div className="flex items-center justify-between text-sm mb-1">
+              <span className="text-violet-800 truncate max-w-[70%]">{uploadProgress.name}</span>
+              <span className="text-violet-600 font-medium">{uploadProgress.pct}%</span>
+            </div>
+            <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-violet-600 transition-all"
+                style={{ width: `${uploadProgress.pct}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* New folder inline input */}
+        {creatingFolder && (
+          <div className="mt-3 flex items-center gap-2">
+            <input
+              autoFocus
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleCreateFolder();
+                if (e.key === "Escape") {
+                  setCreatingFolder(false);
+                  setNewFolderName("");
+                }
+              }}
+              placeholder="Nome da pasta"
+              className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-violet-400"
+            />
+            <button
+              onClick={handleCreateFolder}
+              className="px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm"
+            >
+              Criar
+            </button>
+            <button
+              onClick={() => { setCreatingFolder(false); setNewFolderName(""); }}
+              className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm text-slate-600"
+            >
+              Cancelar
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* File list */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-12 flex items-center justify-center text-slate-400">
+            <Loader2 className="w-5 h-5 animate-spin mr-2" />
+            Carregando…
+          </div>
+        ) : error ? (
+          <div className="p-8 text-center text-rose-600">{error}</div>
+        ) : sorted.length === 0 ? (
+          <div className="p-12 text-center text-slate-400">
+            <Folder className="w-12 h-12 mx-auto mb-3 text-slate-200" />
+            Pasta vazia
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {sorted.map((file) => {
+              const Icon = getFileIcon(file.mimeType);
+              const isFolderItem = file.mimeType === FOLDER_MIME;
+              const isRenaming = renaming?.id === file.id;
+
+              return (
+                <li
+                  key={file.id}
+                  className="group flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition"
+                >
+                  <button
+                    onClick={() => isFolderItem && openFolder(file)}
+                    className={`flex items-center gap-3 flex-1 min-w-0 text-left ${
+                      isFolderItem ? "cursor-pointer" : "cursor-default"
+                    }`}
+                    disabled={!isFolderItem}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                        isFolderItem ? "bg-violet-50 text-violet-600" : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      {isRenaming ? (
+                        <input
+                          autoFocus
+                          value={renaming!.value}
+                          onChange={(e) => setRenaming({ id: file.id, value: e.target.value })}
+                          onBlur={() => handleRename(file, renaming!.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleRename(file, renaming!.value);
+                            if (e.key === "Escape") setRenaming(null);
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full px-2 py-1 border border-violet-300 rounded text-sm focus:outline-none"
+                        />
+                      ) : (
+                        <p className="text-sm font-medium text-slate-800 truncate">{file.name}</p>
+                      )}
+                      <p className="text-xs text-slate-400">
+                        {isFolderItem ? "Pasta" : formatBytes(file.size)} · {formatDate(file.modifiedTime)}
+                      </p>
+                    </div>
+                  </button>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+                    {!isFolderItem && (
+                      <button
+                        onClick={() => handleDownload(file)}
+                        title="Baixar"
+                        className="p-2 rounded-lg hover:bg-slate-200 text-slate-500"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                    )}
+                    {canMutate && (
+                      <div className="relative" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          onClick={() => setMenuOpenFor(menuOpenFor === file.id ? null : file.id)}
+                          className="p-2 rounded-lg hover:bg-slate-200 text-slate-500"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                        {menuOpenFor === file.id && (
+                          <div className="absolute right-0 top-full mt-1 w-40 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-10">
+                            <button
+                              onClick={() => {
+                                setRenaming({ id: file.id, value: file.name });
+                                setMenuOpenFor(null);
+                              }}
+                              className="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                            >
+                              <Pencil className="w-4 h-4" />
+                              Renomear
+                            </button>
+                            <button
+                              onClick={() => {
+                                handleDelete(file);
+                                setMenuOpenFor(null);
+                              }}
+                              className="w-full px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50 flex items-center gap-2"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              Deletar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
