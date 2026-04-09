@@ -18,6 +18,8 @@ export default function DriveClient({ role, initialStatus }: Props) {
   const params = useSearchParams();
   const errorParam = params.get("error");
   const errorDetail = params.get("detail");
+  const initialFolderId = params.get("folderId");
+  const initialFileId = params.get("fileId");
 
   if (!initialStatus.connected) {
     return (
@@ -34,6 +36,8 @@ export default function DriveClient({ role, initialStatus }: Props) {
       role={role}
       accountEmail={initialStatus.accountEmail}
       connectedByName={initialStatus.connectedByName}
+      initialFolderId={initialFolderId}
+      initialFileId={initialFileId}
     />
   );
 }

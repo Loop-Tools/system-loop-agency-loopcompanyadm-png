@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { X, Trash2, Plus, Paperclip, Link2, ExternalLink, Calendar as CalendarIcon, ChevronDown, ChevronRight } from "lucide-react";
+import { X, Trash2, Plus, Paperclip, Link2, ExternalLink, Calendar as CalendarIcon, ChevronDown, ChevronRight, HardDrive, Folder } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusPill } from "./ui/StatusPill";
@@ -17,26 +18,43 @@ import CommentInput, { CommentAttachment, Attachment, MentionUser, MentionText }
 import ConfirmModal from "@/components/ConfirmModal";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
+import DrivePickerModal from "@/components/drive/DrivePickerModal";
+import { parseDriveUrl, driveInternalHref } from "@/lib/driveUrl";
 
 type Tab = "details" | "subitems" | "comments" | "activity";
 
-/** Renders text with clickable links */
+/** Renders text with clickable links. Google Drive URLs (files and folders
+ *  in the tenant's connected Drive) are rewritten to internal deep links so
+ *  clicking them opens the in-app Drive browser instead of drive.google.com.
+ *  Google Docs/Sheets/Slides fall through as external links. */
 function Linkify({ text }: { text: string }) {
   const urlRegex = /(https?:\/\/[^\s<]+)/g;
   const parts = text.split(urlRegex);
   return (
     <>
-      {parts.map((part, i) =>
-        urlRegex.test(part) ? (
+      {parts.map((part, i) => {
+        if (!urlRegex.test(part)) return <span key={i}>{part}</span>;
+        const parsed = parseDriveUrl(part);
+        if (parsed) {
+          return (
+            <Link
+              key={i}
+              href={driveInternalHref(parsed)}
+              className="text-violet-600 hover:text-violet-700 hover:underline break-all font-medium"
+              onClick={e => e.stopPropagation()}
+            >
+              {part}
+            </Link>
+          );
+        }
+        return (
           <a key={i} href={part} target="_blank" rel="noopener noreferrer"
             className="text-[#0073EA] hover:underline break-all"
             onClick={e => e.stopPropagation()}>
             {part}
           </a>
-        ) : (
-          <span key={i}>{part}</span>
-        )
-      )}
+        );
+      })}
     </>
   );
 }
@@ -79,6 +97,7 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
   const [visible, setVisible] = useState(false);
   const [showLinkInput, setShowLinkInput] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
+  const [showDrivePicker, setShowDrivePicker] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
 
   useEffect(() => { requestAnimationFrame(() => setVisible(true)); }, []);
@@ -486,25 +505,50 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: COLOR.secondaryText }}>Link</label>
-                  {draft.contentUrl ? (
-                    <div className="flex items-center gap-1.5 border rounded-lg px-3 py-2.5" style={{ borderColor: COLOR.blue }}>
-                      <ExternalLink className="w-3.5 h-3.5 flex-shrink-0" style={{ color: COLOR.blue }} />
-                      <a href={draft.contentUrl} target="_blank" rel="noopener noreferrer"
-                        className="text-xs truncate hover:underline flex-1" style={{ color: COLOR.blue }}>
-                        {draft.contentUrl}
-                      </a>
-                      <button type="button" onClick={() => setDraft(d => ({ ...d, contentUrl: null }))}
-                        className="p-0.5 rounded hover:bg-red-50 flex-shrink-0" style={{ color: COLOR.danger }}>
-                        <X className="w-3 h-3" />
+                  {draft.contentUrl ? (() => {
+                    const parsedDrive = parseDriveUrl(draft.contentUrl);
+                    const internalHref = parsedDrive ? driveInternalHref(parsedDrive) : null;
+                    const Icon = parsedDrive
+                      ? (parsedDrive.kind === "folder" ? Folder : HardDrive)
+                      : ExternalLink;
+                    const borderColor = parsedDrive ? "#8B5CF6" : COLOR.blue;
+                    const textColor = parsedDrive ? "#7c3aed" : COLOR.blue;
+                    return (
+                      <div className="flex items-center gap-1.5 border rounded-lg px-3 py-2.5" style={{ borderColor }}>
+                        <Icon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: textColor }} />
+                        {internalHref ? (
+                          <Link href={internalHref}
+                            className="text-xs truncate hover:underline flex-1"
+                            style={{ color: textColor }}>
+                            {parsedDrive?.kind === "folder" ? "Abrir pasta no Drive" : "Abrir arquivo no Drive"} — {draft.contentUrl}
+                          </Link>
+                        ) : (
+                          <a href={draft.contentUrl} target="_blank" rel="noopener noreferrer"
+                            className="text-xs truncate hover:underline flex-1" style={{ color: textColor }}>
+                            {draft.contentUrl}
+                          </a>
+                        )}
+                        <button type="button" onClick={() => setDraft(d => ({ ...d, contentUrl: null }))}
+                          className="p-0.5 rounded hover:bg-red-50 flex-shrink-0" style={{ color: COLOR.danger }}>
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })() : !showLinkInput ? (
+                    <div className="flex gap-1.5">
+                      <button onClick={() => setShowLinkInput(true)}
+                        className="flex items-center gap-1.5 border rounded-lg px-3 py-2.5 flex-1 hover:bg-slate-50 transition-colors"
+                        style={{ borderColor: COLOR.border, color: COLOR.secondaryText, fontSize: 13 }}>
+                        <Link2 className="w-3.5 h-3.5" />
+                        <span>Anexar link</span>
+                      </button>
+                      <button onClick={() => setShowDrivePicker(true)}
+                        className="flex items-center gap-1.5 border rounded-lg px-3 py-2.5 hover:bg-violet-50 transition-colors"
+                        style={{ borderColor: "#ddd6fe", color: "#7c3aed", fontSize: 13 }}>
+                        <HardDrive className="w-3.5 h-3.5" />
+                        <span>Escolher do Drive</span>
                       </button>
                     </div>
-                  ) : !showLinkInput ? (
-                    <button onClick={() => setShowLinkInput(true)}
-                      className="flex items-center gap-1.5 border rounded-lg px-3 py-2.5 w-full hover:bg-slate-50 transition-colors"
-                      style={{ borderColor: COLOR.border, color: COLOR.secondaryText, fontSize: 13 }}>
-                      <Link2 className="w-3.5 h-3.5" />
-                      <span>Anexar link</span>
-                    </button>
                   ) : (
                     <div className="border rounded-lg px-3 py-2 space-y-1.5" style={{ borderColor: COLOR.border }}>
                       <input type="url" value={linkUrl} onChange={e => setLinkUrl(e.target.value)}
@@ -784,6 +828,15 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
           onCancel={() => setConfirmDelete(false)}
         />
       )}
+
+      <DrivePickerModal
+        open={showDrivePicker}
+        onClose={() => setShowDrivePicker(false)}
+        onSelect={(picked) => {
+          setDraft(d => ({ ...d, contentUrl: picked.url }));
+          setShowDrivePicker(false);
+        }}
+      />
     </>
   );
 }

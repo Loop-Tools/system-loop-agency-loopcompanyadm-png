@@ -26,6 +26,10 @@ interface Props {
   role: string;
   accountEmail: string | null;
   connectedByName: string | null;
+  /** Deep link: open the browser already navigated into this folder */
+  initialFolderId?: string | null;
+  /** Deep link: open the browser at the parent folder of this file, highlighted */
+  initialFileId?: string | null;
 }
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";
@@ -55,7 +59,13 @@ function formatDate(iso?: string | null) {
   return new Date(iso).toLocaleDateString("pt-PT", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-export default function DriveBrowser({ role, accountEmail, connectedByName }: Props) {
+export default function DriveBrowser({
+  role,
+  accountEmail,
+  connectedByName,
+  initialFolderId,
+  initialFileId,
+}: Props) {
   const [folderStack, setFolderStack] = useState<BreadcrumbItem[]>([]);
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,6 +75,7 @@ export default function DriveBrowser({ role, accountEmail, connectedByName }: Pr
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const canMutate = MUTATING_ROLES.has(role);
@@ -91,9 +102,70 @@ export default function DriveBrowser({ role, accountEmail, connectedByName }: Pr
     }
   }, []);
 
+  // Deep-link handling: if an initial folderId or fileId was passed (via
+  // query string), resolve its path and seed the folder stack on mount.
+  // We only do this once on mount — after that the user navigates normally.
+  useEffect(() => {
+    let cancelled = false;
+    async function resolveDeepLink() {
+      try {
+        if (initialFileId) {
+          // Fetch the file's metadata to learn its parent folder.
+          const res = await fetch(`/api/drive/files/${initialFileId}`);
+          if (!res.ok) throw new Error("Arquivo não encontrado no Drive deste tenant");
+          const { file } = await res.json();
+          setHighlightId(file.id);
+          // If it's a folder itself, open into it; otherwise go to the parent.
+          if (file.mimeType === FOLDER_MIME) {
+            await seedFolderStack(file.id);
+          } else {
+            const parentId = file.parents?.[0];
+            if (parentId) {
+              await seedFolderStack(parentId);
+            }
+          }
+        } else if (initialFolderId) {
+          await seedFolderStack(initialFolderId);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : "Erro ao abrir link do Drive");
+        }
+      }
+    }
+
+    async function seedFolderStack(folderId: string) {
+      // Use the list endpoint to get the breadcrumb in one call.
+      const res = await fetch(`/api/drive/files?folderId=${folderId}`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || "Erro ao abrir pasta");
+      }
+      const data = await res.json();
+      if (cancelled) return;
+      const stack: BreadcrumbItem[] = (data.breadcrumb || []).map(
+        (b: { id: string; name: string }) => ({ id: b.id, name: b.name })
+      );
+      setFolderStack(stack);
+    }
+
+    resolveDeepLink();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     loadFolder(currentFolderId);
   }, [currentFolderId, loadFolder]);
+
+  // Clear the highlight after a few seconds so the row animation fades out.
+  useEffect(() => {
+    if (!highlightId) return;
+    const t = setTimeout(() => setHighlightId(null), 4000);
+    return () => clearTimeout(t);
+  }, [highlightId]);
 
   // Close action menu on outside click
   useEffect(() => {
@@ -382,10 +454,13 @@ export default function DriveBrowser({ role, accountEmail, connectedByName }: Pr
               const isFolderItem = file.mimeType === FOLDER_MIME;
               const isRenaming = renaming?.id === file.id;
 
+              const isHighlighted = highlightId === file.id;
               return (
                 <li
                   key={file.id}
-                  className="group flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition"
+                  className={`group flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition ${
+                    isHighlighted ? "bg-violet-50 ring-2 ring-violet-300 ring-inset" : ""
+                  }`}
                 >
                   <button
                     onClick={() => isFolderItem && openFolder(file)}
