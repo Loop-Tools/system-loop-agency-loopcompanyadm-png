@@ -133,11 +133,13 @@ export async function whatsappClientBatch(params: {
     ? params.firstContentTitle
     : `${params.count} conteúdos para aprovar`;
 
-  const contentLink = params.firstContentId
-    ? buildMagicLink(params.firstContentId, params.magicToken)
-    : buildMagicLink(null, params.magicToken);
+  // Batch (>1): link to content list; single: link to specific content
+  const contentLink = params.count > 1
+    ? buildMagicLink(null, params.magicToken)
+    : params.firstContentId
+      ? buildMagicLink(params.firstContentId, params.magicToken)
+      : buildMagicLink(null, params.magicToken);
 
-  // Use group template for batch, single template for individual
   if (params.count > 1) {
     return sendTemplate(params.clientPhone, "notificacao_conteudo_grupo", [
       params.clientName,
