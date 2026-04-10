@@ -124,6 +124,24 @@ export async function listFolder(
   };
 }
 
+/** Search files by name across the entire Drive */
+export async function searchFiles(
+  tenantId: string,
+  query: string
+): Promise<DriveFile[]> {
+  const { drive } = await getDriveClientForTenant(tenantId);
+  const escaped = query.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const res = await drive.files.list({
+    q: `name contains '${escaped}' and trashed = false`,
+    fields: LIST_FIELDS,
+    orderBy: "modifiedTime desc",
+    pageSize: 50,
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
+  });
+  return res.data.files || [];
+}
+
 /** Fetch metadata for a single file/folder */
 export async function getFileMetadata(
   tenantId: string,

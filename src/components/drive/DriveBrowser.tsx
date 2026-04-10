@@ -363,6 +363,24 @@ export default function DriveBrowser({
     setSelected(new Set());
   };
 
+  const handleBatchDelete = async () => {
+    const toDelete = files.filter((f) => selected.has(f.id));
+    if (!confirm(`Mover ${toDelete.length} arquivo(s) para o lixo?`)) return;
+    const errors: string[] = [];
+    for (const file of toDelete) {
+      const res = await fetch(`/api/drive/files/${file.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        errors.push(`${file.name}: ${j.error || "Erro"}`);
+      }
+    }
+    setSelected(new Set());
+    await loadFolder(currentFolderId);
+    if (errors.length > 0) {
+      alert(`Falha em ${errors.length} arquivo(s):\n${errors.join("\n")}`);
+    }
+  };
+
   const handleDisconnect = async () => {
     if (!confirm("Desconectar Google Drive? Toda a equipa perderá acesso até reconectar.")) return;
     const res = await fetch("/api/auth/google/disconnect", { method: "POST" });
@@ -518,8 +536,17 @@ export default function DriveBrowser({
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium"
             >
               <Download className="w-4 h-4" />
-              Baixar selecionados
+              Baixar
             </button>
+            {canMutate && (
+              <button
+                onClick={handleBatchDelete}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium"
+              >
+                <Trash2 className="w-4 h-4" />
+                Excluir
+              </button>
+            )}
             <button
               onClick={() => setSelected(new Set())}
               className="px-3 py-1.5 rounded-lg border border-violet-200 hover:bg-violet-100 text-sm text-violet-600"

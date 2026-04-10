@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { X, Folder, File as FileIcon, Loader2, Home, ChevronRight, Check } from "lucide-react";
+import { X, Folder, File as FileIcon, Loader2, Home, ChevronRight, Check, Search } from "lucide-react";
 
 interface DriveFile {
   id: string;
@@ -37,7 +37,10 @@ export default function DrivePickerModal({ open, onClose, onSelect, allowFolders
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<DriveFile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<DriveFile[] | null>(null);
   const currentFolderId = folderStack[folderStack.length - 1]?.id || null;
+  const isSearching = searchResults !== null;
 
   const load = useCallback(async (folderId: string | null) => {
     setLoading(true);
@@ -60,16 +63,54 @@ export default function DrivePickerModal({ open, onClose, onSelect, allowFolders
     }
   }, []);
 
+  const handleSearch = useCallback(async (q: string) => {
+    const trimmed = q.trim();
+    if (!trimmed) {
+      setSearchResults(null);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setSelected(null);
+    try {
+      const res = await fetch(`/api/drive/files?q=${encodeURIComponent(trimmed)}`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || "Erro ao pesquisar");
+      }
+      const data = await res.json();
+      setSearchResults(data.files || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro");
+      setSearchResults([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Debounce search
+  useEffect(() => {
+    if (!open) return;
+    if (!searchQuery.trim()) {
+      setSearchResults(null);
+      return;
+    }
+    const timer = setTimeout(() => handleSearch(searchQuery), 400);
+    return () => clearTimeout(timer);
+  }, [searchQuery, open, handleSearch]);
+
   useEffect(() => {
     if (!open) return;
     // Reset state on open so a fresh picker starts at root
     setFolderStack([]);
     setSelected(null);
+    setSearchQuery("");
+    setSearchResults(null);
     load(null);
   }, [open, load]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || isSearching) return;
     load(currentFolderId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentFolderId]);
@@ -88,8 +129,8 @@ export default function DrivePickerModal({ open, onClose, onSelect, allowFolders
 
   const handleRowClick = (file: DriveFile) => {
     if (file.mimeType === FOLDER_MIME) {
-      // Double behavior: single click selects (if allowed), double-click opens.
-      // We keep it simple: single click opens the folder.
+      setSearchQuery("");
+      setSearchResults(null);
       setFolderStack((s) => [...s, { id: file.id, name: file.name }]);
     } else {
       setSelected(file);
@@ -113,14 +154,17 @@ export default function DrivePickerModal({ open, onClose, onSelect, allowFolders
 
   const goToBreadcrumb = (index: number) => setFolderStack((s) => s.slice(0, index + 1));
 
-  // Sort: folders first, then files, alpha
-  const sorted = [...files].sort((a, b) => {
-    const af = a.mimeType === FOLDER_MIME;
-    const bf = b.mimeType === FOLDER_MIME;
-    if (af && !bf) return -1;
-    if (!af && bf) return 1;
-    return a.name.localeCompare(b.name);
-  });
+  const displayFiles = isSearching ? searchResults : files;
+  // Sort: folders first, then files, alpha (search results keep server order)
+  const sorted = isSearching
+    ? displayFiles
+    : [...displayFiles].sort((a, b) => {
+        const af = a.mimeType === FOLDER_MIME;
+        const bf = b.mimeType === FOLDER_MIME;
+        if (af && !bf) return -1;
+        if (!af && bf) return 1;
+        return a.name.localeCompare(b.name);
+      });
 
   return (
     <div
@@ -142,7 +186,30 @@ export default function DrivePickerModal({ open, onClose, onSelect, allowFolders
           </button>
         </div>
 
+        {/* Search */}
+        <div className="px-5 py-2 border-b border-slate-100">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Pesquisar no Drive…"
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-violet-400 placeholder:text-slate-400"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => { setSearchQuery(""); setSearchResults(null); }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-slate-100 text-slate-400"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Breadcrumb */}
+        {!isSearching && (
         <div className="flex items-center flex-wrap gap-1 px-5 py-2 text-sm border-b border-slate-100 bg-slate-50/50">
           <button
             onClick={() => setFolderStack([])}
@@ -163,6 +230,7 @@ export default function DrivePickerModal({ open, onClose, onSelect, allowFolders
             </div>
           ))}
         </div>
+        )}
 
         {/* List */}
         <div className="flex-1 overflow-y-auto">
@@ -174,7 +242,9 @@ export default function DrivePickerModal({ open, onClose, onSelect, allowFolders
           ) : error ? (
             <div className="p-8 text-center text-rose-600 text-sm">{error}</div>
           ) : sorted.length === 0 ? (
-            <div className="p-12 text-center text-slate-400 text-sm">Pasta vazia</div>
+            <div className="p-12 text-center text-slate-400 text-sm">
+              {isSearching ? "Nenhum resultado encontrado" : "Pasta vazia"}
+            </div>
           ) : (
             <ul className="divide-y divide-slate-100">
               {sorted.map((file) => {

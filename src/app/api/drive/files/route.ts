@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
-import { listFolder, uploadFile, getFolderPath } from "@/lib/googleDrive";
+import { listFolder, uploadFile, getFolderPath, searchFiles } from "@/lib/googleDrive";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,14 @@ export async function GET(req: NextRequest) {
   try {
     const ctx = await getTenantContext();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const q = req.nextUrl.searchParams.get("q")?.trim();
+
+    // Search mode: return flat results across the whole Drive
+    if (q) {
+      const files = await searchFiles(ctx.tenantId, q);
+      return NextResponse.json({ files, nextPageToken: null, currentFolderId: null, breadcrumb: [] });
+    }
 
     const folderId = req.nextUrl.searchParams.get("folderId") || undefined;
     const pageToken = req.nextUrl.searchParams.get("pageToken") || undefined;
