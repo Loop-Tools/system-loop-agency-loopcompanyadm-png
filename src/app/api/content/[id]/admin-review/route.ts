@@ -53,16 +53,40 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       data: { status: "ADMIN_REVIEW_REJECTED", adminFeedback: feedback },
     });
 
-    // FIX 9: Notify collaborator — awaited (not fire-and-forget)
+    // Notify collaborator — awaited (not fire-and-forget).
+    // If the content itself has no collaborator assigned, fall back to the
+    // collaborator of the linked task. Same pattern as client-review.
     try {
-      if (content.collaborator) {
+      let collaborator: { id: string; email: string } | null = content.collaborator
+        ? { id: content.collaborator.id, email: content.collaborator.email }
+        : null;
+
+      if (!collaborator) {
+        const linkedTask = await ctx.db.task.findFirst({
+          where: { contentId: content.id, collaboratorId: { not: null } },
+          select: { collaborator: { select: { id: true, email: true } } },
+        });
+        if (linkedTask?.collaborator) {
+          collaborator = {
+            id: linkedTask.collaborator.id,
+            email: linkedTask.collaborator.email,
+          };
+        }
+      }
+
+      if (collaborator) {
         await notifyCollaboratorRejection({
           contentId: content.id,
           contentTitle: content.title,
           feedback,
-          collaborator: { id: content.collaborator.id, email: content.collaborator.email },
+          collaborator,
           tenantId: ctx.tenantId,
         });
+      } else {
+        console.warn(
+          `admin-review reject: no collaborator found for content ${content.id} ` +
+          `(neither on content nor on linked task) — nobody notified`
+        );
       }
     } catch (e) { console.error("notify collaborator rejection error:", e); }
 
