@@ -15,6 +15,7 @@ import { detectMediaSource } from "@/lib/media";
 import CommentInput, { CommentAttachment, Attachment, MentionUser, MentionText } from "@/components/CommentInput";
 import ContentStepper from "@/components/ContentStepper";
 import ConfirmModal from "@/components/ConfirmModal";
+import AdminRejectModal from "@/components/AdminRejectModal";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
 import { useSSE } from "@/hooks/useSSE";
@@ -274,8 +275,7 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   }
 
   // ─── New workflow handlers ────────────────────────────────────────────────
-  const [adminFeedback, setAdminFeedback] = useState("");
-  const [adminFeedbackMode, setAdminFeedbackMode] = useState(false);
+  const [adminRejectOpen, setAdminRejectOpen] = useState(false);
   const [clientRejectMode, setClientRejectMode] = useState(false);
   const [clientRejectReason, setClientRejectReason] = useState("");
 
@@ -349,16 +349,20 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
     } finally { setLoading(false); }
   }
 
-  async function handleAdminRejectToCollaborator() {
-    if (!adminFeedback.trim()) return;
-    setLoading(true);
+  // Admin rejection is handled entirely by AdminRejectModal (see below)
+  // which creates the feedback comment + image comments + flips the status
+  // in one flow, then calls the onSuccess callback below.
+  async function handleAdminRejectSuccess() {
+    setStatus("ADMIN_REVIEW_REJECTED");
+    showToast("Conteúdo devolvido ao colaborador.", "info");
+    // Refresh comments list so the new feedback/image comments appear
     try {
-      const res = await fetch(`/api/content/${content.id}/admin-review`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reject", feedback: adminFeedback }),
-      });
-      if (res.ok) { const data = await res.json(); setStatus(data.status); setAdminFeedbackMode(false); setAdminFeedback(""); showToast("Conteúdo devolvido ao colaborador.", "info"); router.refresh(); }
-    } finally { setLoading(false); }
+      const res = await fetch(`/api/content/${content.id}/comment`);
+      if (res.ok) setComments(await res.json());
+    } catch {
+      // Non-fatal — the router.refresh below will also update things.
+    }
+    router.refresh();
   }
 
   async function handleClientApprove() {
@@ -692,36 +696,17 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
             <div className="bg-white rounded-xl border border-violet-200 shadow-sm p-5">
               <h3 className="font-semibold text-[#1a0d2c] mb-1">Revisão Interna</h3>
               <p className="text-xs text-slate-500 mb-4">O colaborador submeteu este conteúdo. Aprova para enviar ao cliente ou devolve com feedback.</p>
-              {!adminFeedbackMode ? (
-                <div className="space-y-3">
-                  <button onClick={handleAdminApproveWithCheck} disabled={loading}
-                    className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
-                    style={{ background: "linear-gradient(135deg, #e67efa 0%, #b870fc 100%)", color: "#1a0d2c", boxShadow: "0 4px 14px rgba(230,127,250,0.35)" }}>
-                    <CheckCircle2 className="w-5 h-5" /> Aprovar para o cliente
-                  </button>
-                  <button onClick={() => setAdminFeedbackMode(true)} disabled={loading}
-                    className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-xl text-sm border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50">
-                    <XCircle className="w-5 h-5" /> Devolver ao colaborador
-                  </button>
-                </div>
-              ) : (
-                <div>
-                  <p className="text-sm text-slate-600 mb-2">Feedback para o colaborador:</p>
-                  <textarea value={adminFeedback} onChange={(e) => setAdminFeedback(e.target.value)} rows={3}
-                    placeholder="O que precisa de ser corrigido..."
-                    className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none mb-3" />
-                  <div className="space-y-2">
-                    <button onClick={handleAdminRejectToCollaborator} disabled={loading || !adminFeedback.trim()}
-                      className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-2.5 rounded-lg disabled:opacity-50">
-                      Confirmar Devolução
-                    </button>
-                    <button onClick={() => { setAdminFeedbackMode(false); setAdminFeedback(""); }}
-                      className="w-full text-slate-500 text-sm py-2 rounded-lg border border-slate-200 hover:bg-slate-50">
-                      Cancelar
-                    </button>
-                  </div>
-                </div>
-              )}
+              <div className="space-y-3">
+                <button onClick={handleAdminApproveWithCheck} disabled={loading}
+                  className="w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm disabled:opacity-50 transition-all hover:scale-[1.01] active:scale-[0.99]"
+                  style={{ background: "linear-gradient(135deg, #e67efa 0%, #b870fc 100%)", color: "#1a0d2c", boxShadow: "0 4px 14px rgba(230,127,250,0.35)" }}>
+                  <CheckCircle2 className="w-5 h-5" /> Aprovar para o cliente
+                </button>
+                <button onClick={() => setAdminRejectOpen(true)} disabled={loading}
+                  className="w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-xl text-sm border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50">
+                  <XCircle className="w-5 h-5" /> Devolver ao colaborador
+                </button>
+              </div>
             </div>
           )}
 
@@ -1187,6 +1172,13 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
           </div>
         </div>
       )}
+
+      <AdminRejectModal
+        open={adminRejectOpen}
+        contentId={content.id}
+        onClose={() => setAdminRejectOpen(false)}
+        onSuccess={handleAdminRejectSuccess}
+      />
     </div>
   );
 }
