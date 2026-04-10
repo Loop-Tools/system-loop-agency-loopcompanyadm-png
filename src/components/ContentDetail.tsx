@@ -710,19 +710,19 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
             </div>
           )}
 
-          {/* ADMIN_REVIEW_REJECTED: collaborator sees feedback */}
+          {/* ADMIN_REVIEW_REJECTED: collaborator sees the rejection state.
+              The feedback text + reference images live in the comments thread now,
+              so we don't duplicate them here. */}
           {canSeeInternal && status === "ADMIN_REVIEW_REJECTED" && (
-            <div className="rounded-xl border border-orange-200 bg-orange-50 p-5">
-              <div className="flex items-center gap-2 mb-2">
-                <XCircle className="w-4 h-4 text-orange-600 flex-shrink-0" />
-                <h3 className="font-semibold text-orange-800 text-sm">Devolvido ao editor</h3>
+            <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+              <div className="flex items-center gap-2 mb-3">
+                <XCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                <h3 className="font-semibold text-red-800 text-sm">Devolvido ao editor</h3>
               </div>
-              {content.adminFeedback && (
-                <div className="bg-white rounded-lg p-3 mb-3 border border-orange-100">
-                  <p className="text-xs font-semibold text-slate-500 mb-1">Feedback do admin:</p>
-                  <p className="text-sm text-slate-700">{content.adminFeedback}</p>
-                </div>
-              )}
+              <p className="text-xs text-red-700/80 mb-3">
+                Vê o feedback do admin e as imagens de referência nos comentários abaixo.
+              </p>
+
               {isCollaborator && (
                 <button onClick={async () => {
                   setLoading(true);

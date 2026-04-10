@@ -142,8 +142,8 @@ export default function AdminRejectModal({ open, contentId, onClose, onSuccess }
         {/* Header */}
         <div className="flex items-start justify-between px-6 py-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-100 flex items-center justify-center">
-              <XCircle className="w-5 h-5 text-orange-600" />
+            <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center">
+              <XCircle className="w-5 h-5 text-red-600" />
             </div>
             <div>
               <h2 className="text-base font-semibold text-slate-800">
@@ -176,7 +176,7 @@ export default function AdminRejectModal({ open, contentId, onClose, onSuccess }
               rows={10}
               placeholder="O que precisa de ser corrigido? Sê específico — diz exactamente o que mudar, onde, e porquê."
               disabled={submitting}
-              className="w-full border border-slate-200 rounded-xl p-4 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 resize-y min-h-[180px]"
+              className="w-full border border-slate-200 rounded-xl p-4 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-y min-h-[180px]"
             />
           </div>
 
@@ -268,7 +268,7 @@ export default function AdminRejectModal({ open, contentId, onClose, onSuccess }
             <button
               onClick={handleSubmit}
               disabled={!feedback.trim() || busy}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {submitting ? "A devolver…" : "Confirmar devolução"}
