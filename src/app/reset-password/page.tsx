@@ -22,6 +22,7 @@ function ResetForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
+  const welcome = searchParams.get("welcome") === "1";
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -65,7 +66,9 @@ function ResetForm() {
     return (
       <div className="text-center">
         <CheckCircle2 className="w-14 h-14 mx-auto mb-3" style={{ color: "#e67efa" }} />
-        <p className="font-bold text-[#1a0d2c] text-lg mb-2">Senha redefinida!</p>
+        <p className="font-bold text-[#1a0d2c] text-lg mb-2">
+          {welcome ? "Tudo pronto!" : "Senha redefinida!"}
+        </p>
         <p className="text-sm text-slate-500">A redirecionar para o login...</p>
       </div>
     );
@@ -74,8 +77,14 @@ function ResetForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <h2 className="text-2xl font-bold mb-1" style={{ color: "#1a0d2c" }}>Nova senha</h2>
-        <p className="text-sm mb-6" style={{ color: "#94a3b8" }}>Escolhe uma nova senha para a tua conta.</p>
+        <h2 className="text-2xl font-bold mb-1" style={{ color: "#1a0d2c" }}>
+          {welcome ? "Bem-vindo ao Loop" : "Nova senha"}
+        </h2>
+        <p className="text-sm mb-6" style={{ color: "#94a3b8" }}>
+          {welcome
+            ? "A tua conta está pronta. Define uma senha para entrares no teu workspace."
+            : "Escolhe uma nova senha para a tua conta."}
+        </p>
       </div>
 
       {error && (
