@@ -1,10 +1,12 @@
 "use client";
-import { useState, useRef } from "react";
-import { X, Plus, Trash2, Upload, Link2 } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { X, Plus, Trash2, Upload, Link2, HardDrive } from "lucide-react";
 import { detectMediaSource } from "@/lib/media";
 import { COLOR } from "./constants";
 import type { Task } from "./types";
 import LoopSpinner from "@/components/LoopSpinner";
+import DrivePickerModal from "@/components/drive/DrivePickerModal";
+import ConnectDrivePrompt from "@/components/drive/ConnectDrivePrompt";
 
 const ALL_NETWORKS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "Twitter/X"];
 
@@ -31,6 +33,37 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
     { url: "", label: "Vídeo (Reels)", inputType: "link" },
   ]);
   const fileRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // Drive picker state — same pattern as ContentForm.tsx
+  const [driveConnected, setDriveConnected] = useState<boolean | null>(null);
+  const [driveCanManage, setDriveCanManage] = useState(false);
+  const [drivePickerForIndex, setDrivePickerForIndex] = useState<number | null>(null);
+  const [showConnectPrompt, setShowConnectPrompt] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/drive/status")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((data) => {
+        if (cancelled) return;
+        setDriveConnected(!!data.connected);
+        setDriveCanManage(!!data.canManage);
+      })
+      .catch(() => {
+        if (!cancelled) setDriveConnected(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  function handleDriveClick(index: number) {
+    setMedia(index, { inputType: "link" });
+    if (driveConnected === null) return;
+    if (!driveConnected) {
+      setShowConnectPrompt(true);
+      return;
+    }
+    setDrivePickerForIndex(index);
+  }
 
   function setField(f: string, v: any) { setForm(p => ({ ...p, [f]: v })); }
 
@@ -257,6 +290,15 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
                           <Upload className="w-3 h-3" /> Upload
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDriveClick(i)}
+                        disabled={driveConnected === null}
+                        title="Escolher do Google Drive"
+                        className="flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 transition-colors disabled:opacity-50"
+                      >
+                        <HardDrive className="w-3 h-3" /> Adicionar do Drive
+                      </button>
                       {mediaEntries.length > 1 && (
                         <button type="button" onClick={() => removeMedia(i)} className="ml-auto" style={{ color: COLOR.danger }}>
                           <Trash2 className="w-4 h-4" />
@@ -346,6 +388,23 @@ export function ContentFormModal({ taskId, clientId, clientName, onClose, onSucc
           </form>
         </div>
       </div>
+
+      <DrivePickerModal
+        open={drivePickerForIndex !== null}
+        onClose={() => setDrivePickerForIndex(null)}
+        onSelect={(picked) => {
+          if (drivePickerForIndex !== null) {
+            setMedia(drivePickerForIndex, { url: picked.url, inputType: "link" });
+          }
+          setDrivePickerForIndex(null);
+        }}
+      />
+
+      <ConnectDrivePrompt
+        open={showConnectPrompt}
+        onClose={() => setShowConnectPrompt(false)}
+        isAdmin={driveCanManage}
+      />
     </>
   );
 }

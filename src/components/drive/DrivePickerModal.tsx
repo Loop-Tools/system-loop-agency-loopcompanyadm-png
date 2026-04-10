@@ -124,7 +124,7 @@ export default function DrivePickerModal({ open, onClose, onSelect, allowFolders
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[11000] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <div
