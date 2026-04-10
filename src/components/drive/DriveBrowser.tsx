@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Folder, File as FileIcon, Image as ImageIcon, FileText, FileVideo, FileAudio,
   Upload, FolderPlus, MoreVertical, Download, Pencil, Trash2, Loader2, Home, ChevronRight, LogOut,
+  Eye, X, CheckSquare, Square,
 } from "lucide-react";
 
 interface DriveFile {
@@ -33,7 +34,23 @@ interface Props {
 }
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";
+const GOOGLE_APPS_MIMES = new Set([
+  "application/vnd.google-apps.document",
+  "application/vnd.google-apps.spreadsheet",
+  "application/vnd.google-apps.presentation",
+  "application/vnd.google-apps.form",
+  "application/vnd.google-apps.drawing",
+]);
 const MUTATING_ROLES = new Set(["ADMIN", "DIRECTOR", "COLLABORATOR", "COMERCIAL"]);
+
+function getPreviewType(mimeType: string): "image" | "video" | "audio" | "pdf" | "google-app" | "other" {
+  if (GOOGLE_APPS_MIMES.has(mimeType)) return "google-app";
+  if (mimeType.startsWith("image/")) return "image";
+  if (mimeType.startsWith("video/")) return "video";
+  if (mimeType.startsWith("audio/")) return "audio";
+  if (mimeType === "application/pdf") return "pdf";
+  return "other";
+}
 
 function getFileIcon(mimeType: string) {
   if (mimeType === FOLDER_MIME) return Folder;
@@ -76,6 +93,8 @@ export default function DriveBrowser({
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const canMutate = MUTATING_ROLES.has(role);
@@ -176,6 +195,7 @@ export default function DriveBrowser({
   }, [menuOpenFor]);
 
   const openFolder = (folder: DriveFile) => {
+    setSelected(new Set());
     setFolderStack((s) => [...s, { id: folder.id, name: folder.name }]);
   };
 
@@ -303,6 +323,44 @@ export default function DriveBrowser({
 
   const handleDownload = (file: DriveFile) => {
     window.open(`/api/drive/files/${file.id}/download`, "_blank");
+  };
+
+  const toggleSelect = (fileId: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(fileId)) next.delete(fileId);
+      else next.add(fileId);
+      return next;
+    });
+  };
+
+  const selectableFiles = useMemo(
+    () => files.filter((f) => f.mimeType !== FOLDER_MIME),
+    [files]
+  );
+
+  const toggleSelectAll = () => {
+    if (selected.size === selectableFiles.length) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(selectableFiles.map((f) => f.id)));
+    }
+  };
+
+  const handleBatchDownload = () => {
+    const toDownload = files.filter((f) => selected.has(f.id) && f.mimeType !== FOLDER_MIME);
+    toDownload.forEach((file, i) => {
+      setTimeout(() => {
+        const a = document.createElement("a");
+        a.href = `/api/drive/files/${file.id}/download`;
+        a.download = file.name;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }, i * 500);
+    });
+    setSelected(new Set());
   };
 
   const handleDisconnect = async () => {
@@ -448,6 +506,30 @@ export default function DriveBrowser({
         )}
       </div>
 
+      {/* Selection bar */}
+      {selected.size > 0 && (
+        <div className="flex items-center justify-between bg-violet-50 rounded-xl border border-violet-200 px-4 py-2">
+          <span className="text-sm text-violet-700 font-medium">
+            {selected.size} arquivo(s) selecionado(s)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleBatchDownload}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium"
+            >
+              <Download className="w-4 h-4" />
+              Baixar selecionados
+            </button>
+            <button
+              onClick={() => setSelected(new Set())}
+              className="px-3 py-1.5 rounded-lg border border-violet-200 hover:bg-violet-100 text-sm text-violet-600"
+            >
+              Limpar
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* File list */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         {loading ? (
@@ -464,25 +546,51 @@ export default function DriveBrowser({
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
+            {/* Select all header */}
+            {selectableFiles.length > 1 && (
+              <li className="flex items-center gap-3 px-4 py-2 bg-slate-50/50 border-b border-slate-100">
+                <button onClick={toggleSelectAll} className="p-0.5 text-slate-400 hover:text-violet-600">
+                  {selected.size === selectableFiles.length ? (
+                    <CheckSquare className="w-4 h-4 text-violet-600" />
+                  ) : (
+                    <Square className="w-4 h-4" />
+                  )}
+                </button>
+                <span className="text-xs text-slate-400">
+                  {selected.size === selectableFiles.length ? "Desmarcar todos" : "Selecionar todos"}
+                </span>
+              </li>
+            )}
             {sorted.map((file) => {
               const Icon = getFileIcon(file.mimeType);
               const isFolderItem = file.mimeType === FOLDER_MIME;
               const isRenaming = renaming?.id === file.id;
-
+              const isSelected = selected.has(file.id);
               const isHighlighted = highlightId === file.id;
+
               return (
                 <li
                   key={file.id}
                   className={`group flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition ${
                     isHighlighted ? "bg-violet-50 ring-2 ring-violet-300 ring-inset" : ""
-                  }`}
+                  } ${isSelected ? "bg-violet-50/50" : ""}`}
                 >
+                  {/* Checkbox for non-folders */}
+                  {!isFolderItem ? (
+                    <button onClick={() => toggleSelect(file.id)} className="p-0.5 text-slate-400 hover:text-violet-600 flex-shrink-0">
+                      {isSelected ? (
+                        <CheckSquare className="w-4 h-4 text-violet-600" />
+                      ) : (
+                        <Square className="w-4 h-4 opacity-0 group-hover:opacity-100 transition" />
+                      )}
+                    </button>
+                  ) : (
+                    <span className="w-5 flex-shrink-0" />
+                  )}
+
                   <button
-                    onClick={() => isFolderItem && openFolder(file)}
-                    className={`flex items-center gap-3 flex-1 min-w-0 text-left ${
-                      isFolderItem ? "cursor-pointer" : "cursor-default"
-                    }`}
-                    disabled={!isFolderItem}
+                    onClick={() => isFolderItem ? openFolder(file) : setPreviewFile(file)}
+                    className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
                   >
                     <div
                       className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
@@ -517,13 +625,22 @@ export default function DriveBrowser({
                   {/* Actions */}
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
                     {!isFolderItem && (
-                      <button
-                        onClick={() => handleDownload(file)}
-                        title="Baixar"
-                        className="p-2 rounded-lg hover:bg-slate-200 text-slate-500"
-                      >
-                        <Download className="w-4 h-4" />
-                      </button>
+                      <>
+                        <button
+                          onClick={() => setPreviewFile(file)}
+                          title="Visualizar"
+                          className="p-2 rounded-lg hover:bg-slate-200 text-slate-500"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDownload(file)}
+                          title="Baixar"
+                          className="p-2 rounded-lg hover:bg-slate-200 text-slate-500"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                      </>
                     )}
                     {canMutate && (
                       <div className="relative" onClick={(e) => e.stopPropagation()}>
@@ -566,6 +683,115 @@ export default function DriveBrowser({
           </ul>
         )}
       </div>
+
+      {/* Preview modal */}
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={() => setPreviewFile(null)}
+        >
+          <div
+            className="relative bg-white rounded-2xl shadow-2xl w-[90vw] max-w-5xl h-[85vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
+              <h3 className="text-sm font-medium text-slate-800 truncate flex-1 mr-4">
+                {previewFile.name}
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleDownload(previewFile)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm text-slate-600"
+                >
+                  <Download className="w-4 h-4" />
+                  Baixar
+                </button>
+                <button
+                  onClick={() => setPreviewFile(null)}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal body */}
+            <div className="flex-1 overflow-auto flex items-center justify-center bg-slate-50 p-4">
+              <PreviewContent file={previewFile} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
+}
+
+function PreviewContent({ file }: { file: DriveFile }) {
+  const type = getPreviewType(file.mimeType);
+  const downloadUrl = `/api/drive/files/${file.id}/download`;
+
+  switch (type) {
+    case "image":
+      return (
+        <img
+          src={downloadUrl}
+          alt={file.name}
+          className="max-w-full max-h-full object-contain rounded-lg"
+        />
+      );
+    case "video":
+      return (
+        <video controls className="max-w-full max-h-full rounded-lg">
+          <source src={downloadUrl} type={file.mimeType} />
+          Seu navegador não suporta este vídeo.
+        </video>
+      );
+    case "audio":
+      return (
+        <div className="flex flex-col items-center gap-4">
+          <FileAudio className="w-16 h-16 text-slate-300" />
+          <audio controls src={downloadUrl} className="w-full max-w-md" />
+        </div>
+      );
+    case "pdf":
+      return (
+        <iframe
+          src={downloadUrl}
+          title={file.name}
+          className="w-full h-full rounded-lg border border-slate-200"
+        />
+      );
+    case "google-app":
+      return file.webViewLink ? (
+        <iframe
+          src={file.webViewLink.replace(/\/edit.*$/, "/preview")}
+          title={file.name}
+          className="w-full h-full rounded-lg border border-slate-200"
+          sandbox="allow-scripts allow-same-origin"
+        />
+      ) : (
+        <p className="text-slate-500 text-sm">
+          Não foi possível carregar a pré-visualização deste arquivo Google.
+        </p>
+      );
+    default:
+      return (
+        <div className="flex flex-col items-center gap-4 text-slate-400">
+          <FileIcon className="w-16 h-16" />
+          <p className="text-sm">Pré-visualização não disponível para este tipo de arquivo.</p>
+          {file.webViewLink && (
+            <a
+              href={file.webViewLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium"
+            >
+              <Eye className="w-4 h-4" />
+              Abrir no Google Drive
+            </a>
+          )}
+        </div>
+      );
+  }
 }
