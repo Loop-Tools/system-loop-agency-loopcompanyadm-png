@@ -70,7 +70,7 @@ export default function DriveBrowser({
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] = useState<{ name: string; pct: number } | null>(null);
+  const [uploadQueue, setUploadQueue] = useState<{ name: string; pct: number }[]>([]);
   const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -187,60 +187,70 @@ export default function DriveBrowser({
   const handleUploadClick = () => fileInputRef.current?.click();
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const fileList = Array.from(files);
     e.target.value = ""; // allow re-uploading same file
-    await uploadViaResumable(file);
+    await uploadMultipleFiles(fileList);
   };
 
   /**
-   * Uploads via resumable session — works for any file size and bypasses
-   * the Vercel 4.5MB function body limit by PUTting the bytes straight to
-   * Google after getting the upload URL from our API.
+   * Uploads multiple files sequentially via resumable sessions.
+   * Each file bypasses the Vercel 4.5MB body limit by PUTting bytes
+   * straight to Google after getting the upload URL from our API.
    */
-  async function uploadViaResumable(file: File) {
-    setUploadProgress({ name: file.name, pct: 0 });
-    try {
-      // 1. Ask our API for an upload session URL
-      const initRes = await fetch("/api/drive/files/resumable", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: file.name,
-          mimeType: file.type || "application/octet-stream",
-          size: file.size,
-          parentId: currentFolderId || undefined,
-        }),
-      });
-      if (!initRes.ok) {
-        const j = await initRes.json().catch(() => ({}));
-        throw new Error(j.error || "Falha ao iniciar upload");
+  async function uploadMultipleFiles(files: File[]) {
+    setUploadQueue(files.map((f) => ({ name: f.name, pct: 0 })));
+    const errors: string[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      try {
+        const initRes = await fetch("/api/drive/files/resumable", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: file.name,
+            mimeType: file.type || "application/octet-stream",
+            size: file.size,
+            parentId: currentFolderId || undefined,
+          }),
+        });
+        if (!initRes.ok) {
+          const j = await initRes.json().catch(() => ({}));
+          throw new Error(j.error || "Falha ao iniciar upload");
+        }
+        const { uploadUrl } = await initRes.json();
+
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("PUT", uploadUrl, true);
+          xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+          xhr.upload.onprogress = (ev) => {
+            if (ev.lengthComputable) {
+              setUploadQueue((q) =>
+                q.map((item, idx) =>
+                  idx === i ? { ...item, pct: Math.round((ev.loaded / ev.total) * 100) } : item
+                )
+              );
+            }
+          };
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) resolve();
+            else reject(new Error(`Upload falhou: ${xhr.status} ${xhr.responseText}`));
+          };
+          xhr.onerror = () => reject(new Error("Erro de rede no upload"));
+          xhr.send(file);
+        });
+      } catch (e) {
+        errors.push(`${file.name}: ${e instanceof Error ? e.message : "Erro"}`);
       }
-      const { uploadUrl } = await initRes.json();
+    }
 
-      // 2. PUT file bytes directly to Google
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("PUT", uploadUrl, true);
-        xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-        xhr.upload.onprogress = (ev) => {
-          if (ev.lengthComputable) {
-            setUploadProgress({ name: file.name, pct: Math.round((ev.loaded / ev.total) * 100) });
-          }
-        };
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) resolve();
-          else reject(new Error(`Upload falhou: ${xhr.status} ${xhr.responseText}`));
-        };
-        xhr.onerror = () => reject(new Error("Erro de rede no upload"));
-        xhr.send(file);
-      });
-
-      await loadFolder(currentFolderId);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Erro no upload");
-    } finally {
-      setUploadProgress(null);
+    await loadFolder(currentFolderId);
+    setUploadQueue([]);
+    if (errors.length > 0) {
+      alert(`Falha em ${errors.length} arquivo(s):\n${errors.join("\n")}`);
     }
   }
 
@@ -347,6 +357,7 @@ export default function DriveBrowser({
             <input
               ref={fileInputRef}
               type="file"
+              multiple
               className="hidden"
               onChange={handleFileSelected}
             />
@@ -385,18 +396,22 @@ export default function DriveBrowser({
         </div>
 
         {/* Upload progress */}
-        {uploadProgress && (
-          <div className="mt-3 p-3 rounded-lg bg-violet-50 border border-violet-100">
-            <div className="flex items-center justify-between text-sm mb-1">
-              <span className="text-violet-800 truncate max-w-[70%]">{uploadProgress.name}</span>
-              <span className="text-violet-600 font-medium">{uploadProgress.pct}%</span>
-            </div>
-            <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-violet-600 transition-all"
-                style={{ width: `${uploadProgress.pct}%` }}
-              />
-            </div>
+        {uploadQueue.length > 0 && (
+          <div className="mt-3 space-y-2">
+            {uploadQueue.map((item, idx) => (
+              <div key={idx} className="p-3 rounded-lg bg-violet-50 border border-violet-100">
+                <div className="flex items-center justify-between text-sm mb-1">
+                  <span className="text-violet-800 truncate max-w-[70%]">{item.name}</span>
+                  <span className="text-violet-600 font-medium">{item.pct}%</span>
+                </div>
+                <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-violet-600 transition-all"
+                    style={{ width: `${item.pct}%` }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
