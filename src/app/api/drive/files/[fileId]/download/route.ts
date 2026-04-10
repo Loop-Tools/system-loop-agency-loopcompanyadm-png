@@ -1,40 +1,88 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
-import { downloadFile } from "@/lib/googleDrive";
+import { getFileMetadata, getDriveClientForTenant } from "@/lib/googleDrive";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/drive/files/[fileId]/download
- * Proxies a Drive file download back to the browser. All tenant users can
- * download (matches the "read-only for clients" policy).
+ * Proxies a Drive file download back to the browser.
+ * Supports HTTP Range requests so <video> and <audio> elements work.
  */
-export async function GET(_req: NextRequest, { params }: { params: { fileId: string } }) {
+export async function GET(req: NextRequest, { params }: { params: { fileId: string } }) {
   try {
     const ctx = await getTenantContext();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { stream, meta } = await downloadFile(ctx.tenantId, params.fileId);
-
-    // Convert Node stream to Web stream so NextResponse can pipe it.
-    const webStream = new ReadableStream({
-      start(controller) {
-        stream.on("data", (chunk: Buffer) => controller.enqueue(chunk));
-        stream.on("end", () => controller.close());
-        stream.on("error", (err) => controller.error(err));
-      },
-      cancel() {
-        (stream as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.();
-      },
-    });
-
+    const { fileId } = params;
+    const meta = await getFileMetadata(ctx.tenantId, fileId);
+    const totalSize = meta.size ? Number(meta.size) : null;
+    const mimeType = meta.mimeType || "application/octet-stream";
     const filename = meta.name || "download";
-    return new NextResponse(webStream, {
-      headers: {
-        "Content-Type": meta.mimeType || "application/octet-stream",
-        "Content-Disposition": `attachment; filename="${encodeURIComponent(filename)}"`,
-      },
-    });
+
+    const { drive } = await getDriveClientForTenant(ctx.tenantId);
+    const rangeHeader = req.headers.get("range");
+
+    // If a Range header is present and we know the file size, do a partial response.
+    if (rangeHeader && totalSize) {
+      const match = rangeHeader.match(/bytes=(\d+)-(\d*)/);
+      if (!match) {
+        return new NextResponse("Invalid Range", { status: 416 });
+      }
+
+      const start = Number(match[1]);
+      const end = match[2] ? Number(match[2]) : totalSize - 1;
+
+      if (start >= totalSize || end >= totalSize) {
+        return new NextResponse("Range Not Satisfiable", {
+          status: 416,
+          headers: { "Content-Range": `bytes */${totalSize}` },
+        });
+      }
+
+      const res = await drive.files.get(
+        { fileId, alt: "media", supportsAllDrives: true },
+        {
+          responseType: "stream",
+          headers: { Range: `bytes=${start}-${end}` },
+        }
+      );
+
+      const stream = res.data as unknown as NodeJS.ReadableStream;
+      const webStream = nodeToWeb(stream);
+      const contentLength = end - start + 1;
+
+      return new NextResponse(webStream, {
+        status: 206,
+        headers: {
+          "Content-Type": mimeType,
+          "Content-Range": `bytes ${start}-${end}/${totalSize}`,
+          "Content-Length": String(contentLength),
+          "Accept-Ranges": "bytes",
+          "Content-Disposition": `inline; filename="${encodeURIComponent(filename)}"`,
+        },
+      });
+    }
+
+    // Full download (no Range header or unknown size)
+    const res = await drive.files.get(
+      { fileId, alt: "media", supportsAllDrives: true },
+      { responseType: "stream" }
+    );
+
+    const stream = res.data as unknown as NodeJS.ReadableStream;
+    const webStream = nodeToWeb(stream);
+
+    const headers: Record<string, string> = {
+      "Content-Type": mimeType,
+      "Content-Disposition": `inline; filename="${encodeURIComponent(filename)}"`,
+      "Accept-Ranges": "bytes",
+    };
+    if (totalSize) {
+      headers["Content-Length"] = String(totalSize);
+    }
+
+    return new NextResponse(webStream, { headers });
   } catch (error) {
     const err = error as Error & { code?: string };
     if (err.code === "DRIVE_NOT_CONNECTED") {
@@ -43,4 +91,17 @@ export async function GET(_req: NextRequest, { params }: { params: { fileId: str
     console.error("Drive download error:", error);
     return NextResponse.json({ error: err.message || "Erro no download" }, { status: 500 });
   }
+}
+
+function nodeToWeb(stream: NodeJS.ReadableStream): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    start(controller) {
+      stream.on("data", (chunk: Buffer) => controller.enqueue(new Uint8Array(chunk)));
+      stream.on("end", () => controller.close());
+      stream.on("error", (err) => controller.error(err));
+    },
+    cancel() {
+      (stream as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.();
+    },
+  });
 }
