@@ -15,9 +15,14 @@ import {
   Plus,
   Pencil,
   Trash2,
+  HardDrive,
+  Folder,
+  Link2,
 } from "lucide-react";
 import { COLOR } from "../constants";
 import LoopSpinner from "@/components/LoopSpinner";
+import DrivePickerModal from "@/components/drive/DrivePickerModal";
+import ConnectDrivePrompt from "@/components/drive/ConnectDrivePrompt";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -63,25 +68,40 @@ const TOOL_META: Record<
   create_task: { label: "Criar tarefa", icon: Plus },
   update_task: { label: "Atualizar tarefa", icon: Pencil },
   delete_task: { label: "Eliminar tarefa", icon: Trash2 },
+  drive_list_folder: { label: "Listar pasta no Drive", icon: HardDrive },
+  drive_create_folder: { label: "Criar pasta no Drive", icon: Folder },
+  drive_get_folder_url: { label: "Obter URL da pasta", icon: Link2 },
 };
 
 const SUGGESTIONS = [
   "Quais grupos existem?",
   "Cria 5 tarefas de Reels no grupo Edição de Vídeo",
-  "Cria tarefas: Story 01, Story 02, Story 03",
+  "Cria 5 pastas (Roteiro 01–05) na pasta de trabalho e cria 5 tarefas no grupo Edição de Vídeos com os mesmos nomes, associando cada link",
   "Lista todas as tarefas pendentes",
 ];
+
+const DRIVE_MUTATING_TOOLS = new Set(["create_task", "update_task", "delete_task", "drive_create_folder"]);
 
 function getToolInputSummary(name: string, input: Record<string, unknown>): string {
   switch (name) {
     case "create_task":
       return `"${input.title}"`;
     case "update_task":
-      return input.title ? `"${input.title}"` : String(input.taskId ?? "").slice(0, 8) + "…";
+      return input.title
+        ? `"${input.title}"`
+        : input.contentUrl
+        ? "associar link"
+        : String(input.taskId ?? "").slice(0, 8) + "…";
     case "delete_task":
       return String(input.taskId ?? "").slice(0, 8) + "…";
     case "list_tasks":
       return input.groupId ? "por grupo" : "todos";
+    case "drive_create_folder":
+      return `"${input.name}"`;
+    case "drive_list_folder":
+      return input.folderId ? String(input.folderId).slice(0, 8) + "…" : "pasta atual";
+    case "drive_get_folder_url":
+      return String(input.folderId ?? "").slice(0, 8) + "…";
     default:
       return "";
   }
@@ -246,6 +266,38 @@ export function AgentPanel({ clientId, onClose, onTasksChanged }: AgentPanelProp
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const didChangeRef = useRef(false);
 
+  // Drive working folder state
+  const [workingFolder, setWorkingFolder] = useState<{ id: string; name: string } | null>(null);
+  const [drivePickerOpen, setDrivePickerOpen] = useState(false);
+  const [driveConnected, setDriveConnected] = useState<boolean | null>(null);
+  const [driveCanManage, setDriveCanManage] = useState(false);
+  const [showConnectPrompt, setShowConnectPrompt] = useState(false);
+
+  // Check Drive connection status once on mount
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/drive/status")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((data) => {
+        if (cancelled) return;
+        setDriveConnected(!!data.connected);
+        setDriveCanManage(!!data.canManage);
+      })
+      .catch(() => {
+        if (!cancelled) setDriveConnected(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  function handleOpenDrivePicker() {
+    if (driveConnected === null) return;
+    if (!driveConnected) {
+      setShowConnectPrompt(true);
+      return;
+    }
+    setDrivePickerOpen(true);
+  }
+
   // Scroll to bottom on new content
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -306,7 +358,11 @@ export function AgentPanel({ clientId, onClose, onTasksChanged }: AgentPanelProp
       const res = await fetch("/api/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history, clientId }),
+        body: JSON.stringify({
+          messages: history,
+          clientId,
+          workingFolderId: workingFolder?.id ?? null,
+        }),
       });
 
       if (!res.ok || !res.body) {
@@ -393,12 +449,6 @@ export function AgentPanel({ clientId, onClose, onTasksChanged }: AgentPanelProp
         break;
 
       case "tool_result":
-        if (["create_task", "update_task", "delete_task"].includes(
-          // get tool name from existing card
-          "" // will be handled below
-        )) {
-          didChangeRef.current = true;
-        }
         setMessages((prev) =>
           prev.map((m) =>
             m.id !== assistantMsgId
@@ -407,7 +457,7 @@ export function AgentPanel({ clientId, onClose, onTasksChanged }: AgentPanelProp
                   ...m,
                   toolCards: m.toolCards.map((c) => {
                     if (c.id !== event.id) return c;
-                    if (["create_task", "update_task", "delete_task"].includes(c.name)) {
+                    if (DRIVE_MUTATING_TOOLS.has(c.name)) {
                       didChangeRef.current = true;
                     }
                     return { ...c, result: event.result, status: "done" as const };
@@ -478,25 +528,63 @@ export function AgentPanel({ clientId, onClose, onTasksChanged }: AgentPanelProp
       >
         {/* Header */}
         <div
-          className="flex items-center gap-2.5 px-4 py-3 border-b flex-shrink-0"
+          className="flex flex-col gap-2 px-4 py-3 border-b flex-shrink-0"
           style={{ background: "#1a0d2c", borderColor: "#2d1a4a" }}
         >
-          <div
-            className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{ background: "#e67efa20" }}
-          >
-            <Sparkles className="w-4 h-4" style={{ color: "#e67efa" }} />
+          <div className="flex items-center gap-2.5">
+            <div
+              className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+              style={{ background: "#e67efa20" }}
+            >
+              <Sparkles className="w-4 h-4" style={{ color: "#e67efa" }} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-white">Loop IA</p>
+              <p className="text-xs text-white/40">Loop · Claude Haiku</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+            >
+              <X className="w-4 h-4 text-white/60" />
+            </button>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-white">Loop IA</p>
-            <p className="text-xs text-white/40">Loop · Claude Haiku</p>
+
+          {/* Working folder selector */}
+          <div className="flex items-center gap-2">
+            {workingFolder ? (
+              <div
+                className="flex items-center gap-2 flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs"
+                style={{ background: "rgba(230,127,250,0.12)", border: "1px solid rgba(230,127,250,0.25)" }}
+              >
+                <Folder className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "#e67efa" }} />
+                <span className="text-white/90 truncate flex-1" title={workingFolder.name}>
+                  {workingFolder.name}
+                </span>
+                <button
+                  onClick={() => setWorkingFolder(null)}
+                  className="p-0.5 rounded hover:bg-white/10 flex-shrink-0"
+                  title="Remover pasta de trabalho"
+                >
+                  <X className="w-3 h-3 text-white/60" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={handleOpenDrivePicker}
+                disabled={driveConnected === null}
+                className="flex items-center gap-1.5 flex-1 px-2.5 py-1.5 rounded-lg text-xs transition-colors disabled:opacity-50"
+                style={{
+                  background: "rgba(255,255,255,0.06)",
+                  border: "1px dashed rgba(255,255,255,0.2)",
+                  color: "rgba(255,255,255,0.7)",
+                }}
+              >
+                <HardDrive className="w-3.5 h-3.5" />
+                <span>Escolher pasta do Drive (opcional)</span>
+              </button>
+            )}
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/10 transition-colors"
-          >
-            <X className="w-4 h-4 text-white/60" />
-          </button>
         </div>
 
         {/* Messages */}
@@ -591,6 +679,24 @@ export function AgentPanel({ clientId, onClose, onTasksChanged }: AgentPanelProp
           </p>
         </div>
       </div>
+
+      <DrivePickerModal
+        open={drivePickerOpen}
+        onClose={() => setDrivePickerOpen(false)}
+        onSelect={(picked) => {
+          // Only folders are useful as a working folder
+          if (picked.mimeType === "application/vnd.google-apps.folder") {
+            setWorkingFolder({ id: picked.id, name: picked.name });
+          }
+          setDrivePickerOpen(false);
+        }}
+      />
+
+      <ConnectDrivePrompt
+        open={showConnectPrompt}
+        onClose={() => setShowConnectPrompt(false)}
+        isAdmin={driveCanManage}
+      />
     </>
   );
 }

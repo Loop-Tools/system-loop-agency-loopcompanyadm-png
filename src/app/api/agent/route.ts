@@ -2,8 +2,18 @@ import { NextRequest } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { getTenantContext } from "@/lib/tenant";
 import { isInternalRole, TASK_ASSIGNABLE_ROLES } from "@/lib/roles";
+import {
+  listFolder as driveListFolder,
+  createFolder as driveCreateFolder,
+  getFileMetadata as driveGetFileMetadata,
+} from "@/lib/googleDrive";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
+
+/** Build the canonical public URL for a Drive folder */
+function driveFolderUrl(folderId: string): string {
+  return `https://drive.google.com/drive/folders/${folderId}`;
+}
 
 const TOOLS: Anthropic.Tool[] = [
   {
@@ -61,7 +71,8 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "update_task",
-    description: "Atualiza título, status, data de entrega ou colaborador de uma tarefa existente",
+    description:
+      "Atualiza título, status, data de entrega, colaborador ou link (contentUrl) de uma tarefa existente. Use contentUrl para associar uma URL do Drive à tarefa.",
     input_schema: {
       type: "object",
       properties: {
@@ -70,6 +81,7 @@ const TOOLS: Anthropic.Tool[] = [
         status: { type: "string", description: "Novo status (opcional)" },
         collaboratorId: { type: "string", description: "ID do colaborador para atribuir (opcional)" },
         endDate: { type: "string", description: "Nova data de entrega YYYY-MM-DD (opcional)" },
+        contentUrl: { type: "string", description: "URL associada à tarefa (ex: link de uma pasta do Drive). Opcional." },
       },
       required: ["taskId"],
     },
@@ -85,6 +97,43 @@ const TOOLS: Anthropic.Tool[] = [
       required: ["taskId"],
     },
   },
+  {
+    name: "drive_list_folder",
+    description:
+      "Lista pastas e arquivos dentro de uma pasta do Google Drive do tenant. Se folderId for omitido, usa a pasta de trabalho atual (se definida) ou a raiz.",
+    input_schema: {
+      type: "object",
+      properties: {
+        folderId: { type: "string", description: "ID da pasta a listar (opcional)" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "drive_create_folder",
+    description:
+      "Cria uma nova pasta no Google Drive. Se parentId for omitido, cria dentro da pasta de trabalho atual (se definida) ou na raiz. Devolve o ID e a URL pública da pasta criada.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Nome da pasta a criar" },
+        parentId: { type: "string", description: "ID da pasta pai (opcional)" },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    name: "drive_get_folder_url",
+    description:
+      "Devolve a URL pública de uma pasta do Drive a partir do seu ID. Útil para associar a tarefas via update_task com contentUrl.",
+    input_schema: {
+      type: "object",
+      properties: {
+        folderId: { type: "string", description: "ID da pasta" },
+      },
+      required: ["folderId"],
+    },
+  },
 ];
 
 async function executeTool(
@@ -92,7 +141,8 @@ async function executeTool(
   input: Record<string, unknown>,
   clientId: string,
   db: any,
-  tenantId: string
+  tenantId: string,
+  workingFolderId: string | null
 ): Promise<string> {
   switch (name) {
     case "list_groups": {
@@ -159,13 +209,73 @@ async function executeTool(
       if (input.status) data.status = input.status;
       if (input.collaboratorId) data.collaboratorId = input.collaboratorId;
       if (input.endDate) data.endDate = new Date(input.endDate as string);
+      if (input.contentUrl) data.contentUrl = input.contentUrl;
       const task = await db.task.update({
         where: { id: input.taskId as string, clientId },
         data,
-        select: { id: true, title: true, status: true, collaborator: { select: { name: true } } },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          contentUrl: true,
+          collaborator: { select: { name: true } },
+        },
       });
       const assignedTo = task.collaborator?.name ? ` → ${task.collaborator.name}` : "";
-      return `Atualizado: "${task.title}" — ${task.status}${assignedTo}`;
+      const linked = task.contentUrl && input.contentUrl ? ` · link associado` : "";
+      return `Atualizado: "${task.title}" — ${task.status}${assignedTo}${linked}`;
+    }
+
+    case "drive_list_folder": {
+      const folderId = (input.folderId as string) || workingFolderId || undefined;
+      try {
+        const result = await driveListFolder(tenantId, folderId);
+        if (result.files.length === 0) return "Pasta vazia.";
+        return result.files
+          .map((f) => {
+            const isFolder = f.mimeType === "application/vnd.google-apps.folder";
+            return `${isFolder ? "📁" : "📄"} ${f.name} (ID: ${f.id})`;
+          })
+          .join("\n");
+      } catch (e) {
+        const err = e as Error & { code?: string };
+        if (err.code === "DRIVE_NOT_CONNECTED") {
+          return "Erro: o Google Drive não está conectado neste tenant. Peça ao ADMIN para conectar em /dashboard/drive.";
+        }
+        throw e;
+      }
+    }
+
+    case "drive_create_folder": {
+      const parentId = (input.parentId as string) || workingFolderId || undefined;
+      try {
+        const folder = await driveCreateFolder(tenantId, input.name as string, parentId);
+        const url = driveFolderUrl(folder.id!);
+        return `Pasta criada: "${folder.name}" (ID: ${folder.id})\nURL: ${url}`;
+      } catch (e) {
+        const err = e as Error & { code?: string };
+        if (err.code === "DRIVE_NOT_CONNECTED") {
+          return "Erro: o Google Drive não está conectado neste tenant.";
+        }
+        throw e;
+      }
+    }
+
+    case "drive_get_folder_url": {
+      try {
+        // Validate the folder exists in the tenant's Drive before returning a URL
+        const meta = await driveGetFileMetadata(tenantId, input.folderId as string);
+        if (meta.mimeType !== "application/vnd.google-apps.folder") {
+          return `Erro: o ID ${input.folderId} não é uma pasta.`;
+        }
+        return driveFolderUrl(meta.id!);
+      } catch (e) {
+        const err = e as Error & { code?: string };
+        if (err.code === "DRIVE_NOT_CONNECTED") {
+          return "Erro: o Google Drive não está conectado neste tenant.";
+        }
+        throw e;
+      }
     }
 
     case "delete_task": {
@@ -189,10 +299,27 @@ export async function POST(req: NextRequest) {
     return new Response("Não autorizado", { status: 401 });
   }
 
-  const { messages, clientId } = await req.json();
+  const { messages, clientId, workingFolderId } = await req.json() as {
+    messages: { role: string; text: string }[];
+    clientId?: string;
+    workingFolderId?: string | null;
+  };
 
   if (!clientId) {
     return new Response("clientId obrigatório", { status: 400 });
+  }
+
+  // If a working folder was provided, fetch its name once so we can show
+  // Claude a friendly hint in the system prompt.
+  let workingFolderName: string | null = null;
+  if (workingFolderId) {
+    try {
+      const meta = await driveGetFileMetadata(ctx.tenantId, workingFolderId);
+      workingFolderName = meta.name || null;
+    } catch {
+      // Drive not connected or folder unreachable — leave name null and let
+      // the tools surface the error if Claude tries to use them.
+    }
   }
 
   const encoder = new TextEncoder();
@@ -204,7 +331,11 @@ export async function POST(req: NextRequest) {
       }
 
       try {
-        const systemPrompt = `Você é um assistente de IA integrado no sistema Loop de gestão de conteúdo. Ajuda a equipa a criar e gerir tarefas de forma rápida.
+        const driveContext = workingFolderId
+          ? `\n\nPasta de trabalho do Drive: "${workingFolderName ?? "(sem nome)"}" (ID: ${workingFolderId}). Quando o utilizador pedir para criar pastas ou listar conteúdo "dentro desta pasta" ou "aqui", usa este ID como parentId/folderId nas tools de drive_*. Quando o utilizador pedir para criar pastas "dentro de tal pasta" e não especificar o ID, assume que é esta a pasta.`
+          : "";
+
+        const systemPrompt = `Você é um assistente de IA integrado no sistema Loop de gestão de conteúdo. Ajuda a equipa a criar e gerir tarefas e a manipular o Google Drive do tenant de forma rápida.
 
 Regras:
 - Responda sempre em português, de forma concisa e direta
@@ -212,9 +343,18 @@ Regras:
 - Antes de criar tarefas num grupo, use list_groups para obter os IDs corretos se não souber
 - Se o utilizador pedir para atribuir a alguém, use list_collaborators para encontrar o ID e passe collaboratorId ao criar/atualizar
 - Seja proativo: se o utilizador pedir "cria 5 tarefas de vídeo para o João", liste os colaboradores, encontre o João, e crie as tarefas atribuídas a ele
-- Confirme o que foi feito no final de forma resumida
 
-O clientId atual é: ${clientId}`;
+Drive (Google Drive do tenant):
+- Para criar pastas no Drive use drive_create_folder. Para criar várias, chame uma vez por pasta.
+- drive_create_folder devolve o ID e a URL pública — guarda essa URL para depois associar a uma tarefa via update_task com contentUrl
+- Para associar uma pasta do Drive a uma tarefa, primeiro cria/identifica a pasta, depois chama update_task com taskId e contentUrl (a URL devolvida por drive_create_folder ou drive_get_folder_url)
+- Padrão de fluxo "criar pastas e tarefas associadas":
+  1) drive_create_folder por cada pasta — guarda os pares (nome, URL)
+  2) create_task no grupo correto por cada tarefa — guarda os pares (nome, taskId)
+  3) update_task com contentUrl para cada par — associa cada pasta à tarefa correspondente pelo nome
+- Confirme o que foi feito no final de forma resumida (ex: "5 pastas criadas, 5 tarefas criadas, todas associadas")
+
+O clientId atual é: ${clientId}${driveContext}`;
 
         let currentMessages: Anthropic.MessageParam[] = messages.map(
           (m: { role: string; text: string }) => ({
@@ -268,7 +408,8 @@ O clientId atual é: ${clientId}`;
                 block.input as Record<string, unknown>,
                 clientId,
                 ctx.db,
-                ctx.tenantId
+                ctx.tenantId,
+                workingFolderId ?? null
               );
               send({ type: "tool_result", id: block.id, result: resultText });
             } catch (e) {
