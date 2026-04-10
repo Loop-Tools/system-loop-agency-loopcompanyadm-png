@@ -174,8 +174,12 @@ export async function POST(req: NextRequest) {
   }
 
   // ── 5. Build the welcome URL ─────────────────────────────
-  const appUrl =
+  // .trim() defends against env vars accidentally saved with a
+  // trailing newline (which happened in production once and broke
+  // the URL).
+  const rawAppUrl =
     process.env.NEXTAUTH_URL ?? `https://${req.headers.get("host")}`;
+  const appUrl = rawAppUrl.trim().replace(/\/$/, "");
   const loginUrl = `${appUrl}/reset-password?token=${plainResetToken}&welcome=1`;
 
   return NextResponse.json(
