@@ -16,30 +16,6 @@ import { generateUniqueSlug } from "@/lib/slug";
  *       LOOPTOOLS_PROVISION_SECRET. The token is checked with
  *       a constant-time comparison so timing attacks can't probe
  *       the value.
- *
- * Request body:
- *   {
- *     "buyerEmail": "ana@pixel.agency",
- *     "buyerName":  "Ana Ribeiro",
- *     "orgName":    "Pixel Agency",
- *     "orgSlug":    "pixel"            // optional, derived from orgName
- *   }
- *
- * Response 201:
- *   {
- *     "tenantId":  "clxxx...",
- *     "tenantSlug": "pixel",
- *     "userId":    "clxxx...",
- *     "loginUrl":  "https://app.looptools.io/reset-password?token=...&welcome=1",
- *     "expiresAt": "2026-04-11T01:23:45.000Z"
- *   }
- *
- * Response codes:
- *   - 201 success
- *   - 400 missing or invalid fields
- *   - 401 missing/wrong bearer
- *   - 409 the requested orgSlug already belongs to another tenant
- *   - 500 unexpected
  */
 export async function POST(req: NextRequest) {
   // ── 1. Auth ────────────────────────────────────────────────
@@ -89,9 +65,6 @@ export async function POST(req: NextRequest) {
   }
 
   // ── 3. Resolve a unique slug ──────────────────────────────
-  // If the caller passed an orgSlug we trust it but still ensure
-  // it's unique — if it collides, fall back to generating from
-  // the org name.
   let finalSlug: string;
   if (orgSlug && /^[a-z0-9-]+$/.test(orgSlug)) {
     const collision = await prisma.tenant.findUnique({
@@ -112,11 +85,6 @@ export async function POST(req: NextRequest) {
   }
 
   // ── 4. Create tenant + admin user + reset token ──────────
-  // We populate `resetToken` (NOT `verificationToken`) and
-  // `emailVerified = true` so the buyer can land on the
-  // existing /reset-password page to set their password and
-  // log in immediately. The throwaway hashed password makes
-  // the account effectively unusable until they finish the flow.
   const plainResetToken = crypto.randomBytes(32).toString("hex");
   const hashedResetToken = crypto
     .createHash("sha256")
@@ -136,6 +104,7 @@ export async function POST(req: NextRequest) {
         data: {
           name: orgName.trim(),
           slug: finalSlug,
+          source: "LOOPTOOLS",
           plan: "TRIAL",
           planExpiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
           maxUsers: 5,
@@ -162,10 +131,6 @@ export async function POST(req: NextRequest) {
       return { tenant, user };
     });
   } catch (e) {
-    // Most likely a unique-violation on (email, tenantId) — but
-    // since we just created the tenant, that means the same email
-    // is already an ADMIN here, which can't actually happen on a
-    // brand-new tenant. Log it and 500.
     console.error("Provisioning transaction failed:", e);
     return NextResponse.json(
       { error: "Failed to provision tenant. Try a different slug." },
@@ -174,9 +139,6 @@ export async function POST(req: NextRequest) {
   }
 
   // ── 5. Build the welcome URL ─────────────────────────────
-  // .trim() defends against env vars accidentally saved with a
-  // trailing newline (which happened in production once and broke
-  // the URL).
   const rawAppUrl =
     process.env.NEXTAUTH_URL ?? `https://${req.headers.get("host")}`;
   const appUrl = rawAppUrl.trim().replace(/\/$/, "");
@@ -195,9 +157,7 @@ export async function POST(req: NextRequest) {
 }
 
 /**
- * Constant-time string compare. Falls back to false on length
- * mismatch (which is itself constant-time-safe because we don't
- * branch on contents).
+ * Constant-time string compare.
  */
 function timingSafeEqual(a: string, b: string): boolean {
   const aBuf = Buffer.from(a, "utf8");

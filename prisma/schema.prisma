@@ -49,6 +49,9 @@ model Tenant {
   maxContents  Int @default(50)
   maxStorageMb Int @default(500)
 
+  // Provisioning origin: ORGANIC = created directly, LOOPTOOLS = bought via marketplace
+  source             String  @default("ORGANIC") // ORGANIC | LOOPTOOLS
+
   // State
   onboardingComplete Boolean @default(false)
   active             Boolean @default(true)
