@@ -27,6 +27,17 @@ function sanitizeParam(text: string): string {
   return text.replace(/[\n\r\t]/g, " ").replace(/\s{4,}/g, "   ").trim();
 }
 
+function buildMagicLink(contentId: string | null, magicToken?: string | null): string {
+  const { appUrl } = getConfig();
+  const redirect = contentId
+    ? `/dashboard/content/${contentId}`
+    : `/dashboard/content`;
+  if (magicToken) {
+    return `${appUrl}/api/auth/magic?token=${magicToken}&redirect=${encodeURIComponent(redirect)}`;
+  }
+  return `${appUrl}${redirect}`;
+}
+
 async function sendTemplate(to: string, templateName: string, params: string[]): Promise<boolean> {
   const config = getConfig();
   if (!config.configured) {
@@ -92,9 +103,10 @@ export async function whatsappClientReview(params: {
   clientName: string;
   scheduledDate?: string | null;
   scheduledTime?: string | null;
+  magicToken?: string | null;
 }) {
   if (!params.clientPhone) return;
-  const link = `${getConfig().appUrl}/dashboard/content/${params.contentId}`;
+  const link = buildMagicLink(params.contentId, params.magicToken);
   const date = params.scheduledDate || "a definir";
   const time = params.scheduledTime || "a definir";
   await sendTemplate(params.clientPhone, "notificacao_conteudo", [
@@ -115,14 +127,15 @@ export async function whatsappClientBatch(params: {
   firstContentId?: string;
   scheduledDate?: string | null;
   scheduledTime?: string | null;
+  magicToken?: string | null;
 }) {
   const title = params.count === 1
     ? params.firstContentTitle
     : `${params.count} conteúdos para aprovar`;
-  const { appUrl } = getConfig();
+
   const contentLink = params.firstContentId
-    ? `${appUrl}/dashboard/content/${params.firstContentId}`
-    : `${appUrl}/dashboard/content`;
+    ? buildMagicLink(params.firstContentId, params.magicToken)
+    : buildMagicLink(null, params.magicToken);
 
   // Use group template for batch, single template for individual
   if (params.count > 1) {
@@ -147,9 +160,10 @@ export async function whatsappContentResubmitted(params: {
   contentId: string;
   clientPhone: string | null;
   clientName: string;
+  magicToken?: string | null;
 }) {
   if (!params.clientPhone) return;
-  const link = `${getConfig().appUrl}/dashboard/content/${params.contentId}`;
+  const link = buildMagicLink(params.contentId, params.magicToken);
   await sendTemplate(params.clientPhone, "content_resubmitted", [
     params.clientName,
     params.contentTitle,

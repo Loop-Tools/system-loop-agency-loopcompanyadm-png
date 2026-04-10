@@ -6,6 +6,7 @@ import {
   sendClientBatchEmail,
 } from "@/lib/email";
 import { whatsappClientReview, whatsappContentResubmitted, whatsappClientBatch } from "@/lib/whatsapp";
+import { generateMagicToken } from "@/lib/magic-token";
 import { emitSSE } from "@/lib/sse";
 
 // Helper: create notification and emit real-time event
@@ -81,11 +82,13 @@ export async function notifyRevised(params: {
   // WhatsApp — notify client that revised content is ready
   try {
     const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
+    const magicToken = user?.phone ? await generateMagicToken(params.client.id) : null;
     await whatsappContentResubmitted({
       contentTitle: params.contentTitle,
       contentId: params.contentId,
       clientPhone: user?.phone ?? null,
       clientName: params.client.name,
+      magicToken,
     });
   } catch (e) { console.error("Revised WhatsApp error:", e); }
 }
@@ -147,6 +150,7 @@ export async function notifyClientReview(params: {
   // WhatsApp
   try {
     const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
+    const magicToken = user?.phone ? await generateMagicToken(params.client.id) : null;
     const pubDate = params.scheduledAt || params.date;
     await whatsappClientReview({
       contentTitle: params.contentTitle,
@@ -155,6 +159,7 @@ export async function notifyClientReview(params: {
       clientName: params.client.name,
       scheduledDate: pubDate ? pubDate.toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric" }) : null,
       scheduledTime: params.scheduledAt ? params.scheduledAt.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : null,
+      magicToken,
     });
   } catch (e) { console.error("client review WhatsApp error:", e); }
 }
@@ -291,9 +296,10 @@ export async function notifyClientBatch(params: {
   try {
     const user = await prisma.user.findUnique({ where: { id: params.client.id }, select: { phone: true } });
     if (user?.phone) {
+      const magicToken = await generateMagicToken(params.client.id);
       const first = params.contents[0];
       const pubDate = first.scheduledAt || first.date;
-      const result = await whatsappClientBatch({
+      await whatsappClientBatch({
         clientPhone: user.phone,
         clientName: params.client.name,
         count,
@@ -301,6 +307,7 @@ export async function notifyClientBatch(params: {
         firstContentId: first.id,
         scheduledDate: pubDate ? new Date(pubDate).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric" }) : null,
         scheduledTime: first.scheduledAt ? new Date(first.scheduledAt).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : null,
+        magicToken,
       });
     }
   } catch (e) { console.error("batch WhatsApp error:", e); }

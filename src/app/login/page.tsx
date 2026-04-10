@@ -17,6 +17,17 @@ function RegistrationSuccess() {
   );
 }
 
+function MagicLinkExpired() {
+  const searchParams = useSearchParams();
+  const err = searchParams.get("error");
+  if (err !== "magic_expired" && err !== "missing_token") return null;
+  return (
+    <div className="bg-amber-50 border border-amber-200 text-amber-700 px-4 py-3 rounded-lg text-sm">
+      O link de acesso expirou ou é inválido. Faça login com as suas credenciais.
+    </div>
+  );
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -150,6 +161,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <Suspense>
               <RegistrationSuccess />
+              <MagicLinkExpired />
             </Suspense>
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">{error}</div>
