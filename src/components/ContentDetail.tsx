@@ -7,7 +7,7 @@ import { STATUS_LABELS, STATUS_COLORS } from "@/lib/utils";
 import {
   Calendar, Clock, CheckCircle2, XCircle, MessageSquare,
   ChevronLeft, ChevronUp, ChevronDown, Edit3, Save, X, RefreshCw, AlertCircle, Trash2, CalendarClock,
-  ImagePlus, Link2, Upload, Plus, Loader2, Send,
+  ImagePlus, Link2, Upload, Plus, Loader2, Send, HardDrive,
 } from "lucide-react";
 import Link from "next/link";
 import MediaPreview, { MediaFile } from "@/components/MediaPreview";
@@ -18,6 +18,8 @@ import ConfirmModal from "@/components/ConfirmModal";
 import AdminRejectModal from "@/components/AdminRejectModal";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
+import DrivePickerModal from "@/components/drive/DrivePickerModal";
+import ConnectDrivePrompt from "@/components/drive/ConnectDrivePrompt";
 import { useSSE } from "@/hooks/useSSE";
 
 interface Comment { id: string; text: string; createdAt: string; user: { id: string; name: string }; attachmentUrl?: string | null; attachmentType?: string | null; }
@@ -55,10 +57,25 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
   const [mentionUsers, setMentionUsers] = useState<MentionUser[]>([]);
   const [confirmRemoveMedia, setConfirmRemoveMedia] = useState(false);
 
+  // Drive picker state
+  const [driveConnected, setDriveConnected] = useState<boolean | null>(null);
+  const [driveCanManage, setDriveCanManage] = useState(false);
+  const [drivePickerForIndex, setDrivePickerForIndex] = useState<number | null>(null);
+  const [showConnectPrompt, setShowConnectPrompt] = useState(false);
+
   useEffect(() => {
     fetch("/api/users/mentionable").then(r => r.json()).then(data => {
       if (Array.isArray(data)) setMentionUsers(data);
     }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/drive/status")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((data) => { if (!cancelled) { setDriveConnected(!!data.connected); setDriveCanManage(!!data.canManage); } })
+      .catch(() => { if (!cancelled) setDriveConnected(false); });
+    return () => { cancelled = true; };
   }, []);
 
   // Fallback poll for comments every 30s
@@ -1002,6 +1019,15 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
                         style={entry.inputType === "upload" ? { background: "#1a0d2c" } : undefined}>
                         <Upload className="w-3 h-3" /> Upload
                       </button>
+                      <button type="button" onClick={() => {
+                        setMediaEntry(i, { inputType: "link" });
+                        if (driveConnected === null) return;
+                        if (!driveConnected) { setShowConnectPrompt(true); return; }
+                        setDrivePickerForIndex(i);
+                      }}
+                        className="flex items-center gap-1 px-2.5 py-1.5 transition-colors bg-white text-slate-500 hover:text-violet-600">
+                        <HardDrive className="w-3 h-3" /> Drive
+                      </button>
                     </div>
                     {editedMedia.length > 1 && (
                       <button type="button" onClick={() => setEditedMedia((p) => p.filter((_, idx) => idx !== i))} className="ml-auto text-slate-400 hover:text-red-500">
@@ -1178,6 +1204,23 @@ export default function ContentDetail({ content, currentUser, isAdmin }: Props) 
         contentId={content.id}
         onClose={() => setAdminRejectOpen(false)}
         onSuccess={handleAdminRejectSuccess}
+      />
+
+      <DrivePickerModal
+        open={drivePickerForIndex !== null}
+        onClose={() => setDrivePickerForIndex(null)}
+        onSelect={(picked) => {
+          if (drivePickerForIndex !== null) {
+            setMediaEntry(drivePickerForIndex, { url: picked.url, inputType: "link" });
+          }
+          setDrivePickerForIndex(null);
+        }}
+      />
+
+      <ConnectDrivePrompt
+        open={showConnectPrompt}
+        onClose={() => setShowConnectPrompt(false)}
+        isAdmin={isAdmin}
       />
     </div>
   );
