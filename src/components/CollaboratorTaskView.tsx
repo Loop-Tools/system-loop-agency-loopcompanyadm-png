@@ -473,11 +473,12 @@ export default function CollaboratorTaskView() {
     });
   }
 
-  // Tasks where I'm a reviewer AND the content is waiting for admin approval
+  // Tasks where I'm a reviewer AND the content is waiting for admin approval.
+  // Leaves the group as soon as I approve (→ CLIENT_REVIEW) or reject (→ ADMIN_REVIEW_REJECTED).
   const reviewTasks = currentUserId
     ? filteredTasks.filter(t =>
         t.reviewers?.some(r => r.user.id === currentUserId)
-        && (t.content?.status === "ADMIN_REVIEW" || t.status === "IN_APPROVAL")
+        && t.content?.status === "ADMIN_REVIEW"
       )
     : [];
   sortTasks(reviewTasks);
