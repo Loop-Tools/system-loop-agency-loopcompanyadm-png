@@ -159,9 +159,11 @@ export function TaskRow({ task, internalUsers, clientName, isSelected, onSelect,
 
         {/* Revisor */}
         {!hiddenCols.has("reviewer") && <div className="flex items-center justify-center px-1">
-          <PersonCell value={task.reviewer} options={internalUsers}
-            onChange={id => patch({ reviewerId: id } as any)}
-            placeholder="Revisor" size={26} />
+          <MultiPersonCell
+            value={task.reviewers?.map(r => r.user) ?? []}
+            options={internalUsers}
+            onChange={ids => patch({ reviewerIds: ids } as any)}
+            size={26} />
         </div>}
 
         {/* Conteúdo */}

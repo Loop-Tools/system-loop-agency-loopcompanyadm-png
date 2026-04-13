@@ -2,7 +2,7 @@
 export const taskInclude = {
   client: { select: { id: true, name: true, email: true, avatar: true } },
   collaborator: { select: { id: true, name: true, avatar: true } },
-  reviewer: { select: { id: true, name: true, avatar: true } },
+  reviewers: { include: { user: { select: { id: true, name: true, avatar: true } } } },
   assignees: { include: { user: { select: { id: true, name: true, avatar: true } } } },
   content: { select: { id: true, title: true, status: true, scheduledAt: true } },
   group: { select: { id: true, name: true, color: true, sortOrder: true } },
@@ -29,7 +29,7 @@ export const taskInclude = {
 export const taskIncludeLight = {
   client: { select: { id: true, name: true, avatar: true } },
   collaborator: { select: { id: true, name: true, avatar: true } },
-  reviewer: { select: { id: true, name: true, avatar: true } },
+  reviewers: { include: { user: { select: { id: true, name: true, avatar: true } } } },
   assignees: { include: { user: { select: { id: true, name: true, avatar: true } } } },
   content: { select: { id: true, title: true, status: true } },
   group: { select: { id: true, name: true, color: true, sortOrder: true } },

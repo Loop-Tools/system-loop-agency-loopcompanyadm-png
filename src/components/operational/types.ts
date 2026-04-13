@@ -49,7 +49,6 @@ export interface Task {
   groupId: string | null;
   clientId: string;
   collaboratorId: string | null;
-  reviewerId: string | null;
   contentId: string | null;
   title: string;
   type: string;
@@ -67,8 +66,8 @@ export interface Task {
   updatedAt: string;
   client: Person;
   collaborator: Person | null;
-  reviewer: Person | null;
   assignees: { id: string; user: Person }[];
+  reviewers: { id: string; user: Person }[];
   content: { id: string; title: string; status: string; scheduledAt: string | null } | null;
   group: TaskGroup | null;
   taskComments: TaskComment[];

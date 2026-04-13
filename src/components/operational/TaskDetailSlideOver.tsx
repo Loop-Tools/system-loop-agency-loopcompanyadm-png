@@ -7,6 +7,7 @@ import { format, formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusPill } from "./ui/StatusPill";
 import { PersonCell } from "./ui/PersonCell";
+import { MultiPersonCell } from "./ui/MultiPersonCell";
 import { DateBadge } from "./ui/DateBadge";
 import { ContentCell } from "./ui/ContentCell";
 import { AnexoCell } from "./ui/AnexoCell";
@@ -132,7 +133,7 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
           title: draft.title,
           status: draft.status,
           collaboratorId: draft.collaboratorId,
-          reviewerId: draft.reviewerId,
+          reviewerIds: (draft.reviewers ?? []).map(r => r.user.id),
           endDate: draft.endDate,
           startDate: draft.startDate,
           notes: draft.notes,
@@ -363,19 +364,24 @@ export function TaskDetailSlideOver({ task, internalUsers, statuses, clientName,
                       </span>
                     </div>
                     <div className="flex items-center gap-2 px-3 py-2">
-                      <PersonCell
-                        value={draft.reviewer}
+                      <MultiPersonCell
+                        value={(draft.reviewers ?? []).map(r => r.user)}
                         options={internalUsers}
-                        onChange={id => setDraft(d => ({
+                        onChange={ids => setDraft(d => ({
                           ...d,
-                          reviewerId: id as string | null,
-                          reviewer: id ? (internalUsers.find(u => u.id === id) ?? null) : null,
+                          reviewers: ids
+                            .map(id => internalUsers.find(u => u.id === id))
+                            .filter((u): u is Person => !!u)
+                            .map(u => ({ id: u.id, user: u })),
                         }))}
                         size={22}
-                        placeholder="Revisor"
                       />
-                      <span className="text-[13px] truncate" style={{ color: draft.reviewer ? COLOR.primaryText : COLOR.placeholder }}>
-                        {draft.reviewer?.name ?? "Revisor"}
+                      <span className="text-[13px] truncate" style={{ color: (draft.reviewers?.length ?? 0) > 0 ? COLOR.primaryText : COLOR.placeholder }}>
+                        {(draft.reviewers?.length ?? 0) === 0
+                          ? "Revisor"
+                          : draft.reviewers!.length === 1
+                            ? draft.reviewers![0].user.name
+                            : `${draft.reviewers!.length} revisores`}
                       </span>
                     </div>
                   </div>

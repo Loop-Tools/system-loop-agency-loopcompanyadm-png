@@ -74,6 +74,7 @@ model Tenant {
   taskComments       TaskComment[]
   subItems           SubItem[]
   taskAssignees      TaskAssignee[]
+  taskReviewers      TaskReviewer[]
   taskActivityLogs   TaskActivityLog[]
   taskAutomations    TaskAutomation[]
   taskStatusConfigs  TaskStatusConfig[]
@@ -134,7 +135,7 @@ model User {
 
   clientTasks       Task[]       @relation("ClientTasks")
   collaboratorTasks Task[]       @relation("CollaboratorTasks")
-  reviewerTasks     Task[]       @relation("TaskReviewer")
+  taskReviews       TaskReviewer[]
   taskComments      TaskComment[]
   clientGroups          TaskGroup[]         @relation("ClientGroups")
   clientTaskStatuses    TaskStatusConfig[]  @relation("ClientTaskStatuses")
@@ -153,6 +154,20 @@ model User {
 }
 
 model TaskAssignee {
+  id       String @id @default(cuid())
+  tenantId String
+  taskId   String
+  userId   String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([tenantId])
+}
+
+model TaskReviewer {
   id       String @id @default(cuid())
   tenantId String
   taskId   String
@@ -354,7 +369,6 @@ model Task {
   tenantId       String
   clientId       String
   collaboratorId String?
-  reviewerId     String?
   contentId      String?
   groupId        String?
 
@@ -378,7 +392,6 @@ model Task {
   tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   client       User       @relation("ClientTasks",       fields: [clientId],       references: [id], onDelete: Cascade)
   collaborator User?      @relation("CollaboratorTasks", fields: [collaboratorId], references: [id])
-  reviewer     User?      @relation("TaskReviewer",      fields: [reviewerId],     references: [id])
   content      Content?   @relation(fields: [contentId], references: [id], onDelete: SetNull)
   group        TaskGroup? @relation(fields: [groupId],   references: [id], onDelete: SetNull)
 
@@ -387,6 +400,7 @@ model Task {
   activityLog     TaskActivityLog[]
   notifications   Notification[]
   assignees       TaskAssignee[]
+  reviewers       TaskReviewer[]
 
   @@index([tenantId])
   @@index([clientId, status])

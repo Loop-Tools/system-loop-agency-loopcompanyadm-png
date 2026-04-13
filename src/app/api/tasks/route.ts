@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const {
-      clientId, collaboratorId, reviewerId, contentId, groupId,
+      clientId, collaboratorId, reviewerId, reviewerIds, contentId, groupId,
       title, type, status, startDate, endDate, notes, address,
       videoCount, briefFile, contentFile, contentUrl, sortOrder,
     } = body;
@@ -60,11 +60,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "clientId e title obrigatórios" }, { status: 400 });
     }
 
+    // Accept reviewerIds (array) or legacy reviewerId (single) for backwards compat
+    const reviewerUserIds: string[] = Array.isArray(reviewerIds)
+      ? Array.from(new Set(reviewerIds.filter(Boolean)))
+      : reviewerId
+        ? [reviewerId]
+        : [];
+
     const task = await ctx.db.task.create({
       data: {
         clientId,
         collaboratorId: collaboratorId || null,
-        reviewerId: reviewerId || null,
         contentId: contentId || null,
         groupId: groupId || null,
         title,
@@ -80,6 +86,9 @@ export async function POST(req: NextRequest) {
         contentUrl: contentUrl || null,
         sortOrder: sortOrder ?? 0,
         tenantId: ctx.tenantId,
+        reviewers: reviewerUserIds.length > 0
+          ? { create: reviewerUserIds.map(userId => ({ userId, tenantId: ctx.tenantId })) }
+          : undefined,
       },
       include: taskInclude,
     });

@@ -14,7 +14,7 @@ export default async function TasksPage() {
       include: {
         client: { select: { id: true, name: true } },
         collaborator: { select: { id: true, name: true, avatar: true } },
-        reviewer: { select: { id: true, name: true, avatar: true } },
+        reviewers: { include: { user: { select: { id: true, name: true, avatar: true } } } },
         group: { select: { id: true, name: true, color: true } },
       },
       orderBy: { createdAt: "desc" },

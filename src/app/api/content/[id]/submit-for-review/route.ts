@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         user: { select: { id: true, name: true, email: true } },
         tasks: {
           include: {
-            reviewer: { select: { id: true, name: true } },
+            reviewers: { include: { user: { select: { id: true, name: true } } } },
           },
         },
       },
@@ -61,12 +61,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
             ...tasks.map((task: any) =>
               ctx.db.task.update({ where: { id: task.id }, data: { status: "IN_APPROVAL" } })
             ),
-            ...tasks
-              .filter((task: any) => task.reviewerId)
-              .map((task: any) =>
+            ...tasks.flatMap((task: any) =>
+              (task.reviewers ?? []).map((r: any) =>
                 ctx.db.notification.create({
                   data: {
-                    userId: task.reviewerId,
+                    userId: r.userId ?? r.user?.id,
                     type: "TASK_APPROVAL",
                     title: "Tarefa enviada para aprovação",
                     message: `A tarefa "${task.title}" foi enviada para a tua aprovação por ${collaboratorName}.`,
@@ -76,7 +75,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
                     tenantId: ctx.tenantId,
                   },
                 })
-              ),
+              )
+            ),
           ]);
         }
       } catch (e) { console.error("submit-for-review side-effects error:", e); }

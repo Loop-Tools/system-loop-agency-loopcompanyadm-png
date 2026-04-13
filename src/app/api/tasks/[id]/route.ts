@@ -85,6 +85,20 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       newCollaboratorId = ids[0] ?? null;
     }
 
+    // Handle multi-reviewers (accepts reviewerIds array or legacy reviewerId single for backwards compat)
+    if (body.reviewerIds !== undefined || body.reviewerId !== undefined) {
+      const rawIds: string[] = body.reviewerIds !== undefined
+        ? (body.reviewerIds as string[])
+        : (body.reviewerId ? [body.reviewerId as string] : []);
+      const ids: string[] = Array.from(new Set(rawIds.filter(Boolean)));
+      await db.taskReviewer.deleteMany({ where: { taskId: params.id } });
+      for (const uid of ids) {
+        await db.taskReviewer.create({
+          data: { taskId: params.id, userId: uid, tenantId: ctx.tenantId },
+        });
+      }
+    }
+
     const updated = await db.task.update({
       where: { id: params.id },
       data: {
@@ -93,7 +107,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         status: body.status ?? task.status,
         groupId: body.groupId !== undefined ? (body.groupId || null) : task.groupId,
         collaboratorId: newCollaboratorId,
-        reviewerId: body.reviewerId !== undefined ? (body.reviewerId || null) : task.reviewerId,
         contentId: body.contentId !== undefined ? (body.contentId || null) : task.contentId,
         startDate: body.startDate !== undefined ? (body.startDate ? new Date(body.startDate) : null) : task.startDate,
         endDate: body.endDate !== undefined ? (body.endDate ? new Date(body.endDate) : null) : task.endDate,

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Figtree } from "next/font/google";
 import { X, UserCheck, Tag, CalendarDays, Trash2, ChevronDown, Check } from "lucide-react";
 import { PersonCell } from "./operational/ui/PersonCell";
+import { MultiPersonCell } from "./operational/ui/MultiPersonCell";
 import { BoardToolbar } from "./operational/ui/BoardToolbar";
 import { BoardView } from "./operational/board/BoardView";
 import { KanbanView } from "./operational/KanbanView";
@@ -183,7 +184,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
   const [bulkLoading, setBulkLoading] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [pendingAssigneeId, setPendingAssigneeId] = useState<string | null | undefined>(undefined);
-  const [pendingReviewerId, setPendingReviewerId] = useState<string | null | undefined>(undefined);
+  const [pendingReviewerIds, setPendingReviewerIds] = useState<string[] | undefined>(undefined);
   const bulkDateRef = useRef<HTMLInputElement>(null);
   const [agentOpen, setAgentOpen] = useState(false);
   // Guard: suppress SSE re-fetches for tasks updated optimistically in-flight
@@ -271,7 +272,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
       result = result.filter(t => t.collaboratorId && filters.assigneeIds.includes(t.collaboratorId));
     }
     if (filters.reviewerIds.length > 0) {
-      result = result.filter(t => t.reviewerId && filters.reviewerIds.includes(t.reviewerId));
+      result = result.filter(t => t.reviewers?.some(r => filters.reviewerIds.includes(r.user.id)));
     }
     return result;
   }, [tasks, filters]);
@@ -348,7 +349,7 @@ export default function OperationalView({ client, internalUsers, allClients = []
     }
   }
 
-  async function handleBulkReviewer(personId: string | null) {
+  async function handleBulkReviewer(personIds: string[]) {
     if (selectedTaskIds.size === 0) return;
     setBulkLoading(true);
     try {
@@ -357,12 +358,15 @@ export default function OperationalView({ client, internalUsers, allClients = []
           fetch(`/api/tasks/${id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reviewerId: personId }),
+            body: JSON.stringify({ reviewerIds: personIds }),
           }).then(r => r.ok ? r.json() : null)
         )
       );
-      const person = personId ? internalUsers.find(u => u.id === personId) ?? null : null;
-      setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, reviewerId: personId, reviewer: person } : t));
+      const reviewers = personIds
+        .map(id => internalUsers.find(u => u.id === id))
+        .filter((u): u is typeof internalUsers[number] => !!u)
+        .map(u => ({ id: u.id, user: u }));
+      setTasks(ts => ts.map(t => selectedTaskIds.has(t.id) ? { ...t, reviewers } : t));
     } finally {
       setBulkLoading(false);
       setSelectedTaskIds(new Set());
@@ -479,17 +483,18 @@ export default function OperationalView({ client, internalUsers, allClients = []
             <span className="whitespace-nowrap">Revisor:</span>
           </div>
           <div style={{ minWidth: 150 }} className="flex-shrink-0">
-            <PersonCell
-              value={pendingReviewerId !== undefined ? (internalUsers.find(u => u.id === pendingReviewerId) ?? null) : null}
+            <MultiPersonCell
+              value={(pendingReviewerIds ?? [])
+                .map(id => internalUsers.find(u => u.id === id))
+                .filter((u): u is typeof internalUsers[number] => !!u)}
               options={internalUsers}
-              onChange={id => setPendingReviewerId(id)}
+              onChange={ids => setPendingReviewerIds(ids)}
               size={24}
-              placeholder="Revisor"
             />
           </div>
-          {pendingReviewerId !== undefined && (
+          {pendingReviewerIds !== undefined && (
             <button
-              onClick={() => { handleBulkReviewer(pendingReviewerId); setPendingReviewerId(undefined); }}
+              onClick={() => { handleBulkReviewer(pendingReviewerIds); setPendingReviewerIds(undefined); }}
               disabled={bulkLoading}
               className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all flex-shrink-0"
               style={{ background: "#00C875", color: "#fff" }}

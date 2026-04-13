@@ -82,7 +82,7 @@ export function BoardView({
       else if (sortBy === "Data") { va = a.endDate ?? ""; vb = b.endDate ?? ""; }
       else if (sortBy === "Status") { va = a.status; vb = b.status; }
       else if (sortBy === "Pessoa") { va = a.collaborator?.name ?? ""; vb = b.collaborator?.name ?? ""; }
-      else if (sortBy === "Revisor") { va = a.reviewer?.name ?? ""; vb = b.reviewer?.name ?? ""; }
+      else if (sortBy === "Revisor") { va = a.reviewers?.[0]?.user.name ?? ""; vb = b.reviewers?.[0]?.user.name ?? ""; }
       else if (sortBy === "Atualizado") { va = a.updatedAt; vb = b.updatedAt; }
       else return 0;
       const cmp = va < vb ? -1 : va > vb ? 1 : 0;

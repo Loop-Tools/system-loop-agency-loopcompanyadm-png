@@ -18,7 +18,7 @@ interface Task {
   endDate: string | null;
   client: Client;
   collaborator: Person | null;
-  reviewer: Person | null;
+  reviewers: { id: string; user: Person }[];
   group: Group | null;
   updatedAt: string;
 }

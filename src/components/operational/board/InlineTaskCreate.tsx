@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Plus, Paperclip } from "lucide-react";
 import { PersonCell } from "../ui/PersonCell";
+import { MultiPersonCell } from "../ui/MultiPersonCell";
 import { DateBadge } from "../ui/DateBadge";
 import { StatusPill } from "../ui/StatusPill";
 import { buildBoardCols, COLOR } from "../constants";
@@ -20,7 +21,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate, h
   const [name, setName] = useState("");
   const [status, setStatus] = useState("PENDING");
   const [collaboratorId, setCollaboratorId] = useState<string | null>(null);
-  const [reviewerId, setReviewerId] = useState<string | null>(null);
+  const [reviewerIds, setReviewerIds] = useState<string[]>([]);
   const [endDate, setEndDate] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -36,7 +37,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate, h
           title: name.trim(),
           status,
           collaboratorId,
-          reviewerId,
+          reviewerIds,
           endDate,
         }),
       });
@@ -45,7 +46,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate, h
         setName("");
         setStatus("PENDING");
         setCollaboratorId(null);
-        setReviewerId(null);
+        setReviewerIds([]);
         setEndDate(null);
       }
     } finally { setSaving(false); }
@@ -56,7 +57,7 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate, h
     setName("");
     setStatus("PENDING");
     setCollaboratorId(null);
-    setReviewerId(null);
+    setReviewerIds([]);
     setEndDate(null);
   }
 
@@ -128,11 +129,10 @@ export function InlineTaskCreate({ groupId, clientId, internalUsers, onCreate, h
 
       {/* Revisor */}
       <div className="flex items-center justify-center px-1 border-r" style={{ borderColor: COLOR.border }}>
-        <PersonCell
-          value={internalUsers.find(u => u.id === reviewerId) ?? null}
+        <MultiPersonCell
+          value={reviewerIds.map(id => internalUsers.find(u => u.id === id)!).filter(Boolean)}
           options={internalUsers}
-          onChange={id => setReviewerId(id)}
-          placeholder="Revisor"
+          onChange={ids => setReviewerIds(ids)}
           size={26}
         />
       </div>
