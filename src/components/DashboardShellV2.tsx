@@ -534,7 +534,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
                                         </Link>
                                       )}
                                       {canReply && (
-                                        <button onClick={(e) => { e.stopPropagation(); if (!n.read) markNotifRead(n.id); setReplyOpenId(isReplyOpen ? null : n.id); }}
+                                        <button onClick={(e) => { e.stopPropagation(); setReplyOpenId(isReplyOpen ? null : n.id); }}
                                           className="inline-flex items-center gap-1 text-xs font-semibold hover:opacity-70 transition-opacity"
                                           style={{ color: isReplyOpen ? "#e67efa" : (theme === "dark" ? "rgba(255,255,255,0.4)" : "#64748b") }}>
                                           <MessageCircleIcon className="w-3 h-3" />
@@ -547,7 +547,7 @@ export default function DashboardShellV2({ user, unreadCount: initialUnread, chi
 
                                 {/* Inline reply */}
                                 {isReplyOpen && (
-                                  <InlineReply notification={n} onSent={() => {}} />
+                                  <InlineReply notification={n} onSent={() => { if (!n.read) markNotifRead(n.id); }} />
                                 )}
                               </div>
                             );

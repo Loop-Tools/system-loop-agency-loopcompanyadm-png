@@ -164,7 +164,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
                 {/* Reply button for mentions */}
                 {isMention && (hasTask || hasContent) && (
                   <button
-                    onClick={(e) => { e.stopPropagation(); if (!n.read) markRead(n.id); setReplyOpen(isReplyOpen ? null : n.id); }}
+                    onClick={(e) => { e.stopPropagation(); setReplyOpen(isReplyOpen ? null : n.id); }}
                     className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-all ${isReplyOpen ? "bg-[#e67efa]/20 text-[#1a0d2c]" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
                   >
                     <MessageCircle className="w-3 h-3" />
@@ -182,6 +182,7 @@ export default function NotificationsClient({ notifications: initial, filter: in
             notification={n}
             mentionUsers={mentionUsers}
             onClose={() => setReplyOpen(null)}
+            onSent={() => { if (!n.read) markRead(n.id); }}
           />
         )}
       </div>
@@ -259,10 +260,12 @@ function ReplyBox({
   notification,
   mentionUsers,
   onClose,
+  onSent,
 }: {
   notification: Notification;
   mentionUsers: MentionUser[];
   onClose: () => void;
+  onSent?: () => void;
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -357,6 +360,7 @@ function ReplyBox({
         setRecentComments(prev => [...prev, comment]);
         setText("");
         setSent(true);
+        onSent?.();
         setTimeout(() => setSent(false), 3000);
       }
     } finally {
