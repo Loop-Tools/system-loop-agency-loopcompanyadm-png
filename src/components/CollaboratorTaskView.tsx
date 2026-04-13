@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { useSession } from "next-auth/react";
 import { format, differenceInHours, startOfMonth, endOfMonth, eachDayOfInterval,
   addMonths, subMonths, isSameDay, parseISO, startOfDay, endOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -24,6 +25,7 @@ interface Task {
   createdAt: string;
   client: { id: string; name: string };
   collaborator: { id: string; name: string } | null;
+  reviewers?: { id: string; user: { id: string; name: string; avatar?: string | null } }[];
   content: { id: string; title: string; status: string; scheduledAt: string | null } | null;
   taskComments: TaskComment[];
 }
@@ -123,18 +125,22 @@ function TaskRow({ task, onUpdate, onOpenDetail }: { task: Task; onUpdate: (t: T
 }
 
 // ─── Client Group (List view) ─────────────────────────────────────────────────
-function ClientGroup({ clientName, tasks, onUpdate, onOpenDetail }: {
+function ClientGroup({ clientName, tasks, onUpdate, onOpenDetail, accentColor }: {
   clientName: string; tasks: Task[]; onUpdate: (t: Task) => void; onOpenDetail: (t: Task) => void;
+  accentColor?: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const done = tasks.filter(t => t.status === "DONE" || t.status === "FINALIZADO").length;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden mb-4">
+    <div
+      className="bg-white rounded-xl border shadow-sm overflow-hidden mb-4"
+      style={{ borderColor: accentColor ? accentColor + "55" : undefined, borderLeftWidth: accentColor ? 3 : 1, borderLeftColor: accentColor }}
+    >
       <div className="flex items-center gap-3 px-4 py-3 cursor-pointer select-none border-b border-slate-100 hover:bg-slate-50 transition-colors"
         onClick={() => setCollapsed(v => !v)}>
         {collapsed ? <ChevronRight className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-        <span className="font-semibold text-[#1a0d2c] text-sm">{clientName}</span>
+        <span className="font-semibold text-sm" style={{ color: accentColor ?? "#1a0d2c" }}>{clientName}</span>
         <span className="text-xs text-slate-400 font-medium">
           {tasks.length} tarefa{tasks.length !== 1 ? "s" : ""}
           {done > 0 && ` · ${done} concluída${done !== 1 ? "s" : ""}`}
@@ -361,6 +367,8 @@ function TimelineView({ tasks, onOpenDetail }: { tasks: Task[]; onOpenDetail: (t
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 export default function CollaboratorTaskView() {
+  const { data: session } = useSession();
+  const currentUserId = session?.user?.id;
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<ViewMode>("list");
@@ -452,13 +460,9 @@ export default function CollaboratorTaskView() {
   const hasFilters = filterClient || filterDateFrom || filterDateTo;
 
   const URGENCY_ORDER: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
-  const clientMap = new Map<string, { name: string; tasks: Task[] }>();
-  for (const task of filteredTasks) {
-    if (!clientMap.has(task.client.id)) clientMap.set(task.client.id, { name: task.client.name, tasks: [] });
-    clientMap.get(task.client.id)!.tasks.push(task);
-  }
-  for (const group of Array.from(clientMap.values())) {
-    group.tasks.sort((a: Task, b: Task) => {
+
+  function sortTasks(list: Task[]) {
+    list.sort((a: Task, b: Task) => {
       const doneA = a.status === "DONE" || a.status === "FINALIZADO";
       const doneB = b.status === "DONE" || b.status === "FINALIZADO";
       if (doneA && !doneB) return 1;
@@ -468,6 +472,24 @@ export default function CollaboratorTaskView() {
       return (urgA ? URGENCY_ORDER[urgA] : 3) - (urgB ? URGENCY_ORDER[urgB] : 3);
     });
   }
+
+  // Tasks where I'm a reviewer AND the content is waiting for admin approval
+  const reviewTasks = currentUserId
+    ? filteredTasks.filter(t =>
+        t.reviewers?.some(r => r.user.id === currentUserId)
+        && (t.content?.status === "ADMIN_REVIEW" || t.status === "IN_APPROVAL")
+      )
+    : [];
+  sortTasks(reviewTasks);
+
+  const reviewTaskIds = new Set(reviewTasks.map(t => t.id));
+  const clientMap = new Map<string, { name: string; tasks: Task[] }>();
+  for (const task of filteredTasks) {
+    if (reviewTaskIds.has(task.id)) continue;
+    if (!clientMap.has(task.client.id)) clientMap.set(task.client.id, { name: task.client.name, tasks: [] });
+    clientMap.get(task.client.id)!.tasks.push(task);
+  }
+  for (const group of Array.from(clientMap.values())) sortTasks(group.tasks);
 
   const VIEW_BUTTONS: { id: ViewMode; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "list", label: "Lista", Icon: LayoutList },
@@ -554,6 +576,15 @@ export default function CollaboratorTaskView() {
         <>
           {view === "list" && (
             <div>
+              {reviewTasks.length > 0 && (
+                <ClientGroup
+                  clientName="Conteúdos para aprovar"
+                  tasks={reviewTasks}
+                  onUpdate={handleLocalUpdate}
+                  onOpenDetail={openDetail}
+                  accentColor="#e67efa"
+                />
+              )}
               {Array.from(clientMap.entries()).map(([clientId, { name, tasks: clientTasks }]: [string, { name: string; tasks: Task[] }]) => (
                 <ClientGroup key={clientId} clientName={name} tasks={clientTasks} onUpdate={handleLocalUpdate} onOpenDetail={openDetail} />
               ))}

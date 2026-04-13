@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
           OR: [
             { collaboratorId: userId },
             { assignees: { some: { userId } } },
+            { reviewers: { some: { userId } } },
           ],
           ...(clientId ? { clientId } : {}),
         },
