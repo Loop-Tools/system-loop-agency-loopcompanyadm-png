@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
 
   // Only allow for LOOPTOOLS tenants
   const tenant = await prisma.tenant.findUnique({
-    where: { id: ctx.tenantId },
+    where: { id: ctx.organizationId },
     select: {
       id: true,
       source: true,
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
 
       // Apply changes
       await prisma.tenant.update({
-        where: { id: ctx.tenantId },
+        where: { id: ctx.organizationId },
         data: safeChanges,
       });
 

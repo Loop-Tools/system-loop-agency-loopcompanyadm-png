@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
             email: email.trim().toLowerCase(),
             password: hashed,
             role: "ADMIN",
-            tenantId: tenant.id,
+            organizationId: tenant.id,
             emailVerified: false,
             verificationToken: hashedVerifyToken,
             verificationTokenExpiry: verifyExpiry,
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
             email: email.trim().toLowerCase(),
             password: hashed,
             role: "ADMIN",
-            tenantId: tenant.id,
+            organizationId: tenant.id,
           },
         });
       }

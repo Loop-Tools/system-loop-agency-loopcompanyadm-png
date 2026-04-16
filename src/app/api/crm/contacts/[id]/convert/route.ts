@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         phone: contact.phone,
         password: hashed,
         role: "CLIENT",
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
       },
     });
 

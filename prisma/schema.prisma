@@ -86,22 +86,22 @@ model Tenant {
 
 model ClientFolder {
   id        String   @id @default(cuid())
-  tenantId  String
+  organizationId  String
   name      String
   color     String   @default("#579BFC")
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   clients User[] @relation("ClientFolderClients")
 
-  @@index([tenantId])
+  @@index([organizationId])
 }
 
 model User {
   id               String    @id @default(cuid())
-  tenantId         String
+  organizationId         String
   email            String
   name             String
   password         String
@@ -126,7 +126,7 @@ model User {
   createdAt               DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   folder ClientFolder? @relation("ClientFolderClients", fields: [folderId], references: [id], onDelete: SetNull)
 
   contents          Content[]            @relation("ContentOwner")
@@ -155,58 +155,58 @@ model User {
   crmConvertedFrom  CrmContact[]     @relation("CrmConvertedUser")
   crmInteractions   CrmInteraction[] @relation("CrmInteractionUser")
 
-  @@unique([email, tenantId])
-  @@index([tenantId])
+  @@unique([email, organizationId])
+  @@index([organizationId])
 }
 
 model TaskAssignee {
   id       String @id @default(cuid())
-  tenantId String
+  organizationId String
   taskId   String
   userId   String
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([taskId, userId])
-  @@index([tenantId])
+  @@index([organizationId])
 }
 
 model TaskReviewer {
   id       String @id @default(cuid())
-  tenantId String
+  organizationId String
   taskId   String
   userId   String
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([taskId, userId])
-  @@index([tenantId])
+  @@index([organizationId])
 }
 
 model ClientCollaborator {
   id             String   @id @default(cuid())
-  tenantId       String
+  organizationId       String
   clientId       String
   collaboratorId String
   createdAt      DateTime @default(now())
 
-  tenant       Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   client       User   @relation("ClientUser",       fields: [clientId],       references: [id], onDelete: Cascade)
   collaborator User   @relation("CollaboratorUser", fields: [collaboratorId], references: [id], onDelete: Cascade)
 
   @@unique([clientId, collaboratorId])
-  @@index([tenantId])
+  @@index([organizationId])
 }
 
 // ─── Content Management ──────────────────────────────────────────────────────
 
 model Content {
   id       String   @id @default(cuid())
-  tenantId String
+  organizationId String
   lc       String?
   date     DateTime?
   title    String
@@ -233,7 +233,7 @@ model Content {
   userId         String
   collaboratorId String?
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant        Tenant         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user          User           @relation("ContentOwner",        fields: [userId],         references: [id], onDelete: Cascade)
   collaborator  User?          @relation("ContentCollaborator", fields: [collaboratorId], references: [id])
   comments      Comment[]
@@ -244,7 +244,7 @@ model Content {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([userId, status])
   @@index([collaboratorId])
   @@index([status])
@@ -252,7 +252,7 @@ model Content {
 
 model Comment {
   id             String   @id @default(cuid())
-  tenantId       String
+  organizationId       String
   text           String
   contentId      String
   userId         String
@@ -260,17 +260,17 @@ model Comment {
   attachmentType String?
   createdAt      DateTime @default(now())
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId],    references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([contentId])
 }
 
 model Notification {
   id        String   @id @default(cuid())
-  tenantId  String
+  organizationId  String
   userId    String
   type      String
   title     String
@@ -281,36 +281,36 @@ model Notification {
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant  Tenant   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   content Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
   task    Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([userId, read])
   @@index([userId, createdAt])
 }
 
 model BufferIntegration {
   id          String   @id @default(cuid())
-  tenantId    String
+  organizationId    String
   accessToken String
   profileIds  String   @default("[]")
   userId      String   @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
+  @@index([organizationId])
 }
 
 // ─── Social Media Integration ────────────────────────────────────────────────
 
 model SocialAccount {
   id             String    @id @default(cuid())
-  tenantId       String
+  organizationId       String
   clientId       String    // The CLIENT user this account belongs to
   platform       String    // INSTAGRAM | TIKTOK | YOUTUBE | LINKEDIN
   platformUserId String    // User/channel ID on the platform
@@ -326,18 +326,18 @@ model SocialAccount {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   client User   @relation("SocialAccountClient", fields: [clientId], references: [id], onDelete: Cascade)
   posts  SocialPost[]
 
-  @@unique([tenantId, platform, platformUserId])
-  @@index([tenantId])
+  @@unique([organizationId, platform, platformUserId])
+  @@index([organizationId])
   @@index([clientId])
 }
 
 model SocialPost {
   id              String    @id @default(cuid())
-  tenantId        String
+  organizationId        String
   contentId       String
   socialAccountId String
   platformPostId  String?   // Post ID on the platform after publishing
@@ -359,11 +359,11 @@ model SocialPost {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant        Tenant        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   content       Content       @relation(fields: [contentId], references: [id], onDelete: Cascade)
   socialAccount SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([contentId])
   @@index([socialAccountId])
 }
@@ -372,7 +372,7 @@ model SocialPost {
 
 model Task {
   id             String    @id @default(cuid())
-  tenantId       String
+  organizationId       String
   clientId       String
   collaboratorId String?
   contentId      String?
@@ -397,7 +397,7 @@ model Task {
   deletedAt   DateTime?
   deletedById String?
 
-  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   client       User       @relation("ClientTasks",       fields: [clientId],       references: [id], onDelete: Cascade)
   collaborator User?      @relation("CollaboratorTasks", fields: [collaboratorId], references: [id])
   content      Content?   @relation(fields: [contentId], references: [id], onDelete: SetNull)
@@ -410,16 +410,16 @@ model Task {
   assignees       TaskAssignee[]
   reviewers       TaskReviewer[]
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([clientId, status])
   @@index([collaboratorId])
   @@index([groupId])
-  @@index([tenantId, deletedAt])
+  @@index([organizationId, deletedAt])
 }
 
 model TaskGroup {
   id        String   @id @default(cuid())
-  tenantId  String
+  organizationId  String
   clientId  String
   name      String
   color     String   @default("#9D99FF")
@@ -427,16 +427,16 @@ model TaskGroup {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   client User   @relation("ClientGroups", fields: [clientId], references: [id], onDelete: Cascade)
   tasks  Task[]
 
-  @@index([tenantId])
+  @@index([organizationId])
 }
 
 model TaskComment {
   id             String   @id @default(cuid())
-  tenantId       String
+  organizationId       String
   taskId         String
   userId         String
   text           String
@@ -444,17 +444,17 @@ model TaskComment {
   attachmentType String?
   createdAt      DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([taskId])
 }
 
 model SubItem {
   id         String    @id @default(cuid())
-  tenantId   String
+  organizationId   String
   taskId     String
   name       String
   assigneeId String?
@@ -465,18 +465,18 @@ model SubItem {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant   Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   task     Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
   assignee User?  @relation("SubItemAssignee", fields: [assigneeId], references: [id])
   reviewer User?  @relation("SubItemReviewer", fields: [reviewerId], references: [id])
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([taskId])
 }
 
 model TaskStatusConfig {
   id        String   @id @default(cuid())
-  tenantId  String
+  organizationId  String
   clientId  String
   value     String
   label     String
@@ -486,16 +486,16 @@ model TaskStatusConfig {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   client User   @relation("ClientTaskStatuses", fields: [clientId], references: [id], onDelete: Cascade)
 
-  @@unique([tenantId, clientId, value])
-  @@index([tenantId])
+  @@unique([organizationId, clientId, value])
+  @@index([organizationId])
 }
 
 model TaskAutomation {
   id          String   @id @default(cuid())
-  tenantId    String
+  organizationId    String
   clientId    String
   name        String   @default("")
   active      Boolean  @default(true)
@@ -509,25 +509,25 @@ model TaskAutomation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
+  @@index([organizationId])
 }
 
 model TaskActivityLog {
   id        String   @id @default(cuid())
-  tenantId  String
+  organizationId  String
   taskId    String
   userId    String
   action    String
   details   String   @default("{}")
   createdAt DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([taskId])
 }
 
@@ -535,7 +535,7 @@ model TaskActivityLog {
 
 model CrmContact {
   id              String    @id @default(cuid())
-  tenantId        String
+  organizationId        String
   name            String
   company         String?
   email           String?
@@ -553,7 +553,7 @@ model CrmContact {
   convertedUserId String?
 
   ownerId         String
-  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant          Tenant    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   owner           User      @relation("CrmContactOwner", fields: [ownerId], references: [id])
   convertedUser   User?     @relation("CrmConvertedUser", fields: [convertedUserId], references: [id])
 
@@ -562,26 +562,26 @@ model CrmContact {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([ownerId])
   @@index([stage])
 }
 
 model CrmInteraction {
   id        String   @id @default(cuid())
-  tenantId  String
+  organizationId  String
   contactId String
   userId    String
   type      String
   summary   String
   details   String?
 
-  tenant  Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant  Tenant     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contact CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
   user    User       @relation("CrmInteractionUser", fields: [userId], references: [id])
 
   createdAt DateTime @default(now())
 
-  @@index([tenantId])
+  @@index([organizationId])
   @@index([contactId])
 }

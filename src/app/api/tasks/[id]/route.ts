@@ -59,11 +59,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
             taskId: params.id, userId,
             action: "status_changed",
             details: JSON.stringify({ from: oldStatus, to: body.status }),
-            tenantId: ctx.tenantId,
+            organizationId: ctx.organizationId,
           },
         });
       }
-      emitSSE(ctx.tenantId, "task-updated", { taskId: params.id, status: updated.status, clientId: task.clientId });
+      emitSSE(ctx.organizationId, "task-updated", { taskId: params.id, status: updated.status, clientId: task.clientId });
       return NextResponse.json(updated);
     }
 
@@ -79,7 +79,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       await db.taskAssignee.deleteMany({ where: { taskId: params.id } });
       for (const uid of ids) {
         await db.taskAssignee.create({
-          data: { taskId: params.id, userId: uid, tenantId: ctx.tenantId },
+          data: { taskId: params.id, userId: uid, organizationId: ctx.organizationId },
         });
       }
       newCollaboratorId = ids[0] ?? null;
@@ -94,7 +94,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       await db.taskReviewer.deleteMany({ where: { taskId: params.id } });
       for (const uid of ids) {
         await db.taskReviewer.create({
-          data: { taskId: params.id, userId: uid, tenantId: ctx.tenantId },
+          data: { taskId: params.id, userId: uid, organizationId: ctx.organizationId },
         });
       }
     }
@@ -124,10 +124,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     // Log activity
     const logs: any[] = [];
     if (body.status && body.status !== oldStatus) {
-      logs.push({ taskId: params.id, userId, action: "status_changed", details: JSON.stringify({ from: oldStatus, to: body.status }), tenantId: ctx.tenantId });
+      logs.push({ taskId: params.id, userId, action: "status_changed", details: JSON.stringify({ from: oldStatus, to: body.status }), organizationId: ctx.organizationId });
     }
     if (body.collaboratorId !== undefined && body.collaboratorId !== oldCollaboratorId) {
-      logs.push({ taskId: params.id, userId, action: "assigned", details: JSON.stringify({ collaboratorId: body.collaboratorId }), tenantId: ctx.tenantId });
+      logs.push({ taskId: params.id, userId, action: "assigned", details: JSON.stringify({ collaboratorId: body.collaboratorId }), organizationId: ctx.organizationId });
     }
     if (logs.length > 0) {
       await db.taskActivityLog.createMany({ data: logs });
@@ -162,7 +162,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       }
     }
 
-    emitSSE(ctx.tenantId, "task-updated", { taskId: params.id, status: updated.status, clientId: task.clientId });
+    emitSSE(ctx.organizationId, "task-updated", { taskId: params.id, status: updated.status, clientId: task.clientId });
 
     if (automationFired) {
       const final = await db.task.findUnique({ where: { id: params.id }, include: taskInclude });
@@ -188,7 +188,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
       where: { id: params.id },
       data: { deletedAt: new Date(), deletedById: ctx.userId },
     });
-    emitSSE(ctx.tenantId, "task-deleted", { taskId: params.id, clientId: task.clientId });
+    emitSSE(ctx.organizationId, "task-deleted", { taskId: params.id, clientId: task.clientId });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

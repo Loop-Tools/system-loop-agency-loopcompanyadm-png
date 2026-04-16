@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
     oauth2Client.setCredentials(tokens);
     const email = await getAccountEmail(oauth2Client);
 
-    await saveTenantDriveConnection(ctx.tenantId, ctx.userId, tokens.refresh_token, email);
+    await saveTenantDriveConnection(ctx.organizationId, ctx.userId, tokens.refresh_token, email);
 
     return driveRedirect("/dashboard/drive?connected=true");
   } catch (error) {

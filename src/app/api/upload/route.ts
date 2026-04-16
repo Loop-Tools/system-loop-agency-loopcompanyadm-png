@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
-    const filename = `tenants/${ctx.tenantId}/uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const filename = `tenants/${ctx.organizationId}/uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
     const blob = await put(filename, file, { access: "public" });
 

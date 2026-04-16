@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prismaRaw, tenantDb } from "@/lib/db";
 import { notifyReminder } from "@/lib/notify";
-import { tenantDb } from "@/lib/prisma-tenant";
 
 // Called by Vercel Cron (or any scheduler) — protected by a shared secret
 export async function GET(req: NextRequest) {
@@ -11,7 +10,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Query ALL active tenants
-  const tenants = await prisma.tenant.findMany({
+  const tenants = await prismaRaw.tenant.findMany({
     where: { active: true },
     select: { id: true },
   });
@@ -50,7 +49,7 @@ export async function GET(req: NextRequest) {
           contentTitle: content.title,
           client: content.user,
           scheduledAt: content.scheduledAt!,
-          tenantId: tenant.id,
+          organizationId: tenant.id,
         });
         await db.content.update({
           where: { id: content.id },

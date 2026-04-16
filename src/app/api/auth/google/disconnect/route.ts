@@ -15,6 +15,6 @@ export async function POST() {
     return NextResponse.json({ error: "Apenas ADMIN pode desconectar o Drive" }, { status: 403 });
   }
 
-  await clearTenantDriveConnection(ctx.tenantId);
+  await clearTenantDriveConnection(ctx.organizationId);
   return NextResponse.json({ success: true });
 }

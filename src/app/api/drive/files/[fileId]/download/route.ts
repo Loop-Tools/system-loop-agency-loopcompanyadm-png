@@ -15,12 +15,12 @@ export async function GET(req: NextRequest, { params }: { params: { fileId: stri
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { fileId } = params;
-    const meta = await getFileMetadata(ctx.tenantId, fileId);
+    const meta = await getFileMetadata(ctx.organizationId, fileId);
     const totalSize = meta.size ? Number(meta.size) : null;
     const mimeType = meta.mimeType || "application/octet-stream";
     const filename = meta.name || "download";
 
-    const { drive } = await getDriveClientForTenant(ctx.tenantId);
+    const { drive } = await getDriveClientForTenant(ctx.organizationId);
     const rangeHeader = req.headers.get("range");
 
     // If a Range header is present and we know the file size, do a partial response.

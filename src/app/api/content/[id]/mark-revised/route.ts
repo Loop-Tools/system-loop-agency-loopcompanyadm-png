@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         contentId: content.id,
         contentTitle: content.title,
         client: content.user,
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
       });
     }
 

@@ -86,9 +86,9 @@ export async function POST(req: NextRequest) {
         contentFile: contentFile || null,
         contentUrl: contentUrl || null,
         sortOrder: sortOrder ?? 0,
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
         reviewers: reviewerUserIds.length > 0
-          ? { create: reviewerUserIds.map(userId => ({ userId, tenantId: ctx.tenantId })) }
+          ? { create: reviewerUserIds.map(userId => ({ userId, organizationId: ctx.organizationId })) }
           : undefined,
       },
       include: taskInclude,

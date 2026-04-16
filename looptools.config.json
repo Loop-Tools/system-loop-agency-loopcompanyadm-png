@@ -4,7 +4,6 @@
   "description": "Aprovação de conteúdo para agências — briefing, produção, review e agendamento num só fluxo.",
   "category": "Agência",
   "stack": "Next.js",
-  "price_monthly": 49,
   "features": [
     "Aprovação de posts (cliente ↔ agência)",
     "Gestão de tarefas com grupos, sub-itens e automações",
@@ -13,63 +12,16 @@
     "Agendamento com Buffer e publicação social (Instagram, TikTok, YouTube, LinkedIn)",
     "Notificações por email e WhatsApp Business API",
     "Balão IA (customização de branding via linguagem natural)",
-    "Agente IA interno com acesso a tarefas e Drive"
+    "Editor IA (agente interno Claude com tool-use)"
   ],
-  "provisioning_model": "shared-multi-tenant",
-  "provision_endpoint": {
-    "method": "POST",
-    "path": "/api/looptools/provision",
-    "auth": "Bearer LOOPTOOLS_PROVISION_SECRET",
-    "body": {
-      "buyerEmail": "string",
-      "buyerName": "string",
-      "orgName": "string",
-      "orgSlug": "string (optional, lowercase kebab)"
-    },
-    "response": {
-      "tenantId": "string",
-      "tenantSlug": "string",
-      "userId": "string",
-      "loginUrl": "string — one-shot reset-password URL (24h TTL)",
-      "expiresAt": "ISO-8601 string"
-    }
-  },
   "env_vars_required": [
-    "DATABASE_URL",
     "NEXTAUTH_SECRET",
-    "NEXTAUTH_URL",
-    "LOOPTOOLS_PROVISION_SECRET"
-  ],
-  "env_vars_optional": [
-    "DIRECT_URL",
-    "ANTHROPIC_API_KEY",
-    "BUFFER_CLIENT_ID",
-    "BUFFER_CLIENT_SECRET",
-    "BLOB_READ_WRITE_TOKEN",
-    "SMTP_HOST",
-    "SMTP_PORT",
-    "SMTP_SECURE",
-    "SMTP_USER",
-    "SMTP_PASS",
-    "SMTP_FROM",
-    "CRON_SECRET",
-    "GOOGLE_CLIENT_ID",
-    "GOOGLE_CLIENT_SECRET",
-    "GOOGLE_REDIRECT_URI",
-    "DRIVE_TOKEN_ENCRYPTION_KEY",
-    "NEXT_PUBLIC_SUPPORT_WHATSAPP"
+    "NEXTAUTH_URL"
   ],
   "has_database": true,
   "has_seed": true,
   "admin_path": "/login",
-  "tenant_marker": {
-    "model": "Tenant",
-    "field": "source",
-    "value": "LOOPTOOLS"
-  },
   "multitenancy": {
-    "discriminator": "tenantId",
-    "enforcement": "src/lib/prisma-tenant.ts ($extends query wrapper)",
     "tables_protected": [
       "User",
       "ClientFolder",
@@ -93,12 +45,11 @@
       "CrmInteraction"
     ],
     "customizable_by_ai": [
-      "name",
-      "logoUrl",
-      "primaryColor",
-      "darkBg",
-      "whatsappLangCode",
-      "onboardingComplete"
+      "nome da marca",
+      "cor primária",
+      "cor de fundo",
+      "logo",
+      "código de idioma WhatsApp"
     ],
     "not_customizable": [
       "lógica de negócio",
@@ -106,17 +57,5 @@
       "autenticação",
       "billing (Stripe)"
     ]
-  },
-  "ai_features": {
-    "balao": {
-      "enabled": true,
-      "endpoint": "/api/looptools/customize",
-      "scope": "Patch ao record Tenant (branding + estado)"
-    },
-    "editor": {
-      "enabled": true,
-      "endpoint": "/api/agent",
-      "scope": "Agente interno com tool-use: tarefas, grupos, colaboradores, Drive"
-    }
   }
 }

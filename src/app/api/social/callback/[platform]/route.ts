@@ -18,7 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: { platform: st
     return NextResponse.redirect(`${appUrl}/dashboard/integrations?error=missing_params`);
   }
 
-  let state: { tenantId: string; userId: string; clientId: string; platform: string };
+  let state: { organizationId: string; userId: string; clientId: string; platform: string };
   try {
     state = JSON.parse(Buffer.from(stateParam, "base64url").toString());
   } catch {
@@ -35,8 +35,8 @@ export async function GET(req: NextRequest, { params }: { params: { platform: st
     // Upsert social account
     await prisma.socialAccount.upsert({
       where: {
-        tenantId_platform_platformUserId: {
-          tenantId: state.tenantId,
+        organizationId_platform_platformUserId: {
+          organizationId: state.organizationId,
           platform,
           platformUserId: accountData.platformUserId,
         },
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest, { params }: { params: { platform: st
         active: true,
       },
       create: {
-        tenantId: state.tenantId,
+        organizationId: state.organizationId,
         clientId: state.clientId,
         platform,
         platformUserId: accountData.platformUserId,

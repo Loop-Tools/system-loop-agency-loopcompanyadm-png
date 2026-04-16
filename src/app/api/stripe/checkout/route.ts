@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "STRIPE_SECRET_KEY não configurada" }, { status: 500 });
     }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id: ctx.tenantId } });
+    const tenant = await prisma.tenant.findUnique({ where: { id: ctx.organizationId } });
     if (!tenant) {
       return NextResponse.json({ error: "Tenant não encontrado" }, { status: 404 });
     }
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
         body: new URLSearchParams({
           email: ctx.session.user.email!,
           name: tenant.name,
-          "metadata[tenantId]": tenant.id,
+          "metadata[organizationId]": tenant.id,
         }).toString(),
       });
       const custData = await custRes.json();
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
       "line_items[0][price]": priceId,
       "line_items[0][quantity]": "1",
       "subscription_data[trial_period_days]": "14",
-      "subscription_data[metadata][tenantId]": tenant.id,
+      "subscription_data[metadata][organizationId]": tenant.id,
       "subscription_data[metadata][plan]": plan,
       "subscription_data[metadata][interval]": interval,
       success_url: `${appUrl}/dashboard?checkout=success`,

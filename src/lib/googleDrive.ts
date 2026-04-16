@@ -32,7 +32,7 @@ export function getOAuth2Client(): OAuth2Client {
 
 /**
  * Build the Google consent URL to start the OAuth flow.
- * `state` is signed with the tenantId/userId so the callback can verify it.
+ * `state` is signed with the organizationId/userId so the callback can verify it.
  */
 export function getAuthUrl(state: string): string {
   const oauth2Client = getOAuth2Client();
@@ -66,9 +66,9 @@ export async function getAccountEmail(client: OAuth2Client): Promise<string | nu
  * Load an authenticated Drive client for a given tenant.
  * Throws if the tenant has no Drive connected.
  */
-export async function getDriveClientForTenant(tenantId: string) {
+export async function getDriveClientForTenant(organizationId: string) {
   const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
+    where: { id: organizationId },
     select: {
       googleDriveRefreshToken: true,
       googleDriveRootFolderId: true,
@@ -100,11 +100,11 @@ export async function getDriveClientForTenant(tenantId: string) {
  * tenant's configured root (or "root" = My Drive).
  */
 export async function listFolder(
-  tenantId: string,
+  organizationId: string,
   folderId?: string,
   pageToken?: string
 ): Promise<{ files: DriveFile[]; nextPageToken?: string; currentFolderId: string }> {
-  const { drive, rootFolderId } = await getDriveClientForTenant(tenantId);
+  const { drive, rootFolderId } = await getDriveClientForTenant(organizationId);
   const parentId = folderId || rootFolderId;
 
   const res = await drive.files.list({
@@ -126,10 +126,10 @@ export async function listFolder(
 
 /** Search files by name across the entire Drive */
 export async function searchFiles(
-  tenantId: string,
+  organizationId: string,
   query: string
 ): Promise<DriveFile[]> {
-  const { drive } = await getDriveClientForTenant(tenantId);
+  const { drive } = await getDriveClientForTenant(organizationId);
   const escaped = query.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   const res = await drive.files.list({
     q: `name contains '${escaped}' and trashed = false`,
@@ -144,10 +144,10 @@ export async function searchFiles(
 
 /** Fetch metadata for a single file/folder */
 export async function getFileMetadata(
-  tenantId: string,
+  organizationId: string,
   fileId: string
 ): Promise<DriveFile> {
-  const { drive } = await getDriveClientForTenant(tenantId);
+  const { drive } = await getDriveClientForTenant(organizationId);
   const res = await drive.files.get({
     fileId,
     fields: REQUIRED_FILE_FIELDS,
@@ -158,10 +158,10 @@ export async function getFileMetadata(
 
 /** Build a path (breadcrumb) from root down to the given folder */
 export async function getFolderPath(
-  tenantId: string,
+  organizationId: string,
   folderId: string
 ): Promise<DriveFile[]> {
-  const { drive, rootFolderId } = await getDriveClientForTenant(tenantId);
+  const { drive, rootFolderId } = await getDriveClientForTenant(organizationId);
   const path: DriveFile[] = [];
   let currentId: string | null = folderId;
   // Safety cap to avoid infinite loops on weird data
@@ -180,11 +180,11 @@ export async function getFolderPath(
 
 /** Create a new folder inside parentId (or the tenant root if omitted) */
 export async function createFolder(
-  tenantId: string,
+  organizationId: string,
   name: string,
   parentId?: string
 ): Promise<DriveFile> {
-  const { drive, rootFolderId } = await getDriveClientForTenant(tenantId);
+  const { drive, rootFolderId } = await getDriveClientForTenant(organizationId);
   const res = await drive.files.create({
     requestBody: {
       name,
@@ -199,7 +199,7 @@ export async function createFolder(
 
 /** Upload a small file (multipart, from a Buffer). Use for < ~4MB. */
 export async function uploadFile(
-  tenantId: string,
+  organizationId: string,
   opts: {
     name: string;
     mimeType: string;
@@ -207,7 +207,7 @@ export async function uploadFile(
     parentId?: string;
   }
 ): Promise<DriveFile> {
-  const { drive, rootFolderId } = await getDriveClientForTenant(tenantId);
+  const { drive, rootFolderId } = await getDriveClientForTenant(organizationId);
   const res = await drive.files.create({
     requestBody: {
       name: opts.name,
@@ -235,7 +235,7 @@ export async function uploadFile(
  * See: https://developers.google.com/drive/api/guides/manage-uploads#resumable
  */
 export async function createResumableUploadSession(
-  tenantId: string,
+  organizationId: string,
   opts: {
     name: string;
     mimeType: string;
@@ -244,7 +244,7 @@ export async function createResumableUploadSession(
     origin: string;
   }
 ): Promise<{ uploadUrl: string }> {
-  const { oauth2Client, rootFolderId } = await getDriveClientForTenant(tenantId);
+  const { oauth2Client, rootFolderId } = await getDriveClientForTenant(organizationId);
 
   // Make sure we have a fresh access token before creating the session.
   const { token } = await oauth2Client.getAccessToken();
@@ -285,11 +285,11 @@ export async function createResumableUploadSession(
 
 /** Rename a file or folder */
 export async function renameItem(
-  tenantId: string,
+  organizationId: string,
   fileId: string,
   newName: string
 ): Promise<DriveFile> {
-  const { drive } = await getDriveClientForTenant(tenantId);
+  const { drive } = await getDriveClientForTenant(organizationId);
   const res = await drive.files.update({
     fileId,
     requestBody: { name: newName },
@@ -301,11 +301,11 @@ export async function renameItem(
 
 /** Move a file/folder to a new parent */
 export async function moveItem(
-  tenantId: string,
+  organizationId: string,
   fileId: string,
   newParentId: string
 ): Promise<DriveFile> {
-  const { drive } = await getDriveClientForTenant(tenantId);
+  const { drive } = await getDriveClientForTenant(organizationId);
   // Need to know current parents to remove them
   const current = await drive.files.get({
     fileId,
@@ -325,11 +325,11 @@ export async function moveItem(
 
 /** Move file to trash (reversible). Pass `permanent: true` to hard-delete. */
 export async function deleteItem(
-  tenantId: string,
+  organizationId: string,
   fileId: string,
   permanent = false
 ): Promise<void> {
-  const { drive } = await getDriveClientForTenant(tenantId);
+  const { drive } = await getDriveClientForTenant(organizationId);
   if (permanent) {
     await drive.files.delete({ fileId, supportsAllDrives: true });
   } else {
@@ -346,10 +346,10 @@ export async function deleteItem(
  * Returns the readable stream and the resolved metadata.
  */
 export async function downloadFile(
-  tenantId: string,
+  organizationId: string,
   fileId: string
 ): Promise<{ stream: NodeJS.ReadableStream; meta: DriveFile }> {
-  const { drive } = await getDriveClientForTenant(tenantId);
+  const { drive } = await getDriveClientForTenant(organizationId);
   const meta = await drive.files.get({
     fileId,
     fields: REQUIRED_FILE_FIELDS,
@@ -367,13 +367,13 @@ export async function downloadFile(
  * OAuth connect.
  */
 export async function saveTenantDriveConnection(
-  tenantId: string,
+  organizationId: string,
   userId: string,
   refreshToken: string,
   accountEmail: string | null
 ) {
   await prisma.tenant.update({
-    where: { id: tenantId },
+    where: { id: organizationId },
     data: {
       googleDriveRefreshToken: encrypt(refreshToken),
       googleDriveAccountEmail: accountEmail,
@@ -384,9 +384,9 @@ export async function saveTenantDriveConnection(
 }
 
 /** Clear the Drive connection for a tenant (disconnect button) */
-export async function clearTenantDriveConnection(tenantId: string) {
+export async function clearTenantDriveConnection(organizationId: string) {
   await prisma.tenant.update({
-    where: { id: tenantId },
+    where: { id: organizationId },
     data: {
       googleDriveRefreshToken: null,
       googleDriveAccountEmail: null,

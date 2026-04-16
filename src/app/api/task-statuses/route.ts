@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     // Seed defaults if none exist for this client
     if (statuses.length === 0) {
       await ctx.db.taskStatusConfig.createMany({
-        data: DEFAULT_STATUSES.map(s => ({ ...s, clientId, tenantId: ctx.tenantId })),
+        data: DEFAULT_STATUSES.map(s => ({ ...s, clientId, organizationId: ctx.organizationId })),
       });
       statuses = await ctx.db.taskStatusConfig.findMany({
         where: { clientId },
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
         bg: bg ?? "#C4C4C4",
         text: text ?? "#FFFFFF",
         sortOrder: existing,
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
       },
     });
     return NextResponse.json(status, { status: 201 });

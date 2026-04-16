@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         data: { status: newStatus, adminFeedback: null },
       });
 
-      emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: newStatus });
+      emitSSE(ctx.organizationId, "content-updated", { contentId: params.id, status: newStatus });
 
       return NextResponse.json(updated);
     }
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
           contentTitle: content.title,
           feedback,
           collaborator,
-          tenantId: ctx.tenantId,
+          organizationId: ctx.organizationId,
         });
       } else {
         console.warn(
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       }
     } catch (e) { console.error("notify collaborator rejection error:", e); }
 
-    emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: "ADMIN_REVIEW_REJECTED" });
+    emitSSE(ctx.organizationId, "content-updated", { contentId: params.id, status: "ADMIN_REVIEW_REJECTED" });
 
     return NextResponse.json(updated);
   } catch (e) {

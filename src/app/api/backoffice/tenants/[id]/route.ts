@@ -56,11 +56,11 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
 
   // Delete all related data first
   await prisma.$transaction([
-    prisma.comment.deleteMany({ where: { content: { tenantId: params.id } } }),
-    prisma.notification.deleteMany({ where: { tenantId: params.id } }),
-    prisma.content.deleteMany({ where: { tenantId: params.id } }),
-    prisma.task.deleteMany({ where: { tenantId: params.id } }),
-    prisma.user.deleteMany({ where: { tenantId: params.id } }),
+    prisma.comment.deleteMany({ where: { content: { organizationId: params.id } } }),
+    prisma.notification.deleteMany({ where: { organizationId: params.id } }),
+    prisma.content.deleteMany({ where: { organizationId: params.id } }),
+    prisma.task.deleteMany({ where: { organizationId: params.id } }),
+    prisma.user.deleteMany({ where: { organizationId: params.id } }),
     prisma.tenant.delete({ where: { id: params.id } }),
   ]);
 

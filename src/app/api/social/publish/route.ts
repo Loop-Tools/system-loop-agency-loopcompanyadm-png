@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       // Save social post record
       await ctx.db.socialPost.create({
         data: {
-          tenantId: ctx.tenantId,
+          organizationId: ctx.organizationId,
           contentId,
           socialAccountId: accountId,
           platformPostId: result.platformPostId,
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
       // Save failed post
       await ctx.db.socialPost.create({
         data: {
-          tenantId: ctx.tenantId,
+          organizationId: ctx.organizationId,
           contentId,
           socialAccountId: accountId,
           status: "FAILED",
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  emitSSE(ctx.tenantId, "content-updated", { contentId });
+  emitSSE(ctx.organizationId, "content-updated", { contentId });
 
   return NextResponse.json({ results });
 }

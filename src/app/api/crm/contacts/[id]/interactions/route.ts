@@ -18,7 +18,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         type: body.type || "NOTE",
         summary: body.summary,
         details: body.details || null,
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
       },
       include: { user: { select: { id: true, name: true, avatar: true } } },
     });

@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     data: {
       taskId: params.id, userId: ctx.userId, text: text || "",
       attachmentUrl: attachmentUrl || null, attachmentType: attachmentType || null,
-      tenantId: ctx.tenantId,
+      organizationId: ctx.organizationId,
     },
     include: { user: { select: { id: true, name: true, avatar: true } } },
   });
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       userId: ctx.userId,
       action: "comment_added",
       details: `Comentário adicionado`,
-      tenantId: ctx.tenantId,
+      organizationId: ctx.organizationId,
     },
   });
 
@@ -62,11 +62,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       mentionerId: ctx.userId,
       mentionerName: ctx.session.user.name || "Alguém",
       taskId: params.id,
-      tenantId: ctx.tenantId,
+      organizationId: ctx.organizationId,
     }).catch(() => {});
   }
 
-  emitSSE(ctx.tenantId, "task-comment", { taskId: params.id });
+  emitSSE(ctx.organizationId, "task-comment", { taskId: params.id });
 
   return NextResponse.json(comment, { status: 201 });
 }

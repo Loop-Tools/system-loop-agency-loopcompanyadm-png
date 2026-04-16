@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       status: body.status || "PENDING",
       dueDate: body.dueDate ? new Date(body.dueDate) : null,
       sortOrder: body.sortOrder ?? count,
-      tenantId: ctx.tenantId,
+      organizationId: ctx.organizationId,
     },
     include: subItemInclude,
   });

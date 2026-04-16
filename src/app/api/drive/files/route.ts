@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 
     // Search mode: return flat results across the whole Drive
     if (q) {
-      const files = await searchFiles(ctx.tenantId, q);
+      const files = await searchFiles(ctx.organizationId, q);
       return NextResponse.json({ files, nextPageToken: null, currentFolderId: null, breadcrumb: [] });
     }
 
@@ -26,8 +26,8 @@ export async function GET(req: NextRequest) {
     const pageToken = req.nextUrl.searchParams.get("pageToken") || undefined;
 
     const [result, breadcrumb] = await Promise.all([
-      listFolder(ctx.tenantId, folderId, pageToken),
-      folderId ? getFolderPath(ctx.tenantId, folderId) : Promise.resolve([]),
+      listFolder(ctx.organizationId, folderId, pageToken),
+      folderId ? getFolderPath(ctx.organizationId, folderId) : Promise.resolve([]),
     ]);
 
     return NextResponse.json({
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const created = await uploadFile(ctx.tenantId, {
+    const created = await uploadFile(ctx.organizationId, {
       name: file.name,
       mimeType: file.type || "application/octet-stream",
       buffer,

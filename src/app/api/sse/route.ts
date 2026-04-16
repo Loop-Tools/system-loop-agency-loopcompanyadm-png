@@ -11,8 +11,8 @@ export async function GET(req: NextRequest) {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  const tenantId = (session.user as any).tenantId as string;
-  if (!tenantId) {
+  const organizationId = (session.user as any).organizationId as string;
+  if (!organizationId) {
     return new Response("No tenant", { status: 403 });
   }
 
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       }, 30000);
 
       // Subscribe to events for this tenant
-      unsubscribe = broadcaster.subscribe(tenantId, (event: SSEEvent) => {
+      unsubscribe = broadcaster.subscribe(organizationId, (event: SSEEvent) => {
         try {
           const data = JSON.stringify({ type: event.type, ...event.payload });
           controller.enqueue(encoder.encode(`data: ${data}\n\n`));

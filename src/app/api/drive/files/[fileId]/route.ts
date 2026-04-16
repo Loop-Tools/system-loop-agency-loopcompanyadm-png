@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: { fileId: str
     const ctx = await getTenantContext();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const file = await getFileMetadata(ctx.tenantId, params.fileId);
+    const file = await getFileMetadata(ctx.organizationId, params.fileId);
     return NextResponse.json({ file });
   } catch (error) {
     const err = error as Error & { code?: string };
@@ -40,8 +40,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { fileId: st
 
     const body = (await req.json()) as { name?: string; parentId?: string };
     let latest = null;
-    if (body.name) latest = await renameItem(ctx.tenantId, params.fileId, body.name);
-    if (body.parentId) latest = await moveItem(ctx.tenantId, params.fileId, body.parentId);
+    if (body.name) latest = await renameItem(ctx.organizationId, params.fileId, body.name);
+    if (body.parentId) latest = await moveItem(ctx.organizationId, params.fileId, body.parentId);
 
     if (!latest) {
       return NextResponse.json({ error: "Nada para atualizar" }, { status: 400 });
@@ -70,7 +70,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { fileId: s
     }
 
     const permanent = req.nextUrl.searchParams.get("permanent") === "1";
-    await deleteItem(ctx.tenantId, params.fileId, permanent);
+    await deleteItem(ctx.organizationId, params.fileId, permanent);
     return NextResponse.json({ success: true });
   } catch (error) {
     const err = error as Error & { code?: string };

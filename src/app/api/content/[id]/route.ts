@@ -130,7 +130,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
               await ctx.db.socialPost.create({
                 data: {
-                  tenantId: ctx.tenantId,
+                  organizationId: ctx.organizationId,
                   contentId: params.id,
                   socialAccountId: account.id,
                   platformPostId: result.platformPostId,
@@ -144,7 +144,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
               console.error(`Social publish error (${account.platform}):`, err);
               await ctx.db.socialPost.create({
                 data: {
-                  tenantId: ctx.tenantId,
+                  organizationId: ctx.organizationId,
                   contentId: params.id,
                   socialAccountId: account.id,
                   status: "FAILED",
@@ -180,7 +180,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
           clientName: content.user.name,
           rejectReason: body.rejectReason || "Motivo não informado",
           recipients,
-          tenantId: ctx.tenantId,
+          organizationId: ctx.organizationId,
         });
       } catch (err) {
         console.error("Rejection notify error:", err);
@@ -217,7 +217,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       },
     });
 
-    emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: updated.status });
+    emitSSE(ctx.organizationId, "content-updated", { contentId: params.id, status: updated.status });
 
     return NextResponse.json(updated);
   } catch (e) {

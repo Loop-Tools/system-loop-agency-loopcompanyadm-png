@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
         paidTrafficInvestment: body.paidTrafficInvestment || 0,
         stage: body.stage || "LEAD",
         ownerId: body.ownerId || ctx.userId,
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
       },
       include: {
         owner: { select: { id: true, name: true, avatar: true } },

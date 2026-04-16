@@ -22,7 +22,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     }
 
     await ctx.db.task.delete({ where: { id: params.id } });
-    emitSSE(ctx.tenantId, "task-deleted", { taskId: params.id, clientId: task.clientId });
+    emitSSE(ctx.organizationId, "task-deleted", { taskId: params.id, clientId: task.clientId });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

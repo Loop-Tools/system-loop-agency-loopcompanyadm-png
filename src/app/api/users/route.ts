@@ -55,14 +55,14 @@ export async function POST(req: NextRequest) {
     let user;
     try {
       user = await ctx.db.user.create({
-        data: { name: body.name, email: body.email, password: hashed, role, phone: body.phone || null, tenantId: ctx.tenantId },
+        data: { name: body.name, email: body.email, password: hashed, role, phone: body.phone || null, organizationId: ctx.organizationId },
         select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true },
       });
     } catch (phoneErr: any) {
       // Fallback if phone column doesn't exist yet (pre-migration)
       if (phoneErr.message?.includes("phone")) {
         user = await ctx.db.user.create({
-          data: { name: body.name, email: body.email, password: hashed, role, tenantId: ctx.tenantId },
+          data: { name: body.name, email: body.email, password: hashed, role, organizationId: ctx.organizationId },
           select: { id: true, name: true, email: true, role: true, createdAt: true },
         });
       } else throw phoneErr;

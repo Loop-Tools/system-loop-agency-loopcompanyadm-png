@@ -40,7 +40,7 @@ export async function validateMagicToken(raw: string) {
       name: true,
       role: true,
       avatar: true,
-      tenantId: true,
+      organizationId: true,
       isSuperAdmin: true,
     },
   });

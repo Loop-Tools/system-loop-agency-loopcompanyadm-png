@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
         message: body.message,
         link: body.link || null,
         taskId: body.taskId || null,
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
       },
     });
     return NextResponse.json(notification, { status: 201 });

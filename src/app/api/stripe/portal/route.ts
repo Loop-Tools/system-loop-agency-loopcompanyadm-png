@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const tenant = await prisma.tenant.findUnique({ where: { id: ctx.tenantId } });
+    const tenant = await prisma.tenant.findUnique({ where: { id: ctx.organizationId } });
     if (!tenant?.stripeCustomerId) {
       return NextResponse.json({ error: "Nenhuma assinatura encontrada" }, { status: 400 });
     }

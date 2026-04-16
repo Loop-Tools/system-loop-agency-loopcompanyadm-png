@@ -7,7 +7,7 @@ export async function GET() {
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const tenant = await prisma.tenant.findUnique({
-    where: { id: ctx.tenantId },
+    where: { id: ctx.organizationId },
     select: {
       id: true, name: true, slug: true, logoUrl: true,
       primaryColor: true, darkBg: true,
@@ -20,8 +20,8 @@ export async function GET() {
   if (!tenant) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const [userCount, contentCount] = await Promise.all([
-    prisma.user.count({ where: { tenantId: ctx.tenantId } }),
-    prisma.content.count({ where: { tenantId: ctx.tenantId } }),
+    prisma.user.count({ where: { organizationId: ctx.organizationId } }),
+    prisma.content.count({ where: { organizationId: ctx.organizationId } }),
   ]);
 
   return NextResponse.json({ ...tenant, currentUsers: userCount, currentContents: contentCount });
@@ -39,7 +39,7 @@ export async function PUT(req: NextRequest) {
   const { name, logoUrl, primaryColor, darkBg } = body;
 
   const updated = await prisma.tenant.update({
-    where: { id: ctx.tenantId },
+    where: { id: ctx.organizationId },
     data: {
       ...(name && { name }),
       ...(logoUrl !== undefined && { logoUrl }),

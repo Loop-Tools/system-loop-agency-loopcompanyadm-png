@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       userId: ctx.userId,
       attachmentUrl: body.attachmentUrl || null,
       attachmentType: body.attachmentType || null,
-      tenantId: ctx.tenantId,
+      organizationId: ctx.organizationId,
     },
     include: {
       user: { select: { id: true, name: true } },
@@ -49,11 +49,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       mentionerId: ctx.userId,
       mentionerName: ctx.session.user.name || "Alguém",
       contentId: params.id,
-      tenantId: ctx.tenantId,
+      organizationId: ctx.organizationId,
     }).catch(() => {});
   }
 
-  emitSSE(ctx.tenantId, "content-comment", { contentId: params.id });
+  emitSSE(ctx.organizationId, "content-comment", { contentId: params.id });
 
   return NextResponse.json(comment, { status: 201 });
 }

@@ -4,14 +4,22 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  // Ensure a default tenant exists
-  let tenant = await prisma.tenant.findFirst();
+  // When LoopTools provisioned the instance, reuse its organization id.
+  // Falls back to the default tenant (local dev / ORGANIC deploys).
+  const envOrgId = process.env.NEXT_PUBLIC_ORGANIZATION_ID;
+
+  let tenant = envOrgId
+    ? await prisma.tenant.findUnique({ where: { id: envOrgId } })
+    : await prisma.tenant.findFirst();
+
   if (!tenant) {
     tenant = await prisma.tenant.create({
-      data: { name: "Default", slug: "default" },
+      data: envOrgId
+        ? { id: envOrgId, name: process.env.NEXT_PUBLIC_ORGANIZATION_NAME ?? "Default", slug: process.env.NEXT_PUBLIC_ORGANIZATION_SLUG ?? "default" }
+        : { name: "Default", slug: "default" },
     });
   }
-  const tenantId = tenant.id;
+  const organizationId = tenant.id;
 
   // Create admin
   const adminPassword = await bcrypt.hash("admin123", 10);
@@ -23,7 +31,7 @@ async function main() {
         name: "Admin Agência",
         password: adminPassword,
         role: "ADMIN",
-        tenantId,
+        organizationId,
       },
     });
   }
@@ -38,7 +46,7 @@ async function main() {
         name: "Cliente Demo",
         password: clientPassword,
         role: "CLIENT",
-        tenantId,
+        organizationId,
       },
     });
   }
@@ -56,7 +64,7 @@ async function main() {
       status: "PUBLISHED",
       scheduledAt: new Date("2025-03-05T09:00:00"),
       userId: client.id,
-      tenantId,
+      organizationId,
     },
     {
       lc: "002",
@@ -69,7 +77,7 @@ async function main() {
       status: "PENDING",
       scheduledAt: new Date("2025-03-07T10:00:00"),
       userId: client.id,
-      tenantId,
+      organizationId,
     },
     {
       lc: "003",
@@ -82,7 +90,7 @@ async function main() {
       status: "PENDING",
       scheduledAt: new Date("2025-03-10T09:30:00"),
       userId: client.id,
-      tenantId,
+      organizationId,
     },
     {
       lc: "004",
@@ -95,7 +103,7 @@ async function main() {
       status: "REJECTED",
       scheduledAt: new Date("2025-03-12T11:00:00"),
       userId: client.id,
-      tenantId,
+      organizationId,
     },
     {
       lc: "005",
@@ -109,7 +117,7 @@ async function main() {
       scheduledAt: new Date("2025-03-15T09:00:00"),
       bufferId: "buffer_demo_123",
       userId: client.id,
-      tenantId,
+      organizationId,
     },
   ];
 
@@ -128,7 +136,7 @@ async function main() {
         text: "A lista de hábitos precisa ser mais específica e voltada para o nosso público. Pode incluir exemplos práticos?",
         contentId: rejectedContent.id,
         userId: client.id,
-        tenantId,
+        organizationId,
       },
     });
   }

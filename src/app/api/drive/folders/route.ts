@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Nome da pasta é obrigatório" }, { status: 400 });
     }
 
-    const folder = await createFolder(ctx.tenantId, name.trim(), parentId);
+    const folder = await createFolder(ctx.organizationId, name.trim(), parentId);
     return NextResponse.json({ folder });
   } catch (error) {
     const err = error as Error & { code?: string };

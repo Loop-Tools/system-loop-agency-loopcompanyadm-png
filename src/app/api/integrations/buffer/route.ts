@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
       accessToken: body.accessToken,
       profileIds: JSON.stringify(profileIds),
       userId: ctx.userId,
-      tenantId: ctx.tenantId,
+      organizationId: ctx.organizationId,
     },
   });
 

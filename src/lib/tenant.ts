@@ -1,11 +1,11 @@
 import { auth } from "@/lib/auth";
-import { tenantDb, TenantPrismaClient } from "@/lib/prisma-tenant";
-import { prisma } from "@/lib/db";
+import { prisma, prismaRaw, tenantDb } from "@/lib/db";
+import type { TenantPrismaClient } from "@/lib/prisma-tenant";
 
 export interface TenantContext {
   session: any;
   userId: string;
-  tenantId: string;
+  organizationId: string;
   role: string;
   db: TenantPrismaClient;
 }
@@ -20,17 +20,17 @@ export async function getTenantContext(): Promise<TenantContext | null> {
   if (!session?.user) return null;
 
   const userId = session.user.id!;
-  const tenantId = (session.user as any).tenantId as string;
+  const organizationId = (session.user as any).organizationId as string;
   const role = (session.user as any).role as string;
 
-  if (!tenantId) return null;
+  if (!organizationId) return null;
 
   return {
     session,
     userId,
-    tenantId,
+    organizationId,
     role,
-    db: tenantDb(tenantId),
+    db: tenantDb(organizationId),
   };
 }
 
@@ -48,9 +48,9 @@ export async function requireTenantContext(): Promise<TenantContext> {
  * Get tenant branding/config from database.
  * Uses the raw prisma client (no tenant filter needed — querying by ID).
  */
-export async function getTenantConfig(tenantId: string) {
-  return prisma.tenant.findUnique({
-    where: { id: tenantId },
+export async function getTenantConfig(organizationId: string) {
+  return prismaRaw.tenant.findUnique({
+    where: { id: organizationId },
     select: {
       id: true,
       name: true,

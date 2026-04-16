@@ -22,7 +22,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
 
   await ctx.db.taskComment.delete({ where: { id: params.commentId } });
 
-  emitSSE(ctx.tenantId, "task-comment", { taskId: params.id });
+  emitSSE(ctx.organizationId, "task-comment", { taskId: params.id });
 
   return NextResponse.json({ success: true });
 }

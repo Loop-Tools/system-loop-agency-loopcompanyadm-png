@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
 
   // State contains tenant info for the callback to restore context
   const state = Buffer.from(JSON.stringify({
-    tenantId: ctx.tenantId,
+    organizationId: ctx.organizationId,
     userId: ctx.userId,
     clientId,
     platform,

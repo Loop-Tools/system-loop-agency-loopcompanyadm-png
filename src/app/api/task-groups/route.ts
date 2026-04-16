@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
     const existing = await ctx.db.taskGroup.count({ where: { clientId } });
     const group = await ctx.db.taskGroup.create({
-      data: { clientId, name, color: color ?? "#9D99FF", sortOrder: existing, tenantId: ctx.tenantId },
+      data: { clientId, name, color: color ?? "#9D99FF", sortOrder: existing, organizationId: ctx.organizationId },
     });
     return NextResponse.json(group, { status: 201 });
   } catch (e) {

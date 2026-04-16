@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   const count = await ctx.db.clientFolder.count();
   const folder = await ctx.db.clientFolder.create({
-    data: { name: name.trim(), color: color || "#579BFC", sortOrder: count, tenantId: ctx.tenantId },
+    data: { name: name.trim(), color: color || "#579BFC", sortOrder: count, organizationId: ctx.organizationId },
     include: { clients: { where: { role: "CLIENT" }, select: { id: true, name: true } } },
   });
 

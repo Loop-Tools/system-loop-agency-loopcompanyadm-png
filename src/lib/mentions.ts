@@ -12,14 +12,14 @@ export async function processMentions({
   mentionerName,
   taskId,
   contentId,
-  tenantId,
+  organizationId,
 }: {
   text: string;
   mentionerId: string;
   mentionerName: string;
   taskId?: string | null;
   contentId?: string | null;
-  tenantId: string;
+  organizationId: string;
 }) {
   if (!text?.trim()) return;
 
@@ -99,7 +99,7 @@ export async function processMentions({
       message: `"${text.slice(0, 100)}${text.length > 100 ? "…" : ""}"`,
       taskId: taskId || null,
       contentId: contentId || null,
-      tenantId,
+      organizationId,
     })),
   });
 

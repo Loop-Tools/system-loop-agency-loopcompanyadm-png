@@ -141,7 +141,7 @@ async function executeTool(
   input: Record<string, unknown>,
   clientId: string,
   db: any,
-  tenantId: string,
+  organizationId: string,
   workingFolderId: string | null
 ): Promise<string> {
   switch (name) {
@@ -195,7 +195,7 @@ async function executeTool(
           collaboratorId: (input.collaboratorId as string) || null,
           sortOrder: (last?.sortOrder ?? -1) + 1,
           endDate: input.endDate ? new Date(input.endDate as string) : null,
-          tenantId,
+          organizationId,
         },
         select: { id: true, title: true, collaborator: { select: { name: true } } },
       });
@@ -229,7 +229,7 @@ async function executeTool(
     case "drive_list_folder": {
       const folderId = (input.folderId as string) || workingFolderId || undefined;
       try {
-        const result = await driveListFolder(tenantId, folderId);
+        const result = await driveListFolder(organizationId, folderId);
         if (result.files.length === 0) return "Pasta vazia.";
         return result.files
           .map((f) => {
@@ -249,7 +249,7 @@ async function executeTool(
     case "drive_create_folder": {
       const parentId = (input.parentId as string) || workingFolderId || undefined;
       try {
-        const folder = await driveCreateFolder(tenantId, input.name as string, parentId);
+        const folder = await driveCreateFolder(organizationId, input.name as string, parentId);
         const url = driveFolderUrl(folder.id!);
         return `Pasta criada: "${folder.name}" (ID: ${folder.id})\nURL: ${url}`;
       } catch (e) {
@@ -264,7 +264,7 @@ async function executeTool(
     case "drive_get_folder_url": {
       try {
         // Validate the folder exists in the tenant's Drive before returning a URL
-        const meta = await driveGetFileMetadata(tenantId, input.folderId as string);
+        const meta = await driveGetFileMetadata(organizationId, input.folderId as string);
         if (meta.mimeType !== "application/vnd.google-apps.folder") {
           return `Erro: o ID ${input.folderId} não é uma pasta.`;
         }
@@ -314,7 +314,7 @@ export async function POST(req: NextRequest) {
   let workingFolderName: string | null = null;
   if (workingFolderId) {
     try {
-      const meta = await driveGetFileMetadata(ctx.tenantId, workingFolderId);
+      const meta = await driveGetFileMetadata(ctx.organizationId, workingFolderId);
       workingFolderName = meta.name || null;
     } catch {
       // Drive not connected or folder unreachable — leave name null and let
@@ -408,7 +408,7 @@ O clientId atual é: ${clientId}${driveContext}`;
                 block.input as Record<string, unknown>,
                 clientId,
                 ctx.db,
-                ctx.tenantId,
+                ctx.organizationId,
                 workingFolderId ?? null
               );
               send({ type: "tool_result", id: block.id, result: resultText });

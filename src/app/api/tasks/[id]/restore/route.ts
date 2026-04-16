@@ -21,7 +21,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
       data: { deletedAt: null, deletedById: null },
     });
 
-    emitSSE(ctx.tenantId, "task-updated", { taskId: params.id, clientId: task.clientId });
+    emitSSE(ctx.organizationId, "task-updated", { taskId: params.id, clientId: task.clientId });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);

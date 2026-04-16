@@ -25,12 +25,12 @@ export async function POST(req: NextRequest) {
       // Checkout completed — trial started
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
-        const tenantId = session.metadata?.tenantId;
+        const organizationId = session.metadata?.organizationId;
         const plan = session.metadata?.plan;
-        if (!tenantId || !plan) break;
+        if (!organizationId || !plan) break;
 
         await prisma.tenant.update({
-          where: { id: tenantId },
+          where: { id: organizationId },
           data: {
             stripeSubscriptionId: session.subscription as string,
             plan,
@@ -43,8 +43,8 @@ export async function POST(req: NextRequest) {
       // Subscription activated (after trial or first payment)
       case "customer.subscription.updated": {
         const subscription = event.data.object as Stripe.Subscription;
-        const tenantId = subscription.metadata?.tenantId;
-        if (!tenantId) break;
+        const organizationId = subscription.metadata?.organizationId;
+        if (!organizationId) break;
 
         const firstItem = subscription.items.data[0];
         const priceId = firstItem?.price.id;
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
           const planConfig = planInfo ? PLAN_CONFIG[planInfo.plan] : null;
           const periodEnd = firstItem?.current_period_end;
           await prisma.tenant.update({
-            where: { id: tenantId },
+            where: { id: organizationId },
             data: {
               plan: planInfo?.plan || subscription.metadata?.plan || "STARTER",
               planExpiresAt: periodEnd
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
         // Subscription cancelled or past due
         if (subscription.status === "canceled" || subscription.status === "unpaid") {
           await prisma.tenant.update({
-            where: { id: tenantId },
+            where: { id: organizationId },
             data: {
               plan: "TRIAL",
               stripeSubscriptionId: null,
@@ -88,11 +88,11 @@ export async function POST(req: NextRequest) {
       // Subscription deleted
       case "customer.subscription.deleted": {
         const subscription = event.data.object as Stripe.Subscription;
-        const tenantId = subscription.metadata?.tenantId;
-        if (!tenantId) break;
+        const organizationId = subscription.metadata?.organizationId;
+        if (!organizationId) break;
 
         await prisma.tenant.update({
-          where: { id: tenantId },
+          where: { id: organizationId },
           data: {
             plan: "TRIAL",
             stripeSubscriptionId: null,

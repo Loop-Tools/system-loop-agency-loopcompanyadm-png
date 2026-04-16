@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
           scheduledAt: c.scheduledAt,
         })),
         client,
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
       });
       totalNotified += clientContents.length;
     }

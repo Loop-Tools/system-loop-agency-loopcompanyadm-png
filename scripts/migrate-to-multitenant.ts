@@ -6,7 +6,7 @@
  *
  * Steps:
  * 1. Creates the "Loop Company" tenant (Tenant #1)
- * 2. Backfills tenantId on ALL existing records
+ * 2. Backfills organizationId on ALL existing records
  * 3. Safe to run multiple times (idempotent)
  */
 
@@ -46,9 +46,9 @@ async function main() {
     console.log(`ℹ️  Tenant já existe: "${tenant.name}" (${tenant.id})`);
   }
 
-  const tenantId = tenant.id;
+  const organizationId = tenant.id;
 
-  // Step 2: Backfill tenantId on all models
+  // Step 2: Backfill organizationId on all models
   const models = [
     { name: "User", model: prisma.user },
     { name: "ClientFolder", model: prisma.clientFolder },
@@ -71,8 +71,8 @@ async function main() {
   for (const { name, model } of models) {
     try {
       const result = await (model as any).updateMany({
-        where: { tenantId: null as any },
-        data: { tenantId },
+        where: { organizationId: null as any },
+        data: { organizationId },
       });
       if (result.count > 0) {
         console.log(`✅ ${name}: ${result.count} registos atualizados`);
@@ -80,9 +80,9 @@ async function main() {
         console.log(`⏭️  ${name}: nenhum registo para atualizar`);
       }
     } catch (e: any) {
-      // If tenantId column doesn't exist yet or is already NOT NULL
+      // If organizationId column doesn't exist yet or is already NOT NULL
       if (e.message?.includes("null") || e.message?.includes("NOT NULL")) {
-        console.log(`⏭️  ${name}: coluna já é NOT NULL, todos os registos já têm tenantId`);
+        console.log(`⏭️  ${name}: coluna já é NOT NULL, todos os registos já têm organizationId`);
       } else {
         console.error(`❌ ${name}: erro — ${e.message}`);
       }
@@ -90,7 +90,7 @@ async function main() {
   }
 
   console.log("\n✅ Migração concluída!");
-  console.log(`   Tenant ID: ${tenantId}`);
+  console.log(`   Tenant ID: ${organizationId}`);
   console.log(`   Slug: ${TENANT_SLUG}`);
 }
 

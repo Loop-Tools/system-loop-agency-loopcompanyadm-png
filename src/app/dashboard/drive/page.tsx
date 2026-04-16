@@ -21,7 +21,7 @@ export default async function DrivePage() {
   let migrationMissing = false;
   try {
     tenant = await prisma.tenant.findUnique({
-      where: { id: ctx.tenantId },
+      where: { id: ctx.organizationId },
       select: {
         googleDriveRefreshToken: true,
         googleDriveAccountEmail: true,

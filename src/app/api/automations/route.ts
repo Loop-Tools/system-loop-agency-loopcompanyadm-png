@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Campos obrigatórios em falta" }, { status: 400 });
   }
   const automation = await ctx.db.taskAutomation.create({
-    data: { clientId, name: name || "", triggerType, triggerValue, actionType, actionValue, tenantId: ctx.tenantId },
+    data: { clientId, name: name || "", triggerType, triggerValue, actionType, actionValue, organizationId: ctx.organizationId },
   });
   return NextResponse.json(automation, { status: 201 });
 }

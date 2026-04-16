@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
               contentTitle: content.title,
               collaboratorName,
               admins,
-              tenantId: ctx.tenantId,
+              organizationId: ctx.organizationId,
             }),
             ...tasks.map((task: any) =>
               ctx.db.task.update({ where: { id: task.id }, data: { status: "IN_APPROVAL" } })
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
                     taskId: task.id,
                     contentId: content.id,
                     link: `/dashboard/operational?clientId=${task.clientId}`,
-                    tenantId: ctx.tenantId,
+                    organizationId: ctx.organizationId,
                   },
                 })
               )
@@ -85,8 +85,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     // Don't await — let side-effects run in the background
     sideEffects();
 
-    emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: newStatus });
-    emitSSE(ctx.tenantId, "task-updated", { contentId: params.id });
+    emitSSE(ctx.organizationId, "content-updated", { contentId: params.id, status: newStatus });
+    emitSSE(ctx.organizationId, "task-updated", { contentId: params.id });
 
     return NextResponse.json(updated);
   } catch (e) {

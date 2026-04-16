@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
           email,
           password: throwawayPassword,
           role: "ADMIN",
-          tenantId: tenant.id,
+          organizationId: tenant.id,
           emailVerified: true,
           resetToken: hashedResetToken,
           resetTokenExpiry: expiresAt,
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json(
     {
-      tenantId: result.tenant.id,
+      organizationId: result.tenant.id,
       tenantSlug: result.tenant.slug,
       userId: result.user.id,
       loginUrl,

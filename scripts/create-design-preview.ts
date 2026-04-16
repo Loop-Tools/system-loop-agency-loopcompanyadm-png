@@ -29,7 +29,7 @@ async function main() {
         email,
         password: hashed,
         role: "ADMIN",
-        tenantId: tenant.id,
+        organizationId: tenant.id,
       },
     });
   }

@@ -14,7 +14,7 @@ export async function GET() {
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const tenant = await prisma.tenant.findUnique({
-    where: { id: ctx.tenantId },
+    where: { id: ctx.organizationId },
     select: {
       googleDriveRefreshToken: true,
       googleDriveAccountEmail: true,

@@ -66,11 +66,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
           contentTitle: content.title,
           clientName: content.user.name,
           admins,
-          tenantId: ctx.tenantId,
+          organizationId: ctx.organizationId,
         });
       } catch (e) { console.error("notify client approval error:", e); }
 
-      emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: "CLIENT_APPROVED" });
+      emitSSE(ctx.organizationId, "content-updated", { contentId: params.id, status: "CLIENT_APPROVED" });
       return NextResponse.json(updated);
     }
 
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         deadline,
         scheduledAt: content.scheduledAt,
         recipients: admins,
-        tenantId: ctx.tenantId,
+        organizationId: ctx.organizationId,
       });
     } catch (e) { console.error("notify admin rejection error:", e); }
 
@@ -129,10 +129,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
             title: `Conteúdo reprovado pelo cliente`,
             message: `${content.user.name} reprovou "${content.title}". Motivo: ${reason || "Não informado"}`,
             contentId: content.id,
-            tenantId: ctx.tenantId,
+            organizationId: ctx.organizationId,
           },
         });
-        emitSSE(ctx.tenantId, "notification", { userId: collaborator.id });
+        emitSSE(ctx.organizationId, "notification", { userId: collaborator.id });
 
         // Email to collaborator (respect their notifEmail preference)
         const collabPrefs = await ctx.db.user.findUnique({
@@ -151,8 +151,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       }
     } catch (e) { console.error("notify collaborator rejection error:", e); }
 
-    emitSSE(ctx.tenantId, "content-updated", { contentId: params.id, status: "CLIENT_REJECTED" });
-    emitSSE(ctx.tenantId, "task-updated", { contentId: params.id });
+    emitSSE(ctx.organizationId, "content-updated", { contentId: params.id, status: "CLIENT_REJECTED" });
+    emitSSE(ctx.organizationId, "task-updated", { contentId: params.id });
 
     return NextResponse.json({ ...updated, urgency, deadline });
   } catch (e) {

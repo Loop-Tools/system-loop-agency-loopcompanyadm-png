@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { uploadUrl } = await createResumableUploadSession(ctx.tenantId, {
+    const { uploadUrl } = await createResumableUploadSession(ctx.organizationId, {
       name: body.name,
       mimeType: body.mimeType,
       size: body.size,

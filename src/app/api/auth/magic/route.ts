@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
     name: user.name,
     role: user.role,
     avatar: user.avatar,
-    tenantId: user.tenantId,
+    organizationId: user.organizationId,
     isSuperAdmin: user.isSuperAdmin,
   };
 

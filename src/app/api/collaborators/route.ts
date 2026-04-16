@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   const record = await ctx.db.clientCollaborator.upsert({
     where: { clientId_collaboratorId: { clientId, collaboratorId } },
     update: {},
-    create: { clientId, collaboratorId, tenantId: ctx.tenantId },
+    create: { clientId, collaboratorId, organizationId: ctx.organizationId },
   });
 
   return NextResponse.json(record, { status: 201 });

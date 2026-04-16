@@ -11,7 +11,7 @@ export default async function SettingsPage() {
 
   const [tenant, teamCount] = await Promise.all([
     prisma.tenant.findUnique({
-      where: { id: ctx.tenantId },
+      where: { id: ctx.organizationId },
       select: {
         id: true, name: true, slug: true, logoUrl: true,
         primaryColor: true, darkBg: true,
@@ -20,7 +20,7 @@ export default async function SettingsPage() {
         maxUsers: true, maxContents: true, maxStorageMb: true,
       },
     }),
-    prisma.user.count({ where: { tenantId: ctx.tenantId } }),
+    prisma.user.count({ where: { organizationId: ctx.organizationId } }),
   ]);
 
   return (
