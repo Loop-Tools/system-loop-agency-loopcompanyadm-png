@@ -7,8 +7,9 @@ import { prisma } from "./db";
  */
 const TENANT_MODELS = new Set([
   "User", "ClientFolder", "ClientCollaborator", "Content", "Comment",
-  "Notification", "BufferIntegration", "Task", "TaskGroup", "TaskComment",
-  "SubItem", "TaskAssignee", "TaskActivityLog", "TaskAutomation", "TaskStatusConfig",
+  "Notification", "BufferIntegration", "SocialAccount", "SocialPost",
+  "Task", "TaskGroup", "TaskComment", "SubItem", "TaskAssignee", "TaskReviewer",
+  "TaskActivityLog", "TaskAutomation", "TaskStatusConfig",
   "CrmContact", "CrmInteraction",
 ]);
 
