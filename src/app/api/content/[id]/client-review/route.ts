@@ -134,14 +134,20 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         });
         emitSSE(ctx.tenantId, "notification", { userId: collaborator.id });
 
-        // Email to collaborator
-        const { sendCollaboratorRejectionEmail } = await import("@/lib/email");
-        await sendCollaboratorRejectionEmail({
-          contentTitle: content.title,
-          contentId: content.id,
-          feedback: `Reprovado pelo cliente ${content.user.name}. Motivo: ${reason || "Não informado"}`,
-          collaboratorEmail: collaborator.email,
+        // Email to collaborator (respect their notifEmail preference)
+        const collabPrefs = await ctx.db.user.findUnique({
+          where: { id: collaborator.id },
+          select: { notifEmail: true },
         });
+        if (collabPrefs?.notifEmail ?? true) {
+          const { sendCollaboratorRejectionEmail } = await import("@/lib/email");
+          await sendCollaboratorRejectionEmail({
+            contentTitle: content.title,
+            contentId: content.id,
+            feedback: `Reprovado pelo cliente ${content.user.name}. Motivo: ${reason || "Não informado"}`,
+            collaboratorEmail: collaborator.email,
+          });
+        }
       }
     } catch (e) { console.error("notify collaborator rejection error:", e); }
 

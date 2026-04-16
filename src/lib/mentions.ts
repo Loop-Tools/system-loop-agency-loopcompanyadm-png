@@ -29,7 +29,7 @@ export async function processMentions({
 
   if (matches.length === 0) return;
 
-  const mentionedUsers = new Map<string, { id: string; name: string | null; email: string }>();
+  const mentionedUsers = new Map<string, { id: string; name: string | null; email: string; notifEmail: boolean }>();
 
   for (const match of matches) {
     const users = await prisma.user.findMany({
@@ -39,7 +39,7 @@ export async function processMentions({
           { email: { contains: match, mode: "insensitive" } },
         ],
       },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, notifEmail: true },
       take: 10,
     });
 
@@ -103,8 +103,9 @@ export async function processMentions({
     })),
   });
 
-  // Send email to each mentioned user
+  // Send email to each mentioned user (respect their notifEmail preference)
   for (const user of Array.from(mentionedUsers.values())) {
+    if (!user.notifEmail) continue;
     sendMentionEmail({
       recipientEmail: user.email,
       recipientName: user.name || user.email,
