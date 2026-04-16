@@ -13,9 +13,24 @@ const TENANT_MODELS = new Set([
 ]);
 
 /**
+ * Models with soft-delete support (have a `deletedAt` column).
+ * For these models, list/find/count queries auto-filter `deletedAt: null`
+ * unless the caller explicitly sets `deletedAt` in the where clause
+ * (e.g. trash views passing `deletedAt: { not: null }`).
+ */
+const SOFT_DELETE_MODELS = new Set(["Task"]);
+
+function applySoftDeleteFilter(model: string, where: any): any {
+  if (!SOFT_DELETE_MODELS.has(model)) return where;
+  if (where && Object.prototype.hasOwnProperty.call(where, "deletedAt")) return where;
+  return { ...(where ?? {}), deletedAt: null };
+}
+
+/**
  * Creates a Prisma client scoped to a specific tenant.
  * All queries automatically include `tenantId` in the WHERE clause.
  * All creates automatically set `tenantId` in the data.
+ * For models in SOFT_DELETE_MODELS, list/find queries also filter out soft-deleted rows.
  */
 export function tenantDb(tenantId: string) {
   return prisma.$extends({
@@ -25,12 +40,14 @@ export function tenantDb(tenantId: string) {
           if (TENANT_MODELS.has(model)) {
             args.where = { ...args.where, tenantId };
           }
+          args.where = applySoftDeleteFilter(model, args.where);
           return query(args);
         },
         async findFirst({ model, args, query }) {
           if (TENANT_MODELS.has(model)) {
             args.where = { ...args.where, tenantId };
           }
+          args.where = applySoftDeleteFilter(model, args.where);
           return query(args);
         },
         async findUnique({ model, args, query }) {
@@ -38,6 +55,10 @@ export function tenantDb(tenantId: string) {
           const result = await query(args);
           if (TENANT_MODELS.has(model) && result && (result as any).tenantId !== tenantId) {
             return null; // Block cross-tenant access
+          }
+          // Hide soft-deleted records by default (callers that need them use raw prisma)
+          if (SOFT_DELETE_MODELS.has(model) && result && (result as any).deletedAt) {
+            return null;
           }
           return result;
         },
@@ -71,6 +92,7 @@ export function tenantDb(tenantId: string) {
           if (TENANT_MODELS.has(model)) {
             args.where = { ...args.where, tenantId };
           }
+          args.where = applySoftDeleteFilter(model, args.where);
           return query(args);
         },
         async delete({ model, args, query }) {
@@ -92,12 +114,14 @@ export function tenantDb(tenantId: string) {
           if (TENANT_MODELS.has(model)) {
             args.where = { ...args.where, tenantId };
           }
+          args.where = applySoftDeleteFilter(model, args.where);
           return query(args);
         },
         async aggregate({ model, args, query }) {
           if (TENANT_MODELS.has(model)) {
             (args as any).where = { ...(args as any).where, tenantId };
           }
+          (args as any).where = applySoftDeleteFilter(model, (args as any).where);
           return query(args);
         },
       },

@@ -394,6 +394,8 @@ model Task {
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  deletedById String?
 
   tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   client       User       @relation("ClientTasks",       fields: [clientId],       references: [id], onDelete: Cascade)
@@ -412,6 +414,7 @@ model Task {
   @@index([clientId, status])
   @@index([collaboratorId])
   @@index([groupId])
+  @@index([tenantId, deletedAt])
 }
 
 model TaskGroup {

@@ -183,8 +183,12 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const task = await ctx.db.task.findUnique({ where: { id: params.id }, select: { clientId: true } });
-    await ctx.db.task.delete({ where: { id: params.id } });
-    if (task) emitSSE(ctx.tenantId, "task-deleted", { taskId: params.id, clientId: task.clientId });
+    if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    await ctx.db.task.update({
+      where: { id: params.id },
+      data: { deletedAt: new Date(), deletedById: ctx.userId },
+    });
+    emitSSE(ctx.tenantId, "task-deleted", { taskId: params.id, clientId: task.clientId });
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);
