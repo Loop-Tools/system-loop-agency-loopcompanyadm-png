@@ -1,34 +1,65 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantContext } from "@/lib/tenant";
+import { prisma } from "@/lib/db";
 
-const DEFAULT_PREFS = {
-  approval: true,
-  rejection: true,
-  mention: true,
-  reminder: true,
-  taskApproval: true,
-  emailNotifs: true,
-};
-
-// Notification preferences are stored client-side in localStorage
-// These endpoints serve as a fallback / sync mechanism
 export async function GET() {
   const ctx = await getTenantContext();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json(DEFAULT_PREFS);
+
+  const user = await prisma.user.findUnique({
+    where: { id: ctx.userId },
+    select: {
+      notifApproval: true,
+      notifRejection: true,
+      notifMention: true,
+      notifReminder: true,
+      notifTaskApproval: true,
+      notifEmail: true,
+    },
+  });
+  if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  return NextResponse.json({
+    approval: user.notifApproval,
+    rejection: user.notifRejection,
+    mention: user.notifMention,
+    reminder: user.notifReminder,
+    taskApproval: user.notifTaskApproval,
+    emailNotifs: user.notifEmail,
+  });
 }
 
 export async function PUT(req: NextRequest) {
   const ctx = await getTenantContext();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json();
-  const prefs = {
-    approval: body.approval ?? true,
-    rejection: body.rejection ?? true,
-    mention: body.mention ?? true,
-    reminder: body.reminder ?? true,
-    taskApproval: body.taskApproval ?? true,
-    emailNotifs: body.emailNotifs ?? true,
-  };
-  return NextResponse.json(prefs);
+
+  const updated = await prisma.user.update({
+    where: { id: ctx.userId },
+    data: {
+      notifApproval: Boolean(body.approval ?? true),
+      notifRejection: Boolean(body.rejection ?? true),
+      notifMention: Boolean(body.mention ?? true),
+      notifReminder: Boolean(body.reminder ?? true),
+      notifTaskApproval: Boolean(body.taskApproval ?? true),
+      notifEmail: Boolean(body.emailNotifs ?? true),
+    },
+    select: {
+      notifApproval: true,
+      notifRejection: true,
+      notifMention: true,
+      notifReminder: true,
+      notifTaskApproval: true,
+      notifEmail: true,
+    },
+  });
+
+  return NextResponse.json({
+    approval: updated.notifApproval,
+    rejection: updated.notifRejection,
+    mention: updated.notifMention,
+    reminder: updated.notifReminder,
+    taskApproval: updated.notifTaskApproval,
+    emailNotifs: updated.notifEmail,
+  });
 }

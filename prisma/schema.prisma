@@ -117,6 +117,12 @@ model User {
   resetTokenExpiry        DateTime?
   magicToken              String?
   magicTokenExpiry        DateTime?
+  notifApproval           Boolean   @default(true)
+  notifRejection          Boolean   @default(true)
+  notifMention            Boolean   @default(true)
+  notifReminder           Boolean   @default(true)
+  notifTaskApproval       Boolean   @default(true)
+  notifEmail              Boolean   @default(true)
   createdAt               DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

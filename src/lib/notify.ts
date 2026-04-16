@@ -16,6 +16,26 @@ async function createNotification(data: Parameters<typeof prisma.notification.cr
   return notif;
 }
 
+// Helper: filter recipient emails by the user's notifEmail preference.
+// Users with notifEmail=false are removed from the list.
+async function filterEmailRecipients(userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const users = await prisma.user.findMany({
+    where: { id: { in: userIds } },
+    select: { id: true, notifEmail: true },
+  });
+  return new Set(users.filter((u) => u.notifEmail).map((u) => u.id));
+}
+
+// Helper: check a single user's notifEmail preference.
+async function userAllowsEmail(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { notifEmail: true },
+  });
+  return user?.notifEmail ?? true;
+}
+
 // ─── Rejection ────────────────────────────────────────────────────────────────
 export async function notifyRejection(params: {
   contentId: string;
@@ -39,13 +59,17 @@ export async function notifyRejection(params: {
 
   // Email
   try {
-    await sendRejectionEmail({
-      contentTitle: params.contentTitle,
-      contentId: params.contentId,
-      clientName: params.clientName,
-      rejectReason: params.rejectReason,
-      recipients: params.recipients.map((r) => r.email),
-    });
+    const allowed = await filterEmailRecipients(params.recipients.map((r) => r.id));
+    const emails = params.recipients.filter((r) => allowed.has(r.id)).map((r) => r.email);
+    if (emails.length > 0) {
+      await sendRejectionEmail({
+        contentTitle: params.contentTitle,
+        contentId: params.contentId,
+        clientName: params.clientName,
+        rejectReason: params.rejectReason,
+        recipients: emails,
+      });
+    }
   } catch (e) {
     console.error("Rejection email error:", e);
   }
@@ -69,12 +93,14 @@ export async function notifyRevised(params: {
   });
 
   try {
-    await sendRevisedEmail({
-      contentTitle: params.contentTitle,
-      contentId: params.contentId,
-      clientEmail: params.client.email,
-      clientName: params.client.name,
-    });
+    if (await userAllowsEmail(params.client.id)) {
+      await sendRevisedEmail({
+        contentTitle: params.contentTitle,
+        contentId: params.contentId,
+        clientEmail: params.client.email,
+        clientName: params.client.name,
+      });
+    }
   } catch (e) {
     console.error("Revised email error:", e);
   }
@@ -112,12 +138,16 @@ export async function notifyAdminReview(params: {
     });
   }
   try {
-    await sendAdminReviewEmail({
-      contentTitle: params.contentTitle,
-      contentId: params.contentId,
-      collaboratorName: params.collaboratorName,
-      adminEmails: params.admins.map((a) => a.email),
-    });
+    const allowed = await filterEmailRecipients(params.admins.map((a) => a.id));
+    const adminEmails = params.admins.filter((a) => allowed.has(a.id)).map((a) => a.email);
+    if (adminEmails.length > 0) {
+      await sendAdminReviewEmail({
+        contentTitle: params.contentTitle,
+        contentId: params.contentId,
+        collaboratorName: params.collaboratorName,
+        adminEmails,
+      });
+    }
   } catch (e) { console.error("admin review email error:", e); }
 }
 
@@ -139,12 +169,14 @@ export async function notifyClientReview(params: {
       tenantId: params.tenantId,
   });
   try {
-    await sendClientReviewEmail({
-      contentTitle: params.contentTitle,
-      contentId: params.contentId,
-      clientEmail: params.client.email,
-      clientName: params.client.name,
-    });
+    if (await userAllowsEmail(params.client.id)) {
+      await sendClientReviewEmail({
+        contentTitle: params.contentTitle,
+        contentId: params.contentId,
+        clientEmail: params.client.email,
+        clientName: params.client.name,
+      });
+    }
   } catch (e) { console.error("client review email error:", e); }
 
   // WhatsApp
@@ -181,12 +213,14 @@ export async function notifyCollaboratorRejection(params: {
       tenantId: params.tenantId,
   });
   try {
-    await sendCollaboratorRejectionEmail({
-      contentTitle: params.contentTitle,
-      contentId: params.contentId,
-      feedback: params.feedback,
-      collaboratorEmail: params.collaborator.email,
-    });
+    if (await userAllowsEmail(params.collaborator.id)) {
+      await sendCollaboratorRejectionEmail({
+        contentTitle: params.contentTitle,
+        contentId: params.contentId,
+        feedback: params.feedback,
+        collaboratorEmail: params.collaborator.email,
+      });
+    }
   } catch (e) { console.error("collaborator rejection email error:", e); }
 }
 
@@ -209,12 +243,16 @@ export async function notifyClientApproval(params: {
     });
   }
   try {
-    await sendClientApprovalEmail({
-      contentTitle: params.contentTitle,
-      contentId: params.contentId,
-      clientName: params.clientName,
-      adminEmails: params.admins.map((a) => a.email),
-    });
+    const allowed = await filterEmailRecipients(params.admins.map((a) => a.id));
+    const adminEmails = params.admins.filter((a) => allowed.has(a.id)).map((a) => a.email);
+    if (adminEmails.length > 0) {
+      await sendClientApprovalEmail({
+        contentTitle: params.contentTitle,
+        contentId: params.contentId,
+        clientName: params.clientName,
+        adminEmails,
+      });
+    }
   } catch (e) { console.error("client approval email error:", e); }
 }
 
@@ -242,16 +280,20 @@ export async function notifyClientRejectionUrgent(params: {
     });
   }
   try {
-    await sendClientRejectionUrgentEmail({
-      contentTitle: params.contentTitle,
-      contentId: params.contentId,
-      clientName: params.clientName,
-      reason: params.reason,
-      urgency: params.urgency,
-      deadline: params.deadline,
-      scheduledAt: params.scheduledAt,
-      recipientEmails: params.recipients.map((r) => r.email),
-    });
+    const allowed = await filterEmailRecipients(params.recipients.map((r) => r.id));
+    const recipientEmails = params.recipients.filter((r) => allowed.has(r.id)).map((r) => r.email);
+    if (recipientEmails.length > 0) {
+      await sendClientRejectionUrgentEmail({
+        contentTitle: params.contentTitle,
+        contentId: params.contentId,
+        clientName: params.clientName,
+        reason: params.reason,
+        urgency: params.urgency,
+        deadline: params.deadline,
+        scheduledAt: params.scheduledAt,
+        recipientEmails,
+      });
+    }
   } catch (e) { console.error("client rejection urgent email error:", e); }
 
 }
@@ -282,14 +324,16 @@ export async function notifyClientBatch(params: {
 
   // Single email
   try {
-    await sendClientBatchEmail({
-      clientName: params.client.name,
-      clientEmail: params.client.email,
-      contents: params.contents.map(c => ({
-        id: c.id,
-        title: c.title,
-      })),
-    });
+    if (await userAllowsEmail(params.client.id)) {
+      await sendClientBatchEmail({
+        clientName: params.client.name,
+        clientEmail: params.client.email,
+        contents: params.contents.map(c => ({
+          id: c.id,
+          title: c.title,
+        })),
+      });
+    }
   } catch (e) { console.error("batch email error:", e); }
 
   // Single WhatsApp
@@ -331,13 +375,15 @@ export async function notifyReminder(params: {
   });
 
   try {
-    await sendReminderEmail({
-      contentTitle: params.contentTitle,
-      contentId: params.contentId,
-      clientEmail: params.client.email,
-      clientName: params.client.name,
-      scheduledAt: params.scheduledAt,
-    });
+    if (await userAllowsEmail(params.client.id)) {
+      await sendReminderEmail({
+        contentTitle: params.contentTitle,
+        contentId: params.contentId,
+        clientEmail: params.client.email,
+        clientName: params.client.name,
+        scheduledAt: params.scheduledAt,
+      });
+    }
   } catch (e) {
     console.error("Reminder email error:", e);
   }
