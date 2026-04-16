@@ -8,8 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, FileText, Users, LogOut, UserCheck, X, BarChart2,
   ChevronLeft, ChevronRight, ChevronDown, Briefcase, ClipboardList, FolderPlus, Check, Loader2,
-  Target, TrendingUp, Handshake, Settings, Settings2, PenSquare, Calculator, ListChecks, Share2, Link2,
-  HardDrive,
+  Target, TrendingUp, Handshake, Settings, Settings2, PenSquare, ListChecks, Share2, Link2,
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 import LoopSpinner from "@/components/LoopSpinner";
@@ -335,7 +334,6 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
         {/* ── Geral ── */}
         <NavItem href="/dashboard" label="Dashboard" icon={LayoutDashboard} />
         {isInternal && <NavItem href="/dashboard/my-tasks" label="Minhas Tarefas" icon={ClipboardList} />}
-        <NavItem href="/dashboard/drive" label="Drive" icon={HardDrive} />
 
         {/* Separador */}
         {!collapsed ? (
@@ -375,7 +373,6 @@ export default function SidebarV2({ user, isOpen = false, onClose, collapsed = f
               <>
                 <SubNavItem href="/dashboard/admin" label="Clientes" icon={Users} />
                 <SubNavItem href="/dashboard/admin/collaborators" label="Colaboradores" icon={UserCheck} />
-                <SubNavItem href="/dashboard/admin/calculadora" label="Calculadora" icon={Calculator} />
               </>
             )}
           </>
